@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "pack_id": "local-reference-demo",
+  "title": "Local reference demo (sample only)",
+  "version": "1.0",
+  "updated_at": "2026-11-26",
+  "col_release": "2026-10-16 XR",
+  "col_dataset": "316691",
+  "attribution": "Synthetic project demonstration identifiers; scientific names and linked taxon IDs from Catalogue of Life 2026-10-16 XR (https://doi.org/10.48580/dgzlf). No AKA/KMI data or endorsement.",
+  "license": "CC BY 4.0 (adapted CoL names and IDs); synthetic demonstration metadata",
+  "reference_origin": "https://www.catalogueoflife.org",
+  "record_count": 3,
+  "records": [
+    {
+      "record_id": "DEMO-001",
+      "col_id": "FL4M",
+      "col_name": "Aphyosemion australe",
+      "name": "Aphyosemion australe",
+      "url": "https://www.catalogueoflife.org/data/taxon/FL4M"
+    },
+    {
+      "record_id": "DEMO-002",
+      "col_id": "47SNR",
+      "col_name": "Nothobranchius rachovii",
+      "name": "Nothobranchius rachovii",
+      "url": "https://www.catalogueoflife.org/data/taxon/47SNR"
+    },
+    {
+      "record_id": "DEMO-003",
+      "col_id": "6JRTC",
+      "col_name": "Fundulopanchax gardneri",
+      "name": "Fundulopanchax gardneri",
+      "url": "https://www.catalogueoflife.org/data/taxon/6JRTC"
+    }
+  ]
+}

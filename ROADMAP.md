@@ -1,0 +1,242 @@
+# Fish Taxonomy Highlighter — Development Roadmap
+
+Updated 2026-11-28. Current candidate: v0.11.9.1 (release-candidate testing); installed v0.11.9 verified in regular Chrome.
+Status: **v0.11.0–v0.11.4.2 and v0.11.6–v0.11.7 implemented locally; 0.11.8–0.11.9.1 local release candidates prepared; first public standalone release remains the priority. Hosting and submission remain pending.** This document does not authorize public
+dataset redistribution, hosting changes, store submission, or publication.
+
+The [issue log](ISSUES.md) supplements this roadmap. It records defects, evidence, priority, release/checkpoint and verification state; the roadmap retains feature milestones.
+
+## Direction
+
+Maintain Fish Taxonomy Highlighter as the independent, all-fishes extension,
+with optional specialist reference packs. The first proposed pack is the
+American Killifish Association (AKA) Killifish Master Index (KMI).
+The bundled Catalogue of Life (CoL) taxonomy remains authoritative for the
+core scientific-name matcher. AKA Species Linker becomes a specialized,
+opt-in experience rather than a second near-identical public Chrome listing.
+
+## Release milestones
+
+| Version | Planned scope |
+|---|---|
+| v0.11.0 | Generic optional data-pack framework, local import, strict validation, local storage, crosswalks, attribution, offline lookup and sidebar integration |
+| v0.11.1 | Authorized AKA/KMI reference pack, historical names, exact three-letter codes and exact collection-code lookup |
+| v0.11.2 (implemented) | User-controlled preferred reference provider, AKA badges and pills, configurable PDF and linked-text destinations, richer export provenance |
+| v0.11.2.1 (implemented) | Exact as-written/provider-alias priority for shared CoL IDs; green AKA badges; consistent mention/export routing |
+| v0.11.3 (implemented locally) | Optional Cloudflare R2 distribution, verified versioned downloads, periodic checks, rollback and release workflow |
+| v0.11.3.1 (local QA checkpoint) | Shared species-code review; saved source/installable builds, issue log and live online-source acceptance checks |
+| v0.11.4 (local UI checkpoint) | Three tabs, results-first design, compact cards, unified export drawer |
+| v0.11.4.1 (live polish checkpoint) | Independent match scroller and fixed export dock; preserve reading position |
+| v0.11.4.2 (subsequently regression tested) | Compact Split hover; retain and label limited Roloffia / Epiplatys record |
+| v0.11.5 (deferred at user request) | Review workflow, candidate comparison, document-specific decisions |
+| v0.11.6 (PDF QA checkpoint) | Independent PDF tools in native Chrome panel, page navigation, protected-export guidance and automated PDF regression; further reading modes remain optional |
+| v0.11.7 (local UI checkpoint) | Compact toolbar, document metrics, reading mode, OCR return position, export presets and more accurate crowded-page detection |
+| v0.11.8 (local release candidate; final gates open) | MIT license, attribution, audit helper, privacy and store drafts prepared; lightweight verification only. Dependency/rights audit, clean-profile permission review, full QA and public submission remain open. |
+| v0.11.8.1 (audit checkpoint) | Official PDF.js/pdf-lib binaries and licenses verified; OpenJPEG 2.5.3 identified and extra notices retained; older-reader security, compiler/runtime and source rights still gate launch. |
+| v0.11.9 (implemented locally) | PDF.js 6.5.438 legacy with bundled resource assets, updated API and refreshed license/provenance inventory; focused reader checks; no feature changes. |
+| v0.11.9.1 (local release candidate) | Regular Chrome online PDF and webpage acceptance, full regression, export inspection and context-menu warning fix. Final clean-profile/minimum-Chrome/offline-native tests and rights/codec audit remain publication gates. |
+| v1.0.0 (first public release, planned) | Publish the audited standalone release on GitHub under MIT for original code and submit the same release to the Chrome Web Store; release/approval timing is not guaranteed |
+| v1.0.1 (post-launch, when authorized) | Official optional AKA KMI download through approved static JSON hosting; not a launch blocker. |
+| v1.0.x (post-launch) | Fix release feedback; webpage/PDF sidebar consistency, preferences and non-blocking accessibility polish |
+| v1.1.0 (post-launch) | Improved occurrence navigation, extension-local bookmarks, optional document reading history with clear/delete controls |
+| v1.2.0 (post-launch) | Deferred document-specific taxonomic review and validation workspace |
+
+## First-public-release priority (v0.11.8 → v1.0.0)
+
+Freeze new features at the tested v0.11.7 baseline. Do not wait for bookmarks,
+reading history, richer review workflows, an official AKA/KMI pack, Cloudflare,
+or Zenodo. The standalone all-fishes extension is the first public product.
+
+### Release gates, in priority order
+
+1. **Original code licensing and redistribution.** The v0.11.8 candidate updates LICENSE,
+   CONTRIBUTING.md, CITATION.cff, NOTICE, About/localized help and third-party
+   notices to MIT for original code. Before public release, confirm ownership/authorization
+   for the MIT license, artwork and all contributions, while retaining the applicable
+   upstream Apache-2.0, MIT, BSD and Zlib licenses and notices. Preserve prior
+   checkpoints. The new data attribution entry point refers to
+   DATA_SOURCES.json, source creators and THIRD_PARTY_NOTICES.md: source data
+   remains under its respective terms, not MIT. Review exact source-release
+   metadata, transformations, IUCN/FishBase/iNaturalist crosswalk rights and
+   reproducibility. Do not include private review packs or source publications.
+2. **Complete the actual public-release audit.** SOFTWARE_DEPENDENCIES.json
+   still marks audit_complete false. v0.11.8.1 independently verified the official package bytes and OpenJPEG 2.5.3, plus transitive package/source-map and additional notice evidence in AUDIT_EVIDENCE.json. v0.11.9 migrated to PDF.js 6.5.438 legacy and independently verified 201 upstream files plus the pinned core-js notice. Complete current codec/toolchain/notice and advisory assessment, actual Chrome compatibility and full acceptance at 0.11.9.1. Do not mark an incomplete audit complete. Run
+   tools/build_release.py --require-audit only after the evidence is retained.
+3. **Permission and privacy minimization.** v0.11.7 already uses activeTab,
+   scripting, sidePanel, storage, contextMenus and clipboardWrite; required
+   api.gbif.org host access; optional HTTP(S) hosts and alarms for existing
+   opt-in functions. Do not add tabs, history or bookmarks manifest permissions.
+   The chrome.tabs API itself is still legitimate for ordinary tab actions.
+   Review every current permission, including optional wildcard hosts, alarms
+   and the locally bundled PDF.js Wasm capability. Test whether click-only
+   clipboard writes can work without clipboardWrite; otherwise justify it.
+   Consider moving explicit GBIF resolution to narrowly scoped runtime access.
+   Keep only permissions needed for features actually shipped, test clean
+   install prompts and deny/revoke flows. Do not promise a warning-free install.
+   Hosting official packs is separate; leave it unconfigured for launch and
+   omit remote update permissions if that feature is deferred from the build.
+4. **Accurate disclosures and usable first install.** Default to local,
+   user-initiated scanning with clear opt-ins. No analytics, document uploads
+   or background collection of browser history. Keep privacy text precise
+   about requested PDF/image fetches, explicit GBIF taxon queries and normal
+   outbound links. Publish an accessible HTTPS privacy policy with the source
+   repository (GitHub Pages or the public-repository privacy policy URL is
+   sufficient if accessible); update store permission rationale, data
+   disclosures, single purpose, screenshots, help and all nine localized UI
+   descriptions. Avoid claiming that nothing ever leaves the browser. Resolve
+   any blocking keyboard/accessibility or first-run issues without waiting
+   for the full planned polish. Use public/appropriately licensed samples in
+   screenshots and reviewer instructions.
+5. **Final candidate and parallel publication.** Retain the verified v0.11.7
+   checkpoint and produce a fresh, independently audited clean-profile release.
+   Run full regressions and test the manual active-tab flow, optional permissions,
+   document rendering, selected-text and CSV/PDF export, no-pack offline mode,
+   and localization. Inspect actual source and Chrome ZIP contents so private
+   packs, account data, test documents and credentials are excluded. Once gates
+   pass, use v1.0.0 for the first public tag and Chrome listing (no extra feature
+   sprint). Publish the MIT source repo, release assets and public privacy
+   policy, and submit the matching extension package. Keep the public source
+   release independent of Store approval. GitHub publication, license
+   application and Store submission still require the associated authorized
+   release actions; this roadmap is not a claim of publication.
+
+Chrome's published review process applies to both new releases and updates;
+broad host permissions, sensitive permissions or substantial changes can
+lengthen review. Most reviews are expected within days but some take weeks;
+approval and a fast subsequent update are not guaranteed.
+Policy references: [Review process](https://developer.chrome.com/docs/webstore/review-process),
+[Minimum permissions](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
+[Permission warnings](https://developer.chrome.com/docs/extensions/reference/permissions-list),
+[Limited use](https://developer.chrome.com/docs/webstore/program-policies/limited-use),
+[Publishing](https://developer.chrome.com/docs/webstore/publish).
+
+### After release
+
+Build bookmarks and scoped reading-history features only after the first
+submission. Store them locally in the extension, not Chrome browser history or
+bookmark services. Keep history explicitly opt-in, clearly described in the UI
+and store privacy disclosures, and provide individual/all-entry deletion.
+Prefer locally generated IDs for local documents and avoid retaining sensitive
+URL queries, local file paths or source text unnecessarily. Occurrence navigation
+and document-specific decisions remain independent features. No new sensitive
+permissions simply to future-proof the extension.
+
+### v0.11.0 — Generic optional data packs
+
+- Settings → Optional data packs, off by default.
+- Keep all executable logic inside the installed extension. Packs contain strictly
+  declarative records; no remote scripts, Wasm, executable regex or arbitrary rules.
+- Validate schema, identifiers, record counts, field sizes, compatibility with
+  the bundled CoL edition, licenses and approved reference origins.
+- Import local JSON for offline testing. Use IndexedDB for pack data and local
+  storage for settings/metadata. Lazy-load indexes only when enabled.
+- Show source, version, coverage and license; separately disable or remove a pack.
+- Preserve existing CoL taxon records, matching behavior and exports with no
+  packs enabled. Support all nine UI/help languages.
+- Design generic crosswalk and provider-selection interfaces for future packs;
+  no required AKA/KMI assets in the standalone build.
+
+### v0.11.1 — AKA/KMI integration
+
+- Import only an authorized, rights-reviewed KMI export. Use stable KMI species
+  IDs plus verified profile URLs and versioned CoL mappings, not inferred slugs.
+- Preserve the original spelling, CoL accepted name/ID, KMI name/ID and mapping
+  provenance separately. KMI does not overwrite the core CoL taxonomy.
+- Support independently controlled historical-name matching, three-letter
+  species-code recognition, full collection-code matching, AKA links and
+  locality lookup.
+- Require exact documented mappings or conservative contextual recognition.
+  Never infer species from a bare collection prefix. Return candidates for
+  ambiguous codes or mappings. KMI-only records without a confirmed CoL
+  equivalent remain labeled KMI-only; never invent a CoL match.
+- Include only authorized species and locality fields. Exclude personal data,
+  photographs, restricted locality information and unlicensed third-party
+  material (including DKG- or Killidata-derived records unless specifically cleared).
+- Test locally before any public dataset release.
+
+### v0.11.2 — Preferred reference provider (new)
+
+Separate taxonomic authority from the destination of the user's link action.
+The pack may declare its provider identity, label, verified reference records and
+suggested preference, but only the user's settings decide which provider is
+primary. Installing the authorized official AKA pack presents a clear opt-in
+preference, selected by default on the activation screen. It remains reversible
+without uninstalling the pack. Future packs use the same mechanism.
+
+| Surface | Default (no pack) | AKA preferred, verified mapping |
+|---|---|---|
+| Inline webpage and PDF-reader badge | CoL ↗ | AKA ↗ |
+| Hover cards and sidebar | CoL first, other references | AKA KMI first, CoL retained, other references |
+| Quick Lookup result | CoL reference | AKA reference, with CoL clearly retained |
+| Copy linked name / rich text / Markdown | CoL target | Preferred AKA target |
+| Linked PDF URI annotation | CoL | Selected preferred provider |
+| Research PDF and CSV | All available source references | All available source references, plus KMI provenance |
+
+**Selection and fallback rules**
+
+- Prefer verified AKA profile only for unambiguous mapped records when enabled.
+  Otherwise retain the existing verified CoL reference (or the existing
+  unresolved-ID behavior when CoL has no verified URL).
+- Ambiguous KMI mappings remain review candidates. Do not guess profile URLs or
+  promote speculative name matches. No silent redirection of authored links.
+- With multiple providers, allow the user to choose their preference and have
+  deterministic fallback. Disabling the preferred provider restores core links.
+- Show a visible provider label, source taxonomy, as-written name, CoL accepted
+  name and KMI community name where applicable. Primary means preferred link,
+  not a claim that KMI replaces Catalogue of Life.
+- Apply shared destination resolution consistently across webpages, PDFs,
+  Quick Lookup, copy actions and exports. Preserve explicit external references.
+
+**PDF export and CSV**
+
+- Offer primary annotation destination: use my preferred reference;
+  Catalogue of Life; AKA KMI when verified and active (otherwise CoL).
+- Keep all available reference links in the research PDF sidebar. Do not
+  retroactively alter previously exported documents.
+- Retain stable existing CSV columns and add separate KMI name, stable species
+  ID, verified AKA URL, primary provider/URL, pack ID/version and mapping
+  provenance where applicable. Keep original name, CoL accepted name/ID/URL,
+  source links, match method and scientific authority independently identifiable.
+- Verify local offline lookup, disable/remove restoration, non-killifish
+  fallback, split and ambiguous names, KMI-only references, export URI targets,
+  no-pack regression and localization.
+
+### v0.11.3 — Distribution and updates (implementation complete; deployment pending)
+
+- Proposed public-data endpoint: data.basinmap.org with a dedicated R2 bucket
+  and CDN caching, subject to domain control and approved redistribution rights.
+  No per-user KMI downloads against WordPress.
+- Optional host permission requested only on opt-in. Keep all normal matching
+  local; download/update requests do not include browsing history or lookup text.
+- Versioned static JSON and a small external manifest containing schema/pack/source
+  versions, compatible CoL edition, counts, byte size, download URL and SHA-256
+  of the defined payload bytes. Check integrity, size, schema and trusted origins.
+- Stagger update checks about every 30 days for quarterly data releases; manual
+  check available. Download only changed versions. Retain the last valid pack
+  if network/validation fails. Consider publisher signatures before public rollout.
+- Document publisher, rights, version history, provenance and privacy practices.
+  No public release until authorization and package verification are complete.
+
+## Store and institutional strategy
+
+- Prefer one public Chrome Web Store listing, Fish Taxonomy Highlighter. Do not
+  publish a second near-identical Chrome listing solely for AKA branding.
+- Proposed AKA landing page: “AKA Species Linker — powered by Fish Taxonomy
+  Highlighter,” with instructions to install the single official extension and
+  opt into the authorized AKA pack. This is a future proposal, not permission to
+  create or publish the page.
+- Keep an independent open-science core and generic pack interface. The GBIF
+  Ebbe Nielsen demonstration must run using its bundled, openly licensed data
+  without requiring any AKA resources or account. Check the applicable 2027 rules
+  separately.
+- Ordinary users should not be directed to sideload unofficial packed Chrome
+  builds as the standard installation process. Development copies and other
+  browser distributions can be evaluated separately.
+- Complete third-party notices/binary and codec review, verify native Chrome interaction, offline behavior, exports and all supported locales, and review current store policies before standalone publication. AKA redistribution and brand-use approval are separate gates for the optional official AKA pack and AKA-specific promotion; they must not hold up an independent, unbranded core release. No claim of guaranteed store approval.
+
+## Scope boundaries
+
+Preserve the bundled core taxonomy and previously supported behavior.
+No change to the installed browser, source logic, release archives, AKA
+websites, DNS, Cloudflare, GitHub, Zenodo or Chrome Web Store is part of this
+roadmap update.

@@ -1,0 +1,585 @@
+import {createPackClient} from "./reference-packs.mjs";
+import {emptyPackIndex,confirmedPackHit} from "./pack-schema.mjs";
+import {documentCsv,documentExportFilename,matchExplanation} from "./document-export.mjs";
+import {createExportTools,researchExport} from "./export-ui.mjs";
+import {summarize, buildTree, csvFor, isVisibleHit} from "./taxonomy.mjs";
+import {IUCN_LABELS} from "./reference-filters.mjs";
+import {createGroupFilter} from "./group-filter.mjs";
+import {wireColLink} from "./col-links.mjs";
+import {referencePresentation,renderTaxonExternalLinks} from "./taxon-external-links.mjs";
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function action(label, callback, className) {
+  const button = make("button", className, label);
+  button.type = "button";
+  button.addEventListener("click", callback);
+  return button;
+}
+
+function link(label, url) {
+  const node = make("a", "", label);
+  node.href = url;
+  node.target = "_blank";
+  node.rel = "noopener noreferrer";
+  return node;
+}
+
+function addLinks(container, record, packIndex=emptyPackIndex(), mentions) {
+  const references = make("span", "reference-group");
+  const render = () => {
+    references.replaceChildren();
+    if (!record.col) references.append(wireColLink(make("button", "taxon-primary", "Resolve CoL ID"), record, render));
+    renderTaxonExternalLinks(references, packIndex.decorate(record),mentions);
+  };
+  render();
+  container.append(references);
+}
+
+function downloadCsv(text,filename="fish-taxonomy-summary.csv") {
+  const url = URL.createObjectURL(new Blob(["\ufeff", text], {type: "text/csv;charset=utf-8"}));
+  const anchor = make("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function createSummary(root, callbacks) {
+  let openNodes = new Set();
+  let collapsedNodes = new Set();
+  const expandedCards=new Set();
+  let previousTitle = "";
+  let current = {state: "idle", hits: [], records: {}};
+  let currentFocus = null;
+  let currentFilter = null;
+  let packIndex=emptyPackIndex(),packFilter=null,scopePack=null;
+  // Highlight scope "AKA only": the list opens on the AKA pack pill.
+  const akaPack=()=>packIndex.packs.find(p=>/^aka-kmi/.test(p.pack_id))?.pack_id||null;
+  const packClient=callbacks.packClient??createPackClient();
+  const web=Boolean(callbacks.webViews), interactive=callbacks.pageViews||web;
+  let view = callbacks.pageViews ? "page" : web?"alpha":"taxonomy";
+  let webSort="appearance",visibleKeys=new Set(),pinnedKeys=null;
+  let query = "";
+  let scope=callbacks.pageViews?"current":"document", pageNumber=1,pinned=null;
+  const occurrences=new Map();
+  const status = make("div", "status");
+  status.setAttribute("role", "status");
+  const title = make("p", "source-title");
+  const body = make("div","match-results");
+  const metrics=make("p","metrics-strip");
+  const controls = createGroupFilter(filter => {
+    currentFilter = filter;
+    currentFocus = null;
+    callbacks.filter?.(filter);
+    render(current, currentFocus);
+  });
+  const viewControls = make("div", "summary-view-controls");
+  // Filter box and sort side by side; the row stays on screen while the list
+  // scrolls (with a compact Highlight control from the side panel).
+  const filterRow = make("div", "filter-row");
+  const filterSentinel = make("div", "filter-sentinel");
+  const packControls=make("div","pack-filter");packControls.hidden=true;
+  const packNote=make("p","notice pack-filter-note","Pack filter applies to the match list and list exports, not full-document PDF annotations.");packNote.hidden=true;
+  const packBox=make("details","pack-filter-card filter-card");packBox.hidden=true;
+  const packHeading=make("summary","","Reference packs");packBox.append(packHeading,packControls,packNote);
+  const filterOptions=make("div","summary-filter-options");filterOptions.append(controls,packBox);
+  const views = make("div", "segments");
+  const scopes=make("div","segments"),pageLabel=make("span",""),pin=action("Pin page",()=>{pinned=pinned===null?pageNumber:null;render(current,currentFocus);});
+  const pageControls=make("div","lookup-group");pageControls.append(pageLabel,pin);
+  const csvStyle=make("select");csvStyle.setAttribute("aria-label","CSV rows");
+  for(const [value,label] of [["unique","Unique taxa"],["mentions","Individual mentions"]]){const opt=make("option","",label);opt.value=value;csvStyle.append(opt);}
+  const includeReview=make("input");includeReview.type="checkbox";
+  const reviewLabel=make("label","setting-check");reviewLabel.append(includeReview,document.createTextNode(" Include review in CSV"));
+  if(web){
+    for(const [key,label] of [["document","This webpage"],["visible","Visible section"],["taxonomy","Taxonomy"],["review","Review"]]){
+      const button=action(label,()=>{scope=key;view=key==="taxonomy"?"taxonomy":"alpha";pinnedKeys=null;render(current,currentFocus);callbacks.scopeChanged?.(key);});button.dataset.scope=key;scopes.append(button);
+    }
+    const webPin=action("Pin section",()=>{pinnedKeys=pinnedKeys?null:new Set(visibleKeys);render(current,currentFocus);});
+    webPin.dataset.webPin="true";pageControls.replaceChildren(pageLabel,webPin);
+    const sort=make("select");sort.setAttribute("aria-label","Sort matches");
+    for(const [value,label] of [["appearance","Page order"],["alpha","A–Z"],["frequency","Most mentions"]]){const opt=make("option","",label);opt.value=value;sort.append(opt);}
+    sort.addEventListener("change",()=>{webSort=sort.value;render(current,currentFocus);});
+    viewControls.append(scopes,pageControls);
+    filterRow.append(sort);
+  }
+  if (callbacks.pageViews) {
+    for(const [key,label] of [["current","Current page"],["document","Entire document"],["review","Review"]]){
+      const button=action(label,()=>{scope=key;render(current,currentFocus);});
+      button.dataset.scope=key;scopes.append(button);
+    }
+    viewControls.append(scopes,pageControls);
+    for (const [key, label] of [["page", "By page"], ["alpha", "A–Z"], ["taxonomy", "Taxonomy"]]) {
+      const button = action(label, () => {
+        view = key;
+        for (const item of views.children) item.setAttribute("aria-pressed", String(item === button));
+        render(current, currentFocus);
+      });
+      button.setAttribute("aria-pressed", String(key === view));
+      views.append(button);
+    }
+    viewControls.append(views);
+  }
+  if(interactive){
+    const search = make("input", "match-search");
+    search.type = "search";
+    search.placeholder = "Filter matches…";
+    search.setAttribute("aria-label", "Filter displayed matches");
+    search.addEventListener("input", () => {
+      query = search.value.trim().toLocaleLowerCase();
+      render(current, currentFocus);
+    });
+    filterRow.prepend(search);
+  }
+  if(callbacks.filterExtras){const extra=callbacks.filterExtras();if(extra){extra.classList.add("filter-extra");filterRow.append(extra);}}
+  if(typeof IntersectionObserver==="function"){
+    new IntersectionObserver(([entry])=>filterRow.classList.toggle("stuck",!entry.isIntersecting&&entry.boundingClientRect.top<0)).observe(filterSentinel);
+  }
+  const scopedHits=()=> (current.hits||[]).filter(hit=>web?(scope==="review"?hit.uncertain:scope==="visible"?(pinnedKeys||visibleKeys).has(hit.key):true):!callbacks.pageViews||scope==="document"||scope==="review"&&hit.uncertain||scope==="current"&&hit.page===(pinned??pageNumber));
+  const packAllowed=hit=>!packFilter||confirmedPackHit(hit,current.records,packIndex,packFilter);
+  const baseVisibleHits=()=>scopedHits().filter(hit=>isVisibleHit(hit,currentFilter,current.records));
+  const matchesQuery=hit=>!query||hit.written.toLocaleLowerCase().includes(query)||hit.ids.some(id=>current.records[id]?.lineage.some(node=>node.name.toLocaleLowerCase().includes(query)));
+  const searchedHits=()=>baseVisibleHits().filter(hit=>packAllowed(hit)&&matchesQuery(hit));
+  function updatePackControls(){
+    packControls.replaceChildren();packControls.hidden=!packIndex.packs.length;packBox.hidden=!packIndex.packs.length;packNote.hidden=!packFilter;
+    const selectedPack=packIndex.packs.find(p=>p.pack_id===packFilter);
+    packHeading.textContent=selectedPack?.title||"Reference packs";
+    if(selectedPack)packHeading.dataset.noI18n="";else delete packHeading.dataset.noI18n;
+    if(!packIndex.packs.length)return;
+    // Counts are the page's totals on the Review tab too (never "(0)").
+    const hits=(scope==="review"?(current.hits||[]).filter(hit=>isVisibleHit(hit,currentFilter,current.records)):baseVisibleHits()).filter(matchesQuery);
+    const count=(id)=>new Set(hits.filter(h=>id?confirmedPackHit(h,current.records,packIndex,id):!h.uncertain&&h.ids.length===1&&current.records[h.ids[0]]?.rank==="species"&&!current.records[h.ids[0]]?.provisional).map(h=>h.ids[0])).size;
+    const all=action("All fishes ("+count(null)+")",()=>{packFilter=null;render(current,currentFocus);});
+    all.setAttribute("aria-pressed",String(!packFilter));packControls.append(all);
+    for(const pack of packIndex.packs){
+      const b=action(pack.title+" ("+count(pack.pack_id)+")",()=>{packFilter=pack.pack_id;render(current,currentFocus);});
+      b.dataset.noI18n="";b.dataset.packId=pack.pack_id;b.setAttribute("aria-pressed",String(pack.pack_id===packFilter));packControls.append(b);
+    }
+  }
+  const csvName=()=>interactive?documentExportFilename(current.title,"csv",{page:scope==="current"?pinned??pageNumber:undefined}):"fish-taxonomy-summary.csv";
+  const decoratedRecords=()=>Object.fromEntries(Object.entries(current.records).map(([id,r])=>[id,packIndex.decorate(r)]));
+  const exportCsv=()=>interactive||packIndex.packs.length?documentCsv(searchedHits(),current.records,{title:current.title,mentions:csvStyle.value==="mentions",includeReview:includeReview.checked||scope==="review",packIndex}):csvFor(summarize(searchedHits(),current.records));
+  const exportTools=createExportTools({filename:ext=>callbacks.pageViews?documentExportFilename(current.title,ext,{page:scope==="current"?pinned??pageNumber:undefined}):null,load:async(_source,options)=>{
+    const hits=searchedHits();
+    const payload=researchExport.table(hits,decoratedRecords(),options);
+    if(interactive){
+      payload.csv=documentCsv(hits,current.records,{title:current.title,mentions:!options.deduplicate,includeReview:includeReview.checked||scope==="review",packIndex});
+      if(!payload.count&&hits.some(h=>h.uncertain)&&(includeReview.checked||scope==="review"))payload.csvCount=hits.length;
+    }
+    return payload;
+  }});
+  // Copy / download buttons and CSV options live inside the Export tools drawer.
+  const exportQuick=make("div","actions export-quick"),csvOptions=make("div","export-csv-options");
+  csvOptions.append(csvStyle,reviewLabel);
+  (exportTools.querySelector(".export-controls")||exportTools).prepend(exportQuick,csvOptions);
+  const webExport=web?action("Export webpage…",()=>callbacks.exportWeb?.({scope:scope==="visible"?"visible":"page",keys:scope==="visible"?[...(pinnedKeys||visibleKeys)]:null}),"secondary web-export"):null;
+  const pdfExport=callbacks.exportPdf?action("Download PDF",()=>callbacks.exportPdf(),"secondary web-export"):null;
+  if(interactive){
+    exportTools.classList.add("summary-export-dock");
+    exportTools.querySelector("summary").textContent="Export…";
+    const capture=make("div","export-capture-actions");
+    if(webExport)capture.append(webExport);
+    if(pdfExport)capture.append(pdfExport);
+    exportTools.querySelector(".export-controls").prepend(capture);
+  }
+  const summaryContent=[title,status,metrics,viewControls,filterSentinel,...(filterRow.childElementCount?[filterRow]:[]),
+    filterOptions,body,...(callbacks.footer?[callbacks.footer]:[])];
+  // Keep the export disclosure outside the match scroller. Focusing/opening
+  // a sticky element inside a long scroll area could jump to its natural
+  // location at the end of the list in Chrome.
+  const scrollArea=interactive?make("div","summary-scroll"):root;
+  if(interactive){
+    scrollArea.append(...summaryContent);
+    root.classList.add("summary-workspace");
+    root.replaceChildren(scrollArea,exportTools);
+  }else root.replaceChildren(...summaryContent,exportTools);
+
+  let activeKey = null;
+  function select(id, key) {
+    currentFocus = id; activeKey = key ?? null;
+    callbacks.focus(id, key);
+    render(current, id);
+  }
+
+  function metric(number, label) {
+    const box = make("span", "metric-item");
+    box.append(make("strong", "", number.toLocaleString()), " ", make("span", "", label));
+    return box;
+  }
+
+  function card(entry) {
+    const box = make("div", "species-card");
+    const record = entry.record;
+    const row = make("div");
+    const name = make(record.rank === "species" || record.rank === "genus" ? "i" : "span",
+      "species-name", record.name + (record.extinct ? " †" : ""));
+    const rank = make("span", "rank-pill rank-" + record.rank, record.rank);
+    row.className = "match-row";
+    if(!interactive||record.rank!=="species")row.append(rank);
+    row.append(name);
+    if (currentFocus === record.id) box.classList.add("active-card");
+    const otherNames = [...entry.written].filter(written => written !== record.name);
+    box.append(row);
+    // Mention count sits with the habitat and Red List pills.
+    const traits = make("div", "reference-traits");
+    traits.append(make("span", "counts", entry.hits.length + (entry.hits.length === 1 ? " mention" : " mentions")));
+    box.append(traits);
+    if(interactive&&record.rank==="species"){
+      const family=record.lineage?.find(n=>n.rank==="family");
+      if(family){const familyLabel=make("span","card-family",family.name);familyLabel.dataset.noI18n="";traits.append(familyLabel);}
+    }
+    if (record.rank === "species") {
+      if (record.environment_text) traits.append(make("span", "environment-pill", record.environment_text));
+      if (record.iucn_category) {
+        const category = make("span", "conservation-pill iucn-" + record.iucn_category,
+          interactive?record.iucn_category:record.iucn_category + " · " + (IUCN_LABELS[record.iucn_category] || record.iucn_category));
+        category.title = (IUCN_LABELS[record.iucn_category] || record.iucn_category)+" · IUCN Red List " + record.iucn_version + (record.iucn_match === "synonym" ? " · matched via synonym" : "");
+        category.setAttribute("aria-label",category.title);traits.append(category);
+      }
+    }
+    if (otherNames.length) box.append(make("div", "written",
+      (entry.hits.some(hit => hit.alias_status === "historical_superseded") ? "Historical synonym / as written: " : "As written: ") + [...entry.written].join(" · ")));
+    const detail=interactive?make("div","card-detail-body"):box;
+    if(interactive){
+      const lineage=(record.lineage||[]).filter(n=>["order","family","genus"].includes(n.rank)).map(n=>n.name);
+      if(lineage.length){const trail=make("div","written",lineage.join(" › "));trail.dataset.noI18n="";detail.append(trail);}
+      if(record.iucn_category)detail.append(make("div","written",record.iucn_category+" · "+(IUCN_LABELS[record.iucn_category]||record.iucn_category)));
+    }
+    if(interactive||entry.hits.some(h=>h.alias_status==="reader_verified_combination"||h.match_method==="parenthesized-subgenus")){const explanation=[...new Set(entry.hits.map(hit=>matchExplanation(hit,record)))].filter(text=>text!=="Accepted name");if(explanation.length)detail.append(make("div","written match-method",explanation.join(" · ")));}
+    const contexts=[...new Set(entry.hits.filter(hit=>hit.context_genus).map(hit=>
+      (hit.form==="abbreviation"?"Abbreviation":"Genus context")+": "+hit.context_genus))];
+    if(contexts.length)detail.append(make("div","written match-method",contexts.join(" · ")));
+    const spellings=[...new Set(entry.hits.map(hit=>hit.spelling_variant).filter(Boolean))];
+    if(spellings.length)detail.append(make("div","written match-method","Spelling variant of "+spellings.join(" · ")));
+    const historic=[...new Set(entry.hits.map(hit=>hit.historical_combination).filter(Boolean))];
+    if(historic.length)detail.append(make("div","written match-method","Also known as "+historic.join(" · ")));
+    if(entry.hits.some(hit=>hit.rejoined_line_break))detail.append(make("div","written match-method","Includes rejoined line break"));
+    if(entry.hits.some(hit=>hit.quoted))detail.append(make("div","written match-method","Includes quoted name"));
+    if (callbacks.pageViews && view !== "page") {
+      const pageNumbers = [...new Set(entry.hits.map(hit => hit.page).filter(Boolean))].sort((a,b) => a-b);
+      if (pageNumbers.length) detail.append(make("div", "written", "Page" + (pageNumbers.length > 1 ? "s " : " ") + pageNumbers.join(", ")));
+    }
+    // Top right: Show, the occurrence shown ("1/2"), ‹ ›, and a copy menu.
+    const nav = make("span", "card-nav");
+    nav.append(action(interactive ? "Show" : "Highlight", () => {occurrences.set(record.id,0);select(record.id, entry.hits[0].key);}));
+    if(interactive&&entry.hits.length>1){
+      const at=currentFocus===record.id&&occurrences.has(record.id)?occurrences.get(record.id)+1:null;
+      if(at)nav.append(make("span","occurrence",at+"/"+entry.hits.length));
+      for(const [step,label] of [[-1,"‹"],[1,"›"]])nav.append(action(label,()=>{
+        const next=((occurrences.get(record.id)??(step>0?-1:0))+step+entry.hits.length)%entry.hits.length;
+        occurrences.set(record.id,next);select(record.id,entry.hits[next].key);
+      }));
+    }
+    const links = make("div", "links");
+    addLinks(links, record, packIndex,entry.hits);
+    const copy=copyMenu(links);if(copy)nav.append(copy);
+    row.append(nav);
+    box.append(links);
+    if(interactive&&detail.childElementCount){
+      detail.hidden=!expandedCards.has(record.id);
+      const toggle=action("Details",()=>{
+        detail.hidden=!detail.hidden;
+        if(detail.hidden)expandedCards.delete(record.id);else expandedCards.add(record.id);
+        toggle.setAttribute("aria-expanded",String(!detail.hidden));
+      },"card-details-toggle text-button");
+      toggle.setAttribute("aria-expanded",String(!detail.hidden));
+      traits.append(toggle);box.append(detail);
+    }
+    return box;
+  }
+
+  // ⧉ menu: copy the main link, or every reference link (one per line).
+  function copyMenu(links){
+    const anchors=[...links.querySelectorAll("a.taxon-reference[href]")];
+    if(!anchors.length)return null;
+    const menu=make("details","copy-menu"),summary=make("summary","","⧉");
+    summary.title="Copy links";summary.setAttribute("aria-label","Copy links");
+    const items=make("div","copy-items");
+    const copy=(label,text)=>{const b=action(label,async event=>{
+      try{await navigator.clipboard.writeText(text());event.target.textContent="Copied";}catch{event.target.textContent="Copy unavailable";}
+      setTimeout(()=>{event.target.textContent=label;menu.open=false;},1200);
+    });items.append(b);};
+    const main=links.querySelector(".taxon-primary[href]")||anchors[0];
+    copy("Copy main link",()=>main.href);
+    if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
+    menu.append(summary,items);return menu;
+  }
+
+  function nodeElement(node, depth) {
+    if (node.entry) return card(node.entry);
+    // A chain with one branch and the same counts (order › family › genus)
+    // is shown as one breadcrumb row.
+    const chain=[node];
+    for(let n=node;n.children?.size===1;){
+      const child=[...n.children.values()][0];
+      if(child.entry||child.species!==n.species||child.mentions!==n.mentions)break;
+      chain.push(child);n=child;
+    }
+    if(chain.length>1){
+      const last=chain.at(-1);
+      const element=nodeElement({...last,breadcrumb:chain.slice(0,-1).map(c=>c.name)},depth);
+      return element;
+    }
+    const details = make("details");
+    details.dataset.id = node.id;
+    details.open = openNodes.has(node.id) || (!collapsedNodes.has(node.id) && depth === 0);
+    const summary = make("summary");
+    const label = make("span", "node-text");
+    label.append(make("span", "node-rank", node.rank.toUpperCase()), document.createTextNode(" " + node.name));
+    if (node.breadcrumb?.length) label.prepend(make("span", "node-breadcrumb", node.breadcrumb.join(" › ") + " › "));
+    const selectButton = action("Highlight", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      select(node.id);
+    }, "node-focus");
+    selectButton.setAttribute("aria-pressed", String(currentFocus === node.id));
+    summary.append(label, make("span", "node-count",
+      node.species + " species" + " · " + node.mentions + " mentions"), selectButton);
+    details.append(summary);
+    const children = make("div");
+    let built = false;
+    const build = () => {
+      if (built) return;
+      built = true;
+      for (const child of [...node.children.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+        children.append(nodeElement(child, depth + 1));
+      }
+      const sources = make("div", "species-card");
+      const links = make("div", "links");
+      addLinks(links, current.records[node.id],packIndex);
+      sources.append(links);
+      children.append(sources);
+    };
+    details.addEventListener("toggle", () => {
+      if (!details.isConnected) return;
+      if (details.open) {
+        collapsedNodes.delete(node.id);
+        openNodes.add(node.id);
+        build();
+      } else {
+        openNodes.delete(node.id);
+        collapsedNodes.add(node.id);
+      }
+    });
+    details.append(children);
+    if (details.open) build();
+    return details;
+  }
+
+  function section(name, note, content) {
+    const element = make("section", "section");
+    element.append(make("h2", "", name));
+    if (note) element.append(make("p", "section-note", note));
+    element.append(content);
+    return element;
+  }
+
+  function render(data, focus = currentFocus) {
+    current = data || {state: "idle", hits: [], records: {}};
+    currentFocus = focus;
+    if (previousTitle !== (current.sourceKey||current.title)) {
+      openNodes.clear();
+      collapsedNodes.clear();
+      expandedCards.clear();
+      exportTools.open=false; // A new source should not inherit an open export drawer.
+      previousTitle = current.sourceKey||current.title;
+      packFilter=scopePack&&packIndex.packs.some(p=>p.pack_id===scopePack)?scopePack:null;pinned=null;pinnedKeys=null;visibleKeys=new Set(current.visibleKeys||[]);pageNumber=1;occurrences.clear();
+    }
+    title.textContent = current.title || "";title.title=current.title||"";
+    const state = current.state;
+    status.textContent = state === "scanning" ? (current.progress !== undefined && current.total
+      ? "Scanning " + current.progress + " of " + current.total + " sections…" : "Scanning…") :
+      state === "error" ? current.error : state === "idle"
+        ? "Scan a webpage or open a readable PDF to begin." :
+        current.note || (!current.hits.length ? "No fish names found in the readable text." : "");
+    status.classList.toggle("error", state === "error");
+    status.hidden = !status.textContent;
+    const scrollHost=interactive?scrollArea:root.parentElement;
+    const scroll = scrollHost?.scrollTop || 0;
+    if(callbacks.pageViews){
+      for(const item of scopes.children)item.setAttribute("aria-pressed",String(item.dataset.scope===scope));
+      pageControls.hidden=scope!=="current";views.hidden=scope!=="document";
+      pageLabel.textContent=(pinned!==null?"Pinned page ":"Page ")+(pinned??pageNumber)+" of "+(current.total||"—");
+      pin.textContent=pinned!==null?"Unpin":"Pin page";
+    }
+    if(web){
+      for(const item of scopes.children)item.setAttribute("aria-pressed",String(item.dataset.scope===scope));
+      pageControls.hidden=scope!=="visible";pageLabel.textContent=pinnedKeys?"Pinned visible section":"Follows visible text on screen";
+      pageControls.querySelector("[data-web-pin]").textContent=pinnedKeys?"Unpin":"Pin section";
+      webExport.disabled=current.state==="idle"||current.state==="error"||Boolean(packFilter&&packFilter!==scopePack);
+    }
+    if(pdfExport)pdfExport.disabled=state!=="ready"||!current.total;
+    updatePackControls();
+    const allHits = scopedHits();
+    const visibleHits = baseVisibleHits().filter(packAllowed);
+    const summary = summarize(visibleHits, current.records || {});
+    const tree = buildTree(summary.species);
+    const matchingHits = query ? visibleHits.filter(hit => hit.written.toLocaleLowerCase().includes(query) ||
+      hit.ids.some(id => current.records[id]?.lineage.some(item => item.name.toLocaleLowerCase().includes(query)))) : visibleHits;
+    const displayed = summarize(matchingHits, current.records || {});
+    const displayedTree = buildTree(displayed.species);
+    const fragment = document.createDocumentFragment();
+    // One summary line: "100 Species · 127 Mentions · 58 Higher-rank · 2 Review".
+    metrics.replaceChildren();
+    [[tree.species, "Species"], [tree.mentions, "Mentions"],
+      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"], [summary.review.length, "Review"]]
+      .forEach(([number, label], i) => {if (i) metrics.append(make("span", "sep", "·")); metrics.append(metric(number, label));});
+    metrics.hidden=state==="idle"||state==="error";
+    if (currentFilter) {
+      fragment.append(make("p", "filter-indicator", currentFilter.mode === "only"
+        ? "Showing only " + currentFilter.name + " · " + visibleHits.length + " of " + allHits.length + " mentions"
+        : "Emphasizing " + currentFilter.name));
+      if (currentFilter.mode === "only" && allHits.length && !visibleHits.length) {
+        fragment.append(make("p", "empty", "No mentions in the selected group on this source."));
+      }
+    }
+    if (tree.species || summary.higher.length || interactive&&displayed.review.length) {
+      const actions = make("div", "actions");
+      actions.append(action(callbacks.pageViews?"Copy list":"Copy species list", async event => {
+        try {
+          await navigator.clipboard.writeText(displayed.species.map(entry => entry.record.name).sort().join("\n"));
+          event.target.textContent = "Copied";
+        } catch { event.target.textContent = "Copy unavailable"; }
+      }), action("Download CSV", () => downloadCsv(exportCsv(),csvName())));
+      if(displayed.species.length)actions.append(action("Copy publication list",async event=>{
+        try{
+          const list=displayed.species.map(entry=>entry.record).sort((a,b)=>a.name.localeCompare(b.name));
+          const plain=list.map(r=>r.name+(r.authorship?" "+r.authorship:"")).join("\n");
+          const html=list.map(r=>"<em>"+researchExport.escapeHtml(r.name)+"</em>"+(r.authorship?" "+researchExport.escapeHtml(r.authorship):"")).join("<br>");
+          await researchExport.copyPayload({plain,html},"rich");event.target.textContent="Copied";
+        }catch{event.target.textContent="Copy unavailable";}
+      }));
+      if(displayed.species.length&&packIndex.packs.length)actions.append(action("Copy auction list",async event=>{
+        try{
+          const names=displayed.species.flatMap(entry=>{
+            const r=entry.record,decorated=packIndex.decorate(r);
+            // Preserve independently matched community names, even if two
+            // distinct AKA profiles share the accepted CoL taxon.
+            return entry.hits.map(hit=>{
+              const primary=referencePresentation(decorated,"preferred",[hit]).primary;
+              return primary?.isPack?primary.ref.name:r.name;
+            });
+          });
+          await navigator.clipboard.writeText([...new Set(names)].sort().join("\n"));event.target.textContent="Copied";
+        }catch{event.target.textContent="Copy unavailable";}
+      }));
+      if(interactive)actions.append(action("Copy CSV",async event=>{
+        try{await navigator.clipboard.writeText(exportCsv());event.target.textContent="Copied";}
+        catch{event.target.textContent="Copy unavailable";}
+      }));
+      exportQuick.replaceChildren(...actions.childNodes);
+    } else exportQuick.replaceChildren();
+    if (currentFocus !== null && current.records[currentFocus]) {
+      const focusBar = make("div", "focus-bar", "Highlighting " + current.records[currentFocus].name);
+      focusBar.append(action("Clear focus", () => select(null)));
+      fragment.append(focusBar);
+    }
+    let legend=null;
+    if (visibleHits.length) {
+      legend = make("div", "legend");
+      for (const [label, color] of [["Accepted","#2463b4"],["Alternative","#42699b"],
+                                     ["Family/genus/order","#765297"],["Review","#c45a0a"],["Emphasis","#ffd176"]]) {
+        const item = make("span", "", label);
+        item.style.setProperty("--swatch", color);
+        legend.append(item);
+      }
+      if(packIndex.preferredProvider==="aka-kmi-local-review"&&packIndex.packs.some(p=>p.pack_id===packIndex.preferredProvider&&p.reference_origin==="https://aka.org")){
+        const item=make("span","","AKA primary");item.style.setProperty("--swatch","#187647");legend.append(item);
+      }
+    }
+    if(web&&["document","visible"].includes(scope)){
+      const sorted=entries=>[...entries].sort((a,b)=>webSort==="alpha"?a.record.name.localeCompare(b.record.name):webSort==="frequency"?b.hits.length-a.hits.length||a.record.name.localeCompare(b.record.name):0);
+      for(const [name,entries] of [["Species",displayed.species],["Higher-rank mentions",displayed.higher]]){
+        const list=make("div","page-match-list");for(const entry of sorted(entries))list.append(card(entry));
+        if(list.children.length)fragment.append(section(name,"",list));
+      }
+      if(!allHits.length)fragment.append(make("p","empty",scope==="visible"?"No matches in this visible section. Scroll to another section.":"No matches on this webpage."));
+    } else if (scope==="current"||scope==="document"&&view==="page") {
+      const pages = new Map();
+      for (const hit of matchingHits) {
+        if (!pages.has(hit.page)) pages.set(hit.page, []);
+        pages.get(hit.page).push(hit);
+      }
+      for (const [page, hits] of [...pages.entries()].sort((a,b) => a[0]-b[0])) {
+        const pageSummary = summarize(hits, current.records);
+        const entries = [...pageSummary.species, ...pageSummary.higher];
+        if (!entries.length) continue;
+        const list = make("div", "page-match-list");
+        for (const entry of entries) list.append(card(entry));
+        const block = section("Page " + page, "", list);
+        block.classList.add("page-match-section");
+        fragment.append(block);
+      }
+    } else if (scope==="document"&&view === "alpha") {
+      const list = make("div", "page-match-list");
+      for (const entry of [...displayed.species, ...displayed.higher].sort((a,b) =>
+        a.record.name.localeCompare(b.record.name))) list.append(card(entry));
+      if (list.children.length) fragment.append(section("Matches", "", list));
+    } else if ((scope==="document"||web&&scope==="taxonomy")&&displayedTree.species) {
+      const nodes = make("div", "tree");
+      for (const node of [...displayedTree.children.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+        nodes.append(nodeElement(node, 0));
+      }
+      fragment.append(section("Taxonomic summary", "Expand a group or highlight its matches without hiding other badges.", nodes));
+    }
+    if ((scope==="document"||web&&scope==="taxonomy")&&view === "taxonomy" && displayed.higher.length) {
+      const nodes = make("div", "tree");
+      for (const entry of displayed.higher.sort((a, b) =>
+        a.record.lineage.length - b.record.lineage.length || a.record.name.localeCompare(b.record.name))) nodes.append(card(entry));
+      fragment.append(section("Higher-rank mentions", "Names mentioned independently of a species.", nodes));
+    }
+    if (displayed.review.length) {
+      const nodes = make("div", "tree");
+      const reviews = new Map();
+      for (const hit of displayed.review) {
+        const key = hit.written.replace(/\s+/g, " ") + "|" + hit.ids.join(",");
+        if (!reviews.has(key)) reviews.set(key, {hit, count: 0});
+        reviews.get(key).count++;
+      }
+      for (const {hit, count} of reviews.values()) {
+        const box = make("div", "species-card review-card");
+        const raw=make("strong", "", hit.written.replace(/\s+/g, " ") + " · " + count +
+          (callbacks.pageViews && hit.page ? " · page " + hit.page : ""));raw.dataset.noI18n="";
+        box.append(raw,make("div", "written", hit.form === "former-genus" ? "Former genus · possible current genera" : hit.review_reason || (hit.ids.length > 1 ? "Multiple possible taxa" : "Provisional or qualified name")));
+        const links = make("div", "links");
+        links.append(action("Find in text", () => callbacks.jump(hit.key)));
+        const limited=id=>hit.form==="former-genus"&&/^roloffia$/i.test(hit.written.trim())&&current.records[id]?.name==="Epiplatys";
+        for (const id of [...hit.ids].sort((a,b)=>Number(limited(a))-Number(limited(b)))) {
+          const record = current.records[id];
+          const candidate = make("div", "links");
+          const candidateName=make("strong","",record.name);candidateName.dataset.noI18n="";candidate.append(candidateName);
+          if(limited(id))candidate.append(make("span","written","Limited record"));
+          addLinks(candidate, record,emptyPackIndex(),[hit]);
+          links.append(candidate);
+        }
+        box.append(links);
+        nodes.append(box);
+      }
+      fragment.append(section("Needs review", "These mentions are outside the confirmed species totals.", nodes));
+    }
+    if(callbacks.pageViews&&scope==="current"&&!allHits.length)fragment.append(make("p","empty",current.state==="scanning"?"Page references are not yet available.":"No taxonomic references on this page."));
+    if(packFilter&&!visibleHits.length)fragment.append(make("p","empty","No confirmed matches in this reference pack."));
+    if (query && visibleHits.length && !matchingHits.length) fragment.append(make("p", "empty", "No matches for this search."));
+    if(legend)fragment.append(legend);
+    body.replaceChildren(fragment);
+    if (scrollHost) scrollHost.scrollTop = scroll;
+  }
+  void packClient.start(next=>{
+    const had=packIndex.packs.length;
+    packIndex=next;if(packFilter&&!next.packs.some(p=>p.pack_id===packFilter))packFilter=null;
+    if(scopePack==="pending"){scopePack=akaPack();if(scopePack)packFilter=scopePack;}
+    if(had||next.packs.length)render(current,currentFocus);
+  });
+  function setScope(value){
+    const aka=value==="aka";
+    scopePack=aka?(akaPack()||"pending"):null;
+    packFilter=aka&&scopePack!=="pending"?scopePack:null;
+    render(current,currentFocus);
+  }
+  return {render,setScope,dispose(){packClient.dispose();},setVisible(keys){const next=new Set(keys||[]);if(next.size===visibleKeys.size&&[...next].every(k=>visibleKeys.has(k)))return;visibleKeys=next;if(web&&scope==="visible"&&!pinnedKeys)render(current,currentFocus);},needsViewport(){return web&&scope==="visible"&&!pinnedKeys;},resetPage(){pageNumber=1;pinned=null;occurrences.clear();},setPage(number){if(number===pageNumber)return;pageNumber=number;if(callbacks.pageViews&&scope==="current"&&pinned===null)render(current,currentFocus);}};
+}

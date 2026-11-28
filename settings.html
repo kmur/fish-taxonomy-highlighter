@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fish Taxonomy Highlighter</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="settings.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
+<body class="settings-page">
+<header class="brand settings-brand"><img src="icons/48.png" alt="" width="44" height="44"><div><h1>Fish Taxonomy Highlighter</h1><p id="version">Version 0.11.9.1</p></div></header>
+<main>
+<nav class="settings-tabs segments" aria-label="Settings"><button data-tab="settings" aria-pressed="true">Settings</button><button data-tab="help" aria-pressed="false">Help</button><button data-tab="about" aria-pressed="false">About / Data &amp; Licenses</button></nav>
+<section id="settings" class="settings-section">
+<h2>Language</h2><div id="settings-language"></div>
+<h2>Toolbar click</h2>
+<label for="settings-toolbar-mode">Open when clicking the extension icon</label>
+<select id="settings-toolbar-mode"><option value="panel">Side panel (default)</option><option value="popup">Compact popup</option></select>
+<p class="notice">Click the pinned extension icon to open the side panel. Use Chrome's close button to hide it. Lookup is for names; Controls contains scan and display options.</p>
+<h2 id="matching">Matching options</h2>
+<label class="setting-check"><input type="checkbox" id="settings-quotes"> Scan quoted names and text</label>
+<label class="setting-check"><input type="checkbox" id="settings-context"> Match species listed after a genus</label>
+<input type="checkbox" id="settings-lookup" hidden>
+<p class="notice">Matching options apply to webpages and PDFs.</p>
+<h2>Optional data packs</h2><div id="reference-packs-settings"></div>
+</section>
+<section id="help" class="settings-section" hidden>
+<h2>Offline user guide</h2>
+<input id="help-search" type="search" placeholder="Search help…" aria-label="Search help" autocomplete="off">
+<div id="help-content"></div><p id="help-empty" hidden>No help sections match.</p>
+</section>
+<section id="about" class="settings-section" hidden>
+<h2>About / Data &amp; Licenses</h2><p>Find fish names in webpages and PDFs and summarize them by order, family, and genus.</p>
+<h2>Data sources</h2><p id="dataset-stats"></p>
+<div id="data-sources" class="source-cards"></div>
+<h2>Software licenses</h2>
+<div class="source-cards">
+<div class="source-card"><strong>Fish Taxonomy Highlighter</strong><p><span>Original code license</span> · <span data-no-i18n>MIT</span></p><button data-notice="LICENSE">Original code license</button></div>
+<div class="source-card"><strong>Mozilla PDF.js</strong><p data-no-i18n>6.5.438 (legacy) · Apache-2.0 · Mozilla Foundation</p><button data-notice="vendor/pdfjs/LICENSE">Complete notices</button></div>
+<div class="source-card"><strong>pdf-lib</strong><p data-no-i18n>1.17.1 · MIT · Copyright (c) 2019 Andrew Dillon</p><button data-notice="vendor/pdf-lib/LICENSE.md">Complete notices</button></div>
+</div>
+<p class="notice">Original notices are retained in the package. Nested dependency verification is documented in the complete notices.</p>
+<h2>Citation</h2><div class="actions"><button id="software-cite">Copy software citation</button><button id="data-cite">Copy taxonomy citation</button><button id="all-cite">Copy complete attribution</button></div><p id="cite-status" role="status"></p>
+<h2>Offline operation</h2><p>Scientific name matching, local PDF reading, exports, help and language selection work offline. Remote reference pages, web PDF downloads and unresolved identifiers need a connection.</p><h2>Privacy and independence</h2><p>The extension is independent and works locally. External providers do not endorse it. Review rights and privacy before sharing user-created captures or PDFs.</p>
+<div class="actions"><button data-notice="THIRD_PARTY_NOTICES.md">Complete notices</button><button data-notice="SOFTWARE_DEPENDENCIES.json">Software dependency inventory</button><button data-notice="DATA-ATTRIBUTION.md">Data attribution</button><button data-notice="DATA_SOURCES.json">Data provenance</button><button data-notice="PRIVACY.md">Privacy policy</button><button data-notice="CITATION.cff">Citation</button></div>
+<details id="notice-view" hidden><summary id="notice-heading" data-no-i18n></summary><pre id="notice-text" data-no-i18n tabindex="0"></pre></details>
+</section>
+</main>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script type="module" src="settings.mjs"></script>
+</body></html>

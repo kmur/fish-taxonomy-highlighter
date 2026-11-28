@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fish Taxonomy Highlighter</title><link rel="stylesheet" href="ui.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
+<body class="popup">
+<header class="brand"><img src="icons/48.png" alt="" width="36" height="36"><div><h1>Fish Taxonomy Highlighter</h1><p id="site">Current website</p></div><span class="state-pill" id="state">Off</span><nav class="fth-header-nav" data-fth-language-nav><a href="settings.html" target="_blank">Settings</a><a href="settings.html#help" target="_blank">Help</a><a href="settings.html#about" target="_blank">About</a></nav></header>
+<main>
+<button class="primary wide popup-only" id="open-panel">Open side panel</button>
+<section class="settings-card quick-lookup" id="quick-lookup" aria-label="Quick Lookup">
+  <label class="switch-row master-switch lookup-switch"><span><strong>Quick Lookup</strong><small>Search the local fish taxonomy</small></span><input type="checkbox" id="lookup-enabled" role="switch" aria-controls="lookup-body" aria-label="Enable Quick Lookup"></label>
+  <div id="lookup-body" hidden>
+    <div class="lookup-search-row">
+      <input id="lookup-input" type="search" placeholder="Search scientific names…" aria-label="Search scientific names" aria-describedby="lookup-status" autocomplete="off" spellcheck="false" maxlength="100">
+      <button id="lookup-filter-toggle" type="button" aria-controls="lookup-filters" aria-expanded="false">Filter</button>
+    </div>
+    <div id="lookup-filters" class="lookup-filters" hidden>
+      <label>Environment<select id="lookup-habitat"><option value="all">All fish</option><option value="freshwater">Freshwater</option><option value="brackish">Brackish</option><option value="marine">Marine</option></select></label>
+      <label>Rank<select id="lookup-rank"><option value="all">All ranks</option><option value="species">Species only</option><option value="genus">Genus</option><option value="family">Family</option><option value="order">Order</option></select></label>
+      <label class="lookup-threatened"><input id="lookup-threatened" type="checkbox"> Threatened (VU / EN / CR)</label>
+      <p class="notice">Lookup filters do not change page badges.</p>
+    </div>
+    <div id="lookup-group" class="lookup-group" hidden></div>
+    <p id="lookup-status" class="notice lookup-status" role="status" aria-live="polite"></p>
+    <div id="lookup-pack-results" class="pack-exact-results" hidden></div>
+    <div id="lookup-results" class="lookup-results" aria-label="Taxon lookup results"></div>
+    <button id="lookup-more" class="lookup-more wide" type="button" hidden>Load more results</button>
+  </div>
+</section>
+<details class="settings-card matching-options"><summary>Reference packs</summary><div id="reference-packs-controls"></div></details>
+<section class="settings-card">
+  <div class="setting-label"><strong>Highlight new pages</strong></div>
+  <div class="segments new-pages" id="new-pages" role="group" aria-label="Highlight new pages"><button type="button" data-new-pages="off">Off</button><button type="button" data-new-pages="follow">Follow my links</button><button type="button" data-new-pages="all">All sites</button></div>
+  <p class="notice new-pages-help" id="new-pages-help">New pages are not highlighted automatically.</p>
+  <input type="checkbox" id="global-auto" hidden>
+  <p id="message" class="notice" role="status" hidden></p>
+  <div class="site-setting"><div><strong><span id="site-label">This site: override</span><span class="site-sep"> · </span><span id="site-name">Current site</span></strong><small id="site-status">Manual scanning</small></div><button id="site-toggle">Enable on site</button></div>
+  <button class="wide text-button" id="clear">Clear page badges</button>
+  <div class="setting-label"><strong>Link style</strong></div><div class="segments" data-setting="linkStyle"><button data-value="badge">Badge</button><button data-value="subtle">Subtle</button><button data-value="underline">Underline</button></div>
+  <label class="setting-check"><input type="checkbox" id="auto-underline"> Underline crowded lists and pages</label>
+  <div class="setting-label"><strong>Species match density</strong></div><div class="segments" data-setting="density"><button data-value="every">Every mention</button><button data-value="first">First / page</button></div>
+  <div class="setting-label"><strong>Standalone higher-rank badges</strong></div><div class="segments" data-setting="higher"><button data-value="first">First</button><button data-value="all">All</button><button data-value="none">None</button></div>
+</section>
+<section class="settings-card popup-only">
+  <div class="setting-label"><strong>Taxon filter</strong><span id="filter-status">All fish</span></div>
+  <div class="popup-actions"><button class="primary" id="summary">Open taxonomy summary</button><button id="scan">Scan this page</button></div>
+</section>
+<section class="settings-card">
+  <div class="setting-label"><strong>PDF viewer</strong></div>
+  <div class="popup-actions"><button id="pdf">Open web PDF…</button><button id="local-pdf" class="popup-only">Open local PDF…</button></div>
+  <label class="setting-check"><input type="checkbox" id="auto-open-pdf"> Automatically open web PDFs on allowed sites</label>
+  <p class="notice" id="pdf-hint" hidden>Chrome's PDF viewer cannot show inline taxon badges. Open this PDF to scan it.</p>
+</section>
+<p class="settings-link"><a href="settings.html#matching" target="_blank">Matching options and more settings ↗</a></p>
+<div hidden><input id="match-quotes" type="checkbox" checked><input id="match-context" type="checkbox" checked></div>
+</main>
+<footer>Taxonomy by <a href="https://doi.org/10.48580/dgzlf" target="_blank" rel="noopener">Catalogue of Life · 2026-10-16 XR</a><br>All fish lineages · CC BY 4.0</footer>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script type="module" src="popup.mjs"></script>
+</body></html>

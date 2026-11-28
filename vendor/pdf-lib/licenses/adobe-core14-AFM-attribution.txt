@@ -1,0 +1,52 @@
+Adobe Core 14 AFM data within @pdf-lib/standard-fonts 1.0.0
+Original AFM sources: https://github.com/chbrown/afm (vendor/Adobe/Core14);
+Original accompanying permission notice retained in adobe-core14-AFM-MustRead.html
+(retrieved from the R project source mirror, which notes its HTML5 formatting change).
+The upstream afm package parsed AFM specifications into JSON; standard-fonts
+compressed font metrics and added character encodings; pdf-lib bundles those data.
+Fish Taxonomy Highlighter redistributes the identical official pdf-lib minified
+bundle, with no modifications to the embedded metrics.
+Original copyright and trademark notices below are copied verbatim from the
+fourteen metric files in the verified official standard-fonts npm archive.
+
+package/es/Courier-Bold.compressed.json
+Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+package/es/Courier-BoldOblique.compressed.json
+Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+package/es/Courier-Oblique.compressed.json
+Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+package/es/Courier.compressed.json
+Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+package/es/Helvetica-Bold.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/Helvetica-BoldOblique.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/Helvetica-Oblique.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/Helvetica.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/Symbol.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated. All rights reserved.
+
+package/es/Times-Bold.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/Times-BoldItalic.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/Times-Italic.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/Times-Roman.compressed.json
+Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+package/es/ZapfDingbats.compressed.json
+Copyright (c) 1985, 1987, 1988, 1989, 1997 Adobe Systems Incorporated. All Rights Reserved.ITC Zapf Dingbats is a registered trademark of International Typeface Corporation.

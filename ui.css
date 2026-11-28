@@ -1,0 +1,439 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #17332f;
+  background: #f5f7f5;
+  --teal: #176a66;
+  --line: #dce6e0;
+  --muted: #607570;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-size: 13px; line-height: 1.45; }
+button, input { font: inherit; }
+button {
+  border: 1px solid var(--line); border-radius: 8px;
+  background: white; color: inherit; cursor: pointer; padding: 8px 10px;
+}
+button:hover:not(:disabled) { border-color: #82a89d; background: #eef6f1; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #27758e; outline-offset: 2px; }
+a { color: #176a66; text-underline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 20px; line-height: 1.15; letter-spacing: -.035em; }
+h2 { font-size: 15px; }
+small, .muted { color: var(--muted); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 14px 15px; background: white; border-bottom: 1px solid var(--line); }
+.brand p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.popup { width: 306px; }
+.popup main { padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+.primary { background: var(--teal); color: white; border-color: var(--teal); font-weight: 650; }
+.primary:hover:not(:disabled) { background: #115550; color: white; }
+.wide { width: 100%; }
+.secondary { font-weight: 560; }
+.text-button { background: transparent; border-color: transparent; color: var(--muted); }
+.switch-row { padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: white; border: 1px solid var(--line); border-radius: 8px; }
+.switch-row span { min-width: 0; }
+.switch-row small { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; margin-top: 2px; }
+.switch-row input { accent-color: var(--teal); width: 19px; height: 19px; flex: 0 0 auto; }
+.notice { font-size: 12px; color: var(--muted); }
+.error { color: #ad421b; }
+footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; padding: 11px 15px; }
+footer a { color: inherit; }
+.panel { min-width: 235px; }
+.panel .brand h1 { font-size: 17px; line-height: 1.25; }
+.summary { padding: 12px; }
+.status { padding: 9px 0; color: var(--muted); }
+.source-title { overflow-wrap: anywhere; font-weight: 580; margin-bottom: 6px; color: #36524b; }
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 8px 0 11px; }
+.metric { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: white; }
+.metric strong { font-size: 22px; font-weight: 650; display: block; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.metric span { font-size: 11px; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 12px; }
+.actions button { font-size: 12px; padding: 6px 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 9px; color: var(--muted); font-size: 11px; margin: 10px 0; }
+.legend span::before { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 3px; content: ""; background: var(--swatch); }
+.section { margin-top: 15px; }
+.section h2 { margin: 0 0 7px; display: flex; justify-content: space-between; align-items: baseline; }
+.section-note { font-size: 12px; color: var(--muted); margin-bottom: 7px; }
+.tree { background: white; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tree details { border-top: 1px solid #edf1ee; }
+.tree > details:first-child { border: 0; }
+.tree details > div { padding-left: 9px; border-left: 1px solid #e4ebe6; margin-left: 9px; }
+summary { cursor: pointer; padding: 8px 8px; display: list-item; }
+summary::marker { color: #6e8e84; }
+.node-text { display: inline; line-height: 1.35; overflow-wrap: anywhere; font-weight: 570; }
+.node-rank { font-size: 10px; font-weight: 450; color: var(--muted); margin-right: 3px; }
+.node-count { color: var(--muted); font-size: 11px; font-weight: 400; margin-left: 5px; }
+.node-focus { display: inline-flex; font-size: 11px; padding: 1px 5px; margin-left: 5px; border-radius: 5px; }
+.node-focus[aria-pressed="true"] { background: #ffdf9d; border-color: #e2ae53; }
+.species-card { padding: 8px 10px; border-top: 1px solid #edf1ee; overflow-wrap: anywhere; }
+.species-card .species-name { font-size: 13px; font-weight: 650; }
+.species-card .counts { font-size: 11px; color: var(--muted); margin-left: 4px; font-weight: 400; }
+.species-card .written { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.species-card .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 5px; font-size: 11px; }
+.species-card .links button { font-size: 11px; padding: 2px 5px; }
+.review-card { background: #fff9ed; }
+.review-card .written { color: #775c24; }
+.empty { padding: 14px 8px; color: var(--muted); font-size: 12px; }
+.focus-bar { font-size: 12px; padding: 8px; background: #fff0cb; border-radius: 7px; margin-bottom: 7px; }
+.focus-bar button { margin-left: 5px; padding: 2px 5px; }
+.summary [hidden], [hidden] { display: none !important; }
+.filter-card { border: 1px solid var(--line); background: white; border-radius: 10px; margin: 6px 0 10px; }
+.filter-card > summary { font-weight: 650; overflow-wrap: anywhere; padding: 10px; }
+.filter-form { padding: 0 10px 10px; display: grid; gap: 8px; }
+.filter-form label { display: grid; gap: 3px; font-weight: 550; color: #36524b; }
+.filter-form select, .filter-form input { width: 100%; min-width: 0; padding: 7px; border-radius: 6px; border: 1px solid var(--line); background: white; color: #17332f; font: inherit; }
+.filter-form .actions { margin: 2px 0 0; }
+.filter-form .notice { font-size: 11px; }
+.filter-indicator { padding: 3px 1px 8px; font-size: 11px; color: #78571b; overflow-wrap: anywhere; }
+:root {
+  color: #192c42;
+  background: #f3f6fa;
+  --teal: #2463b4;
+  --line: #d8e1ec;
+  --muted: #65788e;
+}
+a { color: #2463b4; }
+.primary:hover:not(:disabled) { background: #194e94; }
+.popup { width: 406px; }
+.popup .brand { gap: 9px; }
+.popup .brand h1 { font-size: 17px; }
+.popup .brand > div { min-width: 0; flex: 1; }
+.state-pill { background: #e8edf3; color: #607186; border-radius: 5px; font-size: 11px; font-weight: 650; padding: 4px 8px; }
+.state-pill.active { background: #dcecff; color: #2159a3; }
+.settings-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.master-switch { padding: 0 0 10px; border: none; border-bottom: 1px solid var(--line); border-radius: 0; }
+.master-switch input { appearance: none; width: 38px; height: 22px; border-radius: 20px; background: #c4d0df; position: relative; cursor: pointer; margin: 0; }
+.master-switch input::before { content: ""; width: 16px; height: 16px; border-radius: 50%; position: absolute; top: 3px; left: 3px; background: white; box-shadow: 0 1px 4px #263d5433; transition: transform .15s; }
+.master-switch input:checked { background: var(--teal); }
+.master-switch input:checked::before { transform: translateX(16px); }
+.site-setting { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 4px 0 8px; }
+.site-setting > div { min-width: 0; overflow-wrap: anywhere; }
+.site-setting small { display: block; }
+.site-setting button { flex-shrink: 0; padding: 6px 9px; }
+.setting-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.setting-label span { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; text-align: right; }
+.segments { display: flex; padding: 3px; gap: 3px; border-radius: 8px; background: #edf2f7; }
+.segments button { flex: 1; background: transparent; border: 1px solid transparent; padding: 5px 6px; color: #57697d; font-weight: 600; }
+.segments button[aria-pressed="true"] { background: white; border-color: #e1e8ef; color: #245895; box-shadow: 0 1px 3px #20344d15; }
+.popup-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.popup-actions button { flex: 1; }
+.popup .text-button { padding: 4px; }
+.summary-view-controls:empty { display: none; }
+.summary-view-controls { display: grid; gap: 7px; margin: 8px 0; }
+.match-search { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; background: white; }
+.match-row { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.rank-pill { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; padding: 2px 6px; border-radius: 10px; color: #244e85; background: #dcecff; line-height: 1.2; }
+.rank-genus, .rank-family, .rank-order { color: #68488a; background: #eee4f7; }
+.page-match-list { display: grid; gap: 7px; }
+.page-match-list .species-card { border: 1px solid var(--line); border-radius: 8px; padding: 9px; background: #f8fafc; }
+.page-match-section h2 { color: #285a91; font-size: 12px; letter-spacing: .055em; text-transform: uppercase; border-bottom: 2px solid #c8dbf5; padding-bottom: 5px; }
+
+.taxon-reference, .species-card .links .taxon-primary { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 6px; border: 1px solid #ccdced; color: #23578f; background: #f1f6fc; text-decoration: none; font-weight: 600; }
+.species-card .links .taxon-primary { background: #2463b4; border-color: #2463b4; color: #fff; }
+.taxon-reference:hover { text-decoration: underline; }
+
+.reference-group { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+.reference-traits { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+.environment-pill,.conservation-pill { display:inline-block; font-size:11px; font-weight:600; padding:2px 6px; border-radius:5px; border:1px solid #cbd7e5; background:#e9f2ff; color:#204878; }
+.conservation-pill.iucn-LC { background:#e5f4e5; color:#225b31; border-color:#b1d5b3; }
+.conservation-pill.iucn-NT,.conservation-pill.iucn-VU { background:#fff1cf; color:#745011; border-color:#dfc07a; }
+.conservation-pill.iucn-EN,.conservation-pill.iucn-CR { background:#fde3e7; color:#8c2439; border-color:#df9da7; }
+.conservation-pill.iucn-EX,.conservation-pill.iucn-EW,.conservation-pill.iucn-DD,.conservation-pill.iucn-NE { background:#e8e9ee; color:#434855; border-color:#c4c8d2; }
+
+.setting-check { display:flex; align-items:flex-start; gap:7px; margin:8px 0; font-size:12px; color:inherit; }
+.setting-check input { margin:1px 0 0; accent-color:#2463b4; flex:0 0 auto; }
+.matching-options>summary { cursor:pointer; font-weight:650; }
+.reference-group { display:flex; flex-wrap:wrap; gap:5px; align-items:center; min-width:0; }
+.taxon-reference { white-space:nowrap; }
+
+.export-tools { margin:8px 0; border:1px solid #cfdae6; border-radius:8px; padding:9px 10px; background:#fff; }
+.export-tools>summary { font-weight:650; cursor:pointer; color:#253a53; }
+.export-controls { padding-top:8px; }
+.export-field { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:7px 0; font-size:12px; }
+.export-field select { max-width:66%; min-width:0; border:1px solid #c7d5e7; border-radius:5px; padding:5px; background:#f6f8fc; color:#192c42; }
+.export-tools .notice { display:block; margin:5px 0 0; }
+
+/* Optional, popup-local scientific-name lookup. Keep the main controls
+   accessible even for hundreds of taxonomy hits. */
+.quick-lookup { gap:8px; }
+.lookup-switch { border-bottom:0; padding:0; }
+.lookup-search-row { display:flex; align-items:center; gap:6px; }
+.lookup-search-row input { flex:1; min-width:0; width:100%; border:1px solid #b7cce4; border-radius:7px; padding:9px 8px; background:#f8fbff; }
+.lookup-search-row button { flex:none; padding:8px; font-size:12px; }
+.lookup-filters { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:9px; margin-top:8px; border:1px solid var(--line); border-radius:8px; background:#f7f9fc; }
+.lookup-filters label { display:grid; gap:3px; font-size:11px; font-weight:600; color:#405a77; }
+.lookup-filters select { width:100%; min-width:0; padding:5px; color:inherit; border:1px solid var(--line); border-radius:5px; background:white; font:inherit; }
+.lookup-filters .lookup-threatened { display:flex; align-items:center; grid-column:1/-1; }
+.lookup-threatened input { accent-color:var(--teal); }
+.lookup-filters p { grid-column:1/-1; font-weight:400; }
+.lookup-status { margin-top:6px; font-size:11px; min-height:16px; }
+.lookup-results { display:grid; gap:6px; max-height:276px; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; }
+.lookup-results:not(:empty) { margin-top:6px; }
+.lookup-card { padding:9px; border:1px solid #d8e1ec; border-radius:8px; background:#f8fafc; overflow-wrap:anywhere; }
+.lookup-card.lookup-selected { border-color:#86addb; box-shadow:inset 3px 0 0 #2463b4; }
+.lookup-name { display:block; text-align:left; font-size:14px; font-weight:700; border:0; border-radius:3px; background:transparent; padding:2px 0; margin:3px 0; width:100%; overflow-wrap:anywhere; }
+.lookup-name.scientific { font-style:italic; }
+.lookup-name:hover:not(:disabled) { background:transparent; color:#2463b4; }
+.lookup-note,.lookup-lineage { font-size:11px; margin-top:3px;color:var(--muted); }
+.lookup-presence { color:#27634b; background:#e6f4eb; padding:2px 5px; border-radius:4px; font-size:10px; font-weight:650; }
+.lookup-suggestion,.lookup-review { color:#815f1d; font-size:11px; }
+.lookup-card p.lookup-suggestion { padding:4px 6px; border-radius:5px; background:#fff3d8; }
+.lookup-links { margin-top:7px; font-size:11px; }
+.lookup-links .taxon-primary { color:white; background:#2463b4; border-color:#2463b4; }
+.lookup-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:7px; }
+.lookup-actions button,.lookup-group button { font-size:11px; padding:4px 6px; }
+.lookup-group { display:flex; justify-content:space-between; gap:8px; align-items:center; padding:6px 8px; margin-top:8px; background:#e9f2fd; border-radius:6px; font-size:11px; font-weight:600; }
+.lookup-more { margin-top:6px; padding:6px; font-size:12px; }
+
+.web-export {width:100%;margin:8px 0;}
+.panel .summary-view-controls .segments{flex-wrap:wrap;}
+.panel .summary-view-controls .segments button{flex:1 1 40%;}
+/* International UI: text can wrap without hiding controls; the native
+   language names remain visible even while labels change language. */
+.fth-header-nav{display:flex;align-items:center;gap:7px 10px;flex-wrap:wrap;font-size:12px;min-width:0}
+.fth-language-picker{display:flex;gap:4px;align-items:center;max-width:100%;min-width:0;margin-left:auto}
+.fth-language-picker select{max-width:150px;min-width:0;padding:4px 5px;font:inherit;border:1px solid #adbed0;border-radius:5px;color:#16324d;background:white}
+.popup .brand,.panel .brand{flex-wrap:wrap}
+.popup .brand .fth-header-nav,.panel .brand .fth-header-nav{flex-basis:100%;border-top:1px solid var(--line);padding-top:7px}
+.popup .brand h1{overflow-wrap:anywhere}
+.popup .segments{flex-wrap:wrap}
+.popup .segments button{min-width:72px;white-space:normal;overflow-wrap:anywhere}
+button,.setting-label,.notice,.rank-pill,.reference,.lookup-note,.metric span{overflow-wrap:anywhere}
+.pdf-header .fth-header-nav a{color:#c8ddfb}
+#summary .segments button,.pdf-tool-group button{white-space:normal}
+
+/* Side panel is the main work surface, with a lazily loaded controls view. */
+.panel-toolbar {padding:10px 12px 0;display:grid;gap:8px;}
+.panel-views {display:flex;}
+.panel-views button {flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;}
+.panel-actions {display:flex;gap:7px;align-items:center;flex-wrap:wrap;}
+.panel-actions .primary {flex:1;}
+.panel-actions a {padding:5px;}
+#panel-control-frame {width:100%; min-width:0; border:0; flex:1; min-height:0; height:100%;}
+body.panel:has(#panel-control-frame:not([hidden])) {height:100vh;display:flex;flex-direction:column;}
+body.panel:has(#panel-control-frame:not([hidden])) > .brand,
+body.panel:has(#panel-control-frame:not([hidden])) > .panel-toolbar {flex:none;}
+body.panel:has(#panel-control-frame:not([hidden])) > footer {display:none;}
+body.popup.embedded-controls {width:100%;min-width:0;max-width:none;}
+.embedded-controls > .brand {display:none;}
+.embedded-controls main {padding:10px 12px;}
+
+/* Reference packs are optional, local overlays; core references remain blue. */
+.pack-list {display:grid;gap:8px;margin-top:8px}
+.pack-card,.pack-review {min-width:0;overflow-wrap:anywhere}
+.pack-card {margin:0}
+.pack-review {border:1px solid #d6b667;background:#fff9e8;border-radius:9px;padding:10px;margin:8px 0}
+.pack-review h3 {margin:0 0 5px;font-size:14px}
+.pack-field {font-size:12px;line-height:1.45;margin:3px 0}
+.pack-field strong {color:var(--muted)}
+.pack-card .actions,.pack-review .actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pack-card details {margin:4px 0}
+.pack-reference {border-color:#d1b76c!important;background:#fff8e7!important;color:#775819!important;max-width:100%;overflow-wrap:anywhere}
+.pack-exact-results {display:grid;gap:5px;margin:6px 0}
+.pack-exact-results .lookup-card {border-color:#d1b76c}
+.pack-filter {display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.pack-filter button {flex:1;min-width:0;font-size:12px;padding:5px 8px;overflow-wrap:anywhere;text-align:center}
+.pack-filter button[aria-pressed="true"] {background:#fff3cf;border-color:#d5ae55;color:#6a4c10;font-weight:650}
+.pack-filter-note {margin:3px 0 7px}
+.pack-community-name {font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+#reference-packs-controls {margin-top:7px}
+
+.pack-code-options {margin-top:8px;border-top:1px solid var(--line);padding-top:7px}
+.pack-code-options .setting-check {margin:4px 0;font-size:12px}
+.pack-shared-reference {border-style:dashed!important}
+
+.pack-reference.taxon-primary {border-color:#f5b841!important;background:#2463b4!important;color:#fff!important;}
+.provenance-footer p {margin:5px 0;overflow-wrap:anywhere;}
+.provenance-footer button {font-size:11px;padding:4px 8px;margin-top:5px;}
+
+.pack-reference.aka-reference {border-color:#a3cdb0!important;background:#edf8ef!important;color:#176338!important;}
+.pack-reference.aka-reference.taxon-primary {border-color:#10623a!important;background:#187647!important;color:#fff!important;}
+.pack-remote {margin:10px 0;padding:10px;}
+.pack-remote summary,.pack-download-details summary {cursor:pointer;font-weight:650;}
+.pack-remote label {display:flex;flex-direction:column;gap:5px;font-size:12px;margin:8px 0;}
+.remote-manifest-url {box-sizing:border-box;width:100%;min-width:0;padding:6px;}
+.pack-download-details {margin:8px 0;}
+.pack-download-details .pack-field {overflow-wrap:anywhere;}
+.pack-review .pack-field {overflow-wrap:anywhere;}
+
+/* Compact switches above the side-panel tabs */
+.quick-switches{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 8px}
+.quick-switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;cursor:pointer}
+.quick-switch small{font-weight:400;color:var(--muted,#5b6f86)}
+.quick-switch input{appearance:none;width:30px;height:17px;border-radius:17px;background:#c4d0df;position:relative;cursor:pointer;margin:0;flex:0 0 auto}
+.quick-switch input::before{content:"";width:13px;height:13px;border-radius:50%;position:absolute;top:2px;left:2px;background:#fff;box-shadow:0 1px 3px #263d5433;transition:transform .15s}
+.quick-switch input:checked{background:var(--teal)}
+.quick-switch input:checked::before{transform:translateX(13px)}
+.quick-switch input:disabled{opacity:.5;cursor:default}
+.quick-switch input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.scope-segments{display:inline-flex;align-items:center;gap:2px;padding:2px;font-size:12px}
+.scope-segments .scope-label{font-weight:650;margin:0 6px 0 4px}
+.scope-segments button{padding:3px 8px;font-size:12px;min-height:0;white-space:nowrap;flex:0 0 auto}
+/* Side-panel dropdowns and the match filter share the Taxon filter style. */
+.summary-view-controls select,.panel .export-field select,.lookup-filters select{
+  width:100%;min-width:0;max-width:none;padding:7px 30px 7px 9px;border:1px solid var(--line);border-radius:6px;
+  background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23476077' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center;
+  color:#17332f;font:inherit;appearance:none;-webkit-appearance:none;cursor:pointer}
+.filter-form select{padding-right:30px;appearance:none;-webkit-appearance:none;cursor:pointer;
+  background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23476077' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center}
+.summary-view-controls select:focus-visible,.filter-form select:focus-visible,.match-search:focus-visible{outline:2px solid #2463b4;outline-offset:1px}
+.match-search{border-radius:6px;padding:7px 9px;font:inherit;color:#17332f}
+.summary-view-controls .setting-check{margin:2px 0}
+
+/* Inside the side panel: popup-only controls are hidden. */
+.embedded-controls .popup-only{display:none!important}
+.lookup-always-on input{display:none!important}
+.lookup-always-on{cursor:default}
+.settings-link{margin:6px 2px 10px;font-size:12px}
+.new-pages{flex-wrap:wrap}
+.new-pages-help{margin:4px 0 8px}
+
+/* Destructive pack actions: subtle red, then a solid red confirmation. */
+button.pack-remove{color:#a12d2d;border-color:#e3b9b9;background:#fff}
+button.pack-remove:hover{background:#fdf1f1}
+button.danger{background:#b42323;border-color:#b42323;color:#fff}
+.pack-samples{display:block;margin:6px 0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px;color:var(--muted,#5b6f86)}
+.pack-samples summary{cursor:pointer}
+.pack-samples[open] button{margin:6px 6px 0 0}
+
+/* Side panel refinements */
+.metrics-strip{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin:8px 0 10px;font-size:12px;color:var(--muted)}
+.metrics-strip strong{font-size:14px;color:#17332f;font-variant-numeric:tabular-nums}
+.metrics-strip .sep{color:#a9b6c4}
+.panel .brand{flex-wrap:nowrap}
+.panel .brand .panel-header-nav{flex-basis:auto;border-top:0;padding-top:0;margin-left:auto;flex-wrap:nowrap}
+.overflow-menu{position:relative}
+.overflow-menu>summary{list-style:none;cursor:pointer;font-size:18px;line-height:1;padding:2px 8px;border-radius:6px;color:#3d5168}
+.overflow-menu>summary::-webkit-details-marker{display:none}
+.overflow-menu>summary:hover,.overflow-menu[open]>summary{background:#edf2f7}
+.overflow-items{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:grid;min-width:130px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #16324d26;padding:4px}
+.overflow-items a{padding:6px 10px;border-radius:5px;text-decoration:none;color:#1f3d5c}
+.overflow-items a:hover{background:#f1f5fa}
+/* Fixed top area: a clear edge so scrolled content never looks cut off. */
+.panel-toolbar{border-bottom:1px solid var(--line);padding-bottom:8px;box-shadow:0 2px 6px -4px #16324d40;background:inherit;position:relative;z-index:5}
+/* Small switchers read as segmented controls. */
+.panel .summary-view-controls .segments{border:1px solid #dbe4ee}
+.panel .summary-view-controls .segments button:not([aria-pressed="true"]){color:#4f6378}
+/* One primary button: Scan this page. Export webpage is an outline button. */
+button.secondary,.web-export.secondary{background:#fff;color:#245895;border:1px solid #9fb8d6}
+button.secondary:hover{background:#f1f6fc}
+.export-quick{margin:0 0 8px}
+.export-csv-options{display:grid;gap:6px;margin:0 0 8px}
+/* Match cards: navigation top right; main link a pill, others text links. */
+.species-card .match-row{position:relative}
+.species-card .card-nav{margin-left:auto;display:inline-flex;gap:3px}
+.species-card .card-nav button{font-size:11px;padding:1px 6px}
+.species-card .links .taxon-reference:not(.taxon-primary){background:none;border:0;padding:0 1px;color:#23578f;text-decoration:none}
+.species-card .links .taxon-reference:not(.taxon-primary):hover{text-decoration:underline}
+.species-card .links .copy-link{font-size:11px;padding:1px 6px;background:#fff;border:1px dashed #a8bbd1;color:#2f4a68}
+.shared-records{font-size:11px;color:var(--muted);cursor:help;border-bottom:1px dotted #a8bbd1}
+.crowded-note{margin:0;font-size:11.5px;color:#6b4a00;background:#fff7e0;border:1px solid #ecd28a;border-radius:6px;padding:4px 8px}
+.crowded-note .text-button{font-size:11.5px;padding:0 2px}
+
+/* Taxon filter: one searchable box with suggestions; Emphasize | Show only. */
+.group-combo{position:relative}
+.group-options{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:15;max-height:260px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px #16324d26}
+.group-option{padding:6px 9px;cursor:pointer;font-size:12px}
+.group-option:hover,.group-option.active,.group-option[aria-selected="true"]{background:#eef4fb}
+.group-mode button{flex:1}
+
+/* Filter + sort row; sticks to the top while scrolling the list. */
+.filter-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:6px;align-items:center;margin:6px 0 8px;position:sticky;top:0;z-index:6;background:var(--panel-bg,#f3f6fa);padding:4px 0}
+.filter-row:has(> :only-child){grid-template-columns:1fr}
+.filter-row select{width:100%;min-width:0;padding:7px 26px 7px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23476077' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;appearance:none;-webkit-appearance:none}
+.filter-row .filter-extra{display:none;grid-column:1/-1}
+.filter-row.stuck{border-bottom:1px solid var(--line);box-shadow:0 2px 6px -4px #16324d40}
+.filter-row.stuck .filter-extra{display:flex}
+.filter-sentinel{height:1px}
+/* Active card and occurrence index. */
+.species-card.active-card{background:#eef4fb;box-shadow:inset 3px 0 0 #2463b4}
+.card-nav .occurrence{font-size:11px;color:#245895;font-variant-numeric:tabular-nums;align-self:center}
+.reference-traits .counts{margin-left:0}
+.copy-menu{position:relative}
+.copy-menu>summary{list-style:none;cursor:pointer;font-size:12px;padding:1px 6px;border:1px solid #c9d6e5;border-radius:5px;background:#fff;color:#2f4a68}
+.copy-menu>summary::-webkit-details-marker{display:none}
+.copy-items{position:absolute;right:0;top:calc(100% + 3px);z-index:12;display:grid;gap:3px;min-width:140px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:7px;box-shadow:0 6px 18px #16324d26}
+.copy-items button{font-size:11.5px;text-align:left;padding:4px 7px}
+/* Taxonomy view: thin guide lines instead of nested boxes. */
+#summary details details{margin-left:8px;padding-left:8px;border:0;border-left:1px solid #d5dfea;border-radius:0;background:none}
+.node-breadcrumb{color:var(--muted);font-weight:500}
+.highlight-proxy{align-items:center;gap:3px;padding:2px}
+.highlight-proxy .scope-label{font-size:11px;font-weight:650;color:#3d5168;padding:0 6px}
+.highlight-proxy button{flex:1;font-size:11.5px;padding:3px 6px}
+
+/* v0.11.4: three persistent work areas, results-first layout. */
+body.panel {height:100vh;display:flex;flex-direction:column;overflow:hidden}
+body.panel > .brand,body.panel > .panel-toolbar {flex:none}
+body.panel > .brand {padding:9px 11px;gap:7px}
+body.panel > .summary {flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0 10px 0}
+body.panel > .summary[hidden] {display:none!important}
+.summary-workspace {flex:1;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.summary-workspace>.summary-scroll {flex:1 1 0;min-height:0;min-width:0;overflow:auto;padding:9px 0 4px}
+.summary-workspace>.summary-scroll>footer {padding:8px 2px;margin-top:8px}
+.summary-workspace>.summary-export-dock {flex:none;min-width:0}
+
+.panel-toolbar {padding:7px 10px;gap:6px}
+.panel-views button {padding:6px 4px;min-width:0}
+.panel-actions button {font-size:12px;padding:6px 9px}
+.panel .source-title {font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.panel .metrics-strip,.pdf-sidebar .metrics-strip {margin:4px 0 5px}
+.panel .summary-view-controls,.pdf-sidebar .summary-view-controls {margin:5px 0;gap:4px}
+.panel .summary-view-controls .segments button {flex:1 1 auto;padding:6px 4px;font-size:11px}
+.panel .summary-view-controls .segments button[data-scope] {min-width:0}
+.panel .filter-row,.pdf-sidebar .filter-row {margin:4px 0;z-index:7}
+.summary-filter-options {display:flex;align-items:flex-start;gap:5px;margin:3px 0 5px}
+.summary-filter-options>.filter-card {flex:1;min-width:0;margin:0}
+.summary-filter-options>.filter-card>summary {font-size:11.5px;padding:6px 8px}
+.summary-filter-options:has(>.filter-card[open]) {flex-wrap:wrap}
+.summary-filter-options>.filter-card[open] {flex:1 1 100%}
+.pack-filter-card .pack-filter,.pack-filter-card .pack-filter-note {padding:0 7px}
+.match-results>.section:first-child {margin-top:7px}
+.panel .page-match-list,.pdf-sidebar .page-match-list {gap:5px}
+.panel .page-match-list .species-card,.pdf-sidebar .page-match-list .species-card {padding:7px 8px}
+.species-card .card-family {color:var(--muted);font-size:11px}
+.species-card .reference-traits {gap:3px 5px;align-items:center;margin-top:3px}
+.species-card .reference-traits .environment-pill,.species-card .reference-traits .conservation-pill {padding:1px 5px}
+.species-card .card-details-toggle {padding:1px 3px;font-size:11px;color:#245895;text-decoration:underline;text-underline-offset:2px;border:0}
+.species-card .card-details-toggle[aria-expanded="true"] {font-weight:650}
+.card-detail-body {border-top:1px solid var(--line);margin-top:5px;padding-top:4px}
+.species-card .card-nav {flex-wrap:wrap;justify-content:flex-end}
+.species-card .links {margin-top:4px;gap:3px 6px}
+.summary-export-dock {position:relative;z-index:9;margin:5px 0 4px;padding:0;background:#fff;box-shadow:0 -3px 12px #16324d14}
+.summary-export-dock>summary {padding:9px 12px;color:#fff;background:#2463b4;border-radius:7px;list-style-position:inside}
+.summary-export-dock>summary::marker {color:#fff}
+.summary-export-dock[open] {max-height:min(520px,65vh,75%);overflow:auto}
+.summary-export-dock[open]>summary {position:sticky;top:0;z-index:1;border-radius:7px 7px 0 0}
+.summary-export-dock>.export-controls {padding:8px 10px}
+.export-capture-actions {display:grid;gap:4px}
+.export-capture-actions:empty {display:none}
+.export-capture-actions>.web-export {margin:0 0 5px}
+body.popup.embedded-controls[data-panel-view="lookup"] main > :not(#quick-lookup),
+body.popup.embedded-controls[data-panel-view="controls"] #quick-lookup {display:none!important}
+body.popup.embedded-controls[data-panel-view="lookup"] footer {display:none}
+
+.export-csv-options select{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:white;color:inherit;font:inherit}
+
+/* PDF mode: right Chrome side panel complements the reader, never an empty
+   webpage match list. The existing Lookup and Controls tabs remain available. */
+.pdf-panel-tools {flex:1;min-height:0;overflow:auto;padding:10px}
+.pdf-panel-tools .pdf-reader-card {display:grid;gap:9px;margin:0}
+#pdf-panel-title {font-size:12px;overflow-wrap:anywhere}
+#pdf-panel-state {font-variant-numeric:tabular-nums}
+.pdf-panel-navigation {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pdf-panel-navigation > :last-child {grid-column:1/-1}
+.pdf-panel-navigation button {padding:7px 5px;font-size:12px}
+.pdf-panel-tools .actions {margin:0}
+
+/* PDF tools complement rather than repeat the document's match list. */
+.pdf-panel-tools h3 {font-size:12px;margin:0 0 4px}
+#pdf-panel-counts {display:grid;gap:7px;border-block:1px solid var(--line);padding:10px 0}
+#pdf-panel-counts[hidden] {display:none}
+#pdf-panel-progress {width:100%;height:8px;accent-color:#2463b4}
+.pdf-panel-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pdf-panel-metrics>div {border:1px solid var(--line);background:#f8fafc;border-radius:7px;padding:7px;display:grid;gap:2px}
+.pdf-panel-metrics strong {font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums}
+.pdf-panel-metrics span {font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.pdf-panel-page-stats {padding:8px;border-radius:6px;background:#eaf2fc;font-size:12px;display:grid;gap:3px}
+.pdf-panel-tools button[aria-pressed="true"] {background:#e0edff;border-color:#9ab9dc;color:#15457b}

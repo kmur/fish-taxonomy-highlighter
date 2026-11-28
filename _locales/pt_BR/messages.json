@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Realçador taxonômico de peixes"
+  },
+  "extDescription": {
+    "message": "Identifica nomes de peixes em páginas web e PDFs e os agrupa por ordem, família e gênero."
+  }
+}

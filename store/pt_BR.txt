@@ -1,0 +1,27 @@
+Realçador taxonômico de peixes
+
+Identifica nomes de peixes em páginas web e PDFs e os agrupa por ordem, família e gênero.
+
+O código original da extensão é aberto sob MIT; dados e software de terceiros mantêm suas licenças. As ferramentas PDF incluem exportação da página atual ou intervalo (PDF com links, PDF de pesquisa com referências, CSV), estatísticas e modo de leitura. A identificação é local; downloads de pacotes opcionais, imagens e PDFs contatam o servidor correspondente. Sem análise de uso ou envio de documentos.
+
+Pacotes opcionais aprovados podem ser baixados de uma fonte HTTPS escolhida pelo usuário. As verificações automáticas começam desativadas.
+
+Passe o cursor ou focalize uma etiqueta pelo teclado para ver nomes aceitos, sinônimos, classificação e referências. Azul indica espécies aceitas; alternativas e categorias superiores têm outras cores. Candidatos à revisão não são confirmados.
+
+Abra um PDF local legível ou PDF web permitido. O leitor examina a camada de texto existente e renderiza páginas próximas. Use Página atual, Documento inteiro ou Revisão. Para PDFs grandes use o modo automático e tente novamente a página se necessário.
+
+Use ferramentas de exportação para texto formatado, HTML limpo, Markdown, texto simples ou CSV. Referências apontam para táxons aceitos. Revise antes de compartilhar; captura local não concede direitos de redistribuição. Imagens inacessíveis localmente podem ser omitidas.
+
+A correspondência e os dicionários funcionam localmente. Apenas a resolução explícita de ID ausente consulta GBIF; abrir fonte ou PDF web contata seu servidor. Veja Sobre / Dados e licenças para versões, citações e privacidade.
+
+A extensão é independente e funciona localmente. Provedores externos não a endossam. Revise direitos e privacidade antes de compartilhar capturas ou PDFs.
+
+Catalogue of Life · 2026-10-16 XR · https://doi.org/10.48580/dgzlf · CC BY 4.0
+
+FishBase · 2026-11-01 · https://doi.org/10.48580/d37v · CC BY 4.0
+
+IUCN Red List · 2026-1 · https://doi.org/10.15468/0qnb58 · CC BY 4.0
+
+iNaturalist · 2026-11-01 · https://www.inaturalist.org/pages/developers
+
+GBIF · https://www.gbif.org

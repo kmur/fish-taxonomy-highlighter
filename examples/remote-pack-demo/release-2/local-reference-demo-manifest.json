@@ -1,0 +1,24 @@
+{
+  "manifest_version": 1,
+  "publisher": {
+    "name": "Fish Taxonomy Highlighter demonstration",
+    "url": "https://data.basinmap.org"
+  },
+  "sequence": 2,
+  "pack": {
+    "schema_version": 1,
+    "pack_id": "local-reference-demo",
+    "title": "Local reference demo (sample only)",
+    "version": "1.1-demo",
+    "updated_at": "2026-11-26",
+    "col_release": "2026-10-16 XR",
+    "col_dataset": "316691",
+    "attribution": "Synthetic project demonstration identifiers; scientific names and linked taxon IDs from Catalogue of Life 2026-10-16 XR (https://doi.org/10.48580/dgzlf). No AKA/KMI data or endorsement.",
+    "license": "CC BY 4.0 (adapted CoL names and IDs); synthetic demonstration metadata",
+    "reference_origin": "https://www.catalogueoflife.org",
+    "record_count": 2
+  },
+  "byte_count": 1049,
+  "sha256": "5665c6e8a7f23401144638b089f72e1eff03870f1340949a9f563ee04e5826d5",
+  "download_url": "https://data.basinmap.org/packs/demo/local-reference-demo-2-5665c6e8a7f23401.json"
+}

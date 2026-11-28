@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fish Taxonomy PDF viewer</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="pdf.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
+<body class="pdf-viewer">
+<header class="pdf-header">
+  <div class="pdf-brand"><img src="icons/48.png" width="30" height="30" alt=""><div><strong id="document-name">Fish Taxonomy</strong><span id="document-state">PDF viewer</span></div></div>
+  <div class="pdf-tools">
+    <div class="pdf-tool-group page-nav"><button id="pdf-prev" aria-label="Previous page">‹</button><input id="page-number" type="number" min="1" value="1" aria-label="Go to page" disabled><span id="page-total">/ 0</span><button id="pdf-next" aria-label="Next page">›</button></div>
+    <div class="pdf-tool-group">
+      <button id="zoom-out" aria-label="Zoom out">−</button><output id="zoom-label">100%</output><button id="zoom-in" aria-label="Zoom in">+</button>
+      <button id="fit-width" aria-pressed="true">Fit width</button>
+    </div>
+    <div class="pdf-tool-group pdf-primary-actions">
+      <button id="ocr-tools-toggle" type="button" aria-expanded="false" aria-controls="ocr-tools">Find text</button>
+      <button id="toggle-matches" class="primary" aria-pressed="true">Matches (0)</button>
+      <button id="export" disabled>Download PDF</button>
+      <button id="pdf-reading-mode" type="button" aria-pressed="false">Reading mode</button>
+    </div>
+    <div class="pdf-tool-group pdf-secondary-actions">
+      <details class="pdf-options pdf-file-menu" id="pdf-file-menu">
+        <summary>File ▾</summary><div class="pdf-options-menu pdf-menu-buttons">
+          <button id="local">Open local PDF</button><input type="file" id="file" accept=".pdf,application/pdf" hidden>
+          <button id="web-toggle">Open URL</button>
+          <button id="original" disabled>Original PDF</button>
+          <button id="print" disabled>Print</button>
+        </div>
+      </details>
+      <details class="pdf-options" id="pdf-options">
+        <summary>View ▾</summary><div class="pdf-options-menu">
+          <label class="ocr-mode-label">OCR view <select id="ocr-view"><option value="scan">Original scan</option><option value="overlay">OCR overlay</option><option value="text">Text only</option><option value="review">OCR review</option></select></label>
+          <label class="quick-switch pdf-code-switch" title="Underline names instead of badges"><input type="checkbox" id="switch-underline" role="switch"><span>Underline</span></label>
+          <label class="quick-switch pdf-code-switch" id="switch-codes-row" hidden><input type="checkbox" id="switch-codes" role="switch"><span data-label>AKA codes</span><small id="switch-codes-note" hidden>No codes in this pack</small></label>
+          <label class="setting-check"><input id="match-quotes" type="checkbox" checked> Scan quoted names and text</label>
+          <label class="setting-check"><input id="match-context" type="checkbox" checked> Match species listed after a genus</label>
+          <label>PDF matching<select id="pdf-match-mode"><option value="strict">Strict</option><option value="historical" selected>Historical</option><option value="ocr">OCR-assisted review</option></select></label>
+          <label>Large document mode<select id="pdf-large-mode"><option value="auto">Automatic (&gt;150 pages)</option><option value="on">On</option><option value="off">Off</option></select></label>
+          <button id="pdf-reload-page" type="button" disabled>Reload visible page</button>
+          <label>Reference panel<select id="pdf-panel-side"><option value="left">Left</option><option value="right">Right</option></select></label>
+          <label>Standalone higher ranks<select id="pdf-higher"><option value="all">All</option><option value="first">First</option><option value="none">None</option></select></label>
+          <label>Species mentions<select id="pdf-density"><option value="every">Every mention</option><option value="first">First / page</option></select></label>
+          <label>Link style<select id="pdf-link-style"><option value="badge">Badge</option><option value="subtle">Subtle</option><option value="underline">Underline</option></select></label>
+          <label class="pdf-check"><input type="checkbox" id="pdf-auto-underline"> Underline crowded pages</label>
+          <p class="notice">Matching options apply to webpages and PDFs.</p>
+        </div>
+      </details>
+      <details class="pdf-options" id="pdf-more"><summary aria-label="More">⋮</summary><div class="pdf-options-menu"><nav class="fth-header-nav" data-fth-language-nav><a href="settings.html#help" target="_blank">Help</a><a href="settings.html#about" target="_blank">About</a></nav></div></details>
+    </div>
+  </div>
+</header>
+<form id="web-form" hidden><label for="url">PDF URL</label><input id="url" type="url" spellcheck="false" placeholder="https://example.org/article.pdf" required><button class="primary" type="submit">Open</button><button id="url-close" type="button">Close</button></form>
+<div id="ocr-tools" class="ocr-tools" hidden>
+  <form id="ocr-search-form"><input id="ocr-search" type="search" placeholder="Search embedded OCR…" aria-label="Search document OCR"><button type="submit">Find all</button><button id="ocr-prev" type="button">‹</button><button id="ocr-next" type="button">›</button><span id="ocr-find-status" role="status"></span><button id="ocr-return" type="button" disabled>Return to reading position</button><button id="ocr-tools-close" type="button" aria-label="Close OCR tools">×</button></form>
+  <details class="ocr-more"><summary>Text actions ▾</summary><div class="ocr-actions"><button id="ocr-copy" type="button">Copy text</button><button id="ocr-copy-linked" type="button">Copy linked text</button><button id="ocr-highlight" type="button">Highlight selected text</button><button id="ocr-correct" type="button">Correct OCR name…</button><button id="ocr-clear" type="button">Clear highlights</button></div></details>
+  <p id="ocr-status" role="status">Select text directly on the PDF. No fresh OCR is performed.</p>
+</div>
+<div id="pdf-status" role="status" class="pdf-status" hidden></div>
+<div class="pdf-layout">
+  <main class="pdf-scroll" id="pdf-scroll">
+    <div id="pdf-empty" class="drop-area"><h2>Open a readable PDF</h2><p>Choose a local PDF or drop it here to find and summarize scientific fish names.</p><button id="empty-open" class="primary">Choose PDF</button></div>
+    <div id="pages"></div>
+  </main>
+  <aside class="pdf-sidebar" id="pdf-sidebar">
+    <header><h2>Taxonomy matches</h2><button id="close-matches" type="button" aria-label="Close match panel">×</button></header>
+    <label id="pdf-bookmarks" hidden>Document outline <select id="pdf-bookmark-list" aria-label="Document bookmark"></select></label>
+    <div id="summary" class="summary"></div>
+    <footer>Taxonomy by <a href="https://doi.org/10.48580/dgzlf" target="_blank" rel="noopener">Catalogue of Life · 2026-10-16 XR</a><br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://www.checklistbank.org/dataset/316691" target="_blank" rel="noopener">Source release</a><br>References: <a href="https://doi.org/10.15468/0qnb58" target="_blank" rel="noopener noreferrer">IUCN Red List (CC BY 4.0)</a> · <a href="https://www.checklistbank.org/dataset/1010" target="_blank" rel="noopener noreferrer">FishBase (CC BY 4.0)</a> · <a href="https://www.inaturalist.org/pages/developers" target="_blank" rel="noopener noreferrer">iNaturalist taxonomy</a></footer>
+  </aside>
+</div>
+<dialog id="pdf-export-dialog" class="pdf-export-dialog">
+  <form id="pdf-export-form">
+    <h2>Download PDF</h2><p class="notice">The source publication stays intact. Add an optional reference margin, with overflow on linked continuation pages.</p>
+    <label>Export format <select id="export-format"><option value="linked">Linked copy</option><option value="research">Research copy</option><option value="csv">Data only (CSV)</option></select></label>
+    <label>Page selection <select id="export-range-mode"><option value="current">Current page</option><option value="range">Page range</option><option value="all">Entire document</option></select></label>
+    <div class="pdf-export-range" id="export-range-fields">PDF pages <input type="number" min="1" id="export-start" value="1" required aria-label="First page"> to <input type="number" min="1" id="export-end" value="1" required aria-label="Last page"></div>
+    <div class="pdf-export-preview" id="export-preview" role="status">
+      <strong>Export preview</strong><p id="export-preview-pages"></p><p id="export-preview-counts"></p><p id="export-preview-review"></p><p id="export-preview-provider"></p><p id="export-preview-overflow" class="notice" hidden>Additional reference sheets may be added.</p>
+    </div>
+    <details id="export-advanced"><summary>Advanced options</summary>
+    <div id="export-pdf-options">
+    <label class="setting-check"><input type="checkbox" id="export-highlights" checked> Reference-linked highlights</label>
+    <label>Primary annotation destination <select id="export-primary-provider"><option value="preferred">Use my preferred reference</option><option value="col">Catalogue of Life</option></select></label>
+    <label class="setting-check"><input type="checkbox" id="export-sidebar"> Include page reference sidebar</label>
+    <div id="export-sidebar-options" hidden><p class="notice" id="export-language-note" hidden>Native PDF reference panels in Chinese and Russian use rendered Unicode text images to preserve glyphs. Reference links remain clickable; use CSV for selectable reference text. Webpage PDF printing supports the selected language.</p>
+      <label class="setting-check"><input type="checkbox" id="export-names" checked> Names as written and accepted names</label>
+      <label class="setting-check"><input type="checkbox" id="export-explanations" checked> Match explanations</label>
+      <label class="setting-check"><input type="checkbox" id="export-traits" checked> Environment and conservation status</label>
+      <strong>Reference providers</strong>
+      <div class="pdf-export-providers">
+        <label><input type="checkbox" data-export-provider value="col" checked> CoL</label>
+        <label><input type="checkbox" data-export-provider value="gbif" checked> GBIF</label>
+        <label><input type="checkbox" data-export-provider value="fishbase" checked> FishBase</label>
+        <label><input type="checkbox" data-export-provider value="inat" checked> iNaturalist</label>
+        <label><input type="checkbox" data-export-provider value="iucn" checked> IUCN</label>
+        <label id="export-pack-option" hidden><input type="checkbox" data-export-provider value="packs" checked> Reference packs</label>
+      </div>
+    </div></div>
+    <label class="setting-check" id="export-review-row"><input type="checkbox" id="export-review"> Include review candidates (not confirmed)</label>
+    <label class="setting-check" id="export-csv-mentions-row" hidden><input type="checkbox" id="export-csv-mentions"> Individual mentions</label>
+    <label class="setting-check"><input type="checkbox" id="export-species"> Species only</label>
+    <label class="setting-check"><input type="checkbox" id="export-filter" checked> Apply active taxon filter</label>
+    </details>
+    <p class="notice" id="export-range-note">Page-range exports may omit original internal link destinations.</p>
+    <div class="actions"><button type="submit" class="primary">Download</button><button type="button" id="export-cancel">Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="ocr-correction-dialog" class="pdf-export-dialog"><form id="ocr-correction-form"><h2>Correct a name in this document</h2><p id="ocr-original"></p><label>Indexed scientific name <input id="ocr-correction-name" required maxlength="150" autocomplete="off"></label><p id="ocr-correction-status" role="status">Enter an exact indexed species or synonym. Only this occurrence changes.</p><div class="actions"><button id="ocr-check-name" type="submit">Check name</button><button id="ocr-confirm" type="button" disabled>Confirm correction</button><button id="ocr-cancel" type="button">Cancel</button></div></form></dialog>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script src="vendor/pdf-lib/pdf-lib.min.js"></script>
+<script src="reference-links.js"></script><script src="preview.js"></script>
+<script type="module" src="pdf.mjs"></script>
+</body></html>

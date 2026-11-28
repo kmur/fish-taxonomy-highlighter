@@ -1,0 +1,307 @@
+import {createPackClient} from "./reference-packs.mjs";
+import {emptyPackIndex} from "./pack-schema.mjs";
+import {LOOKUP_SETTING,LOOKUP_LIMIT,createLookupIndex,selectionLookupText} from "./quick-lookup.mjs";
+import {lookupMentions} from "./lookup-context.mjs";
+import {IUCN_LABELS} from "./reference-filters.mjs";
+import {referencePresentation,renderTaxonExternalLinks} from "./taxon-external-links.mjs";
+import {researchExport} from "./export-ui.mjs";
+
+const make=(doc,tag,cls="",text="")=>{const node=doc.createElement(tag);node.className=cls;node.textContent=text;return node;};
+export function linkedNamePayload(record,mentions) {
+  const url=referencePresentation(record,"preferred",mentions).primary?.url||record.external_links?.find(link=>link.sourceKey==="col")?.url;
+  if(!url)throw new Error("No verified Catalogue of Life link is available.");
+  const name=record.accepted_name;
+  const italic=["genus","species"].includes(record.rank);
+  const escaped=researchExport.escapeHtml(name);
+  const html='<a href="'+researchExport.escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+(italic?"<em>"+escaped+"</em>":escaped)+"</a>";
+  const markdown="["+(italic?"*":"")+researchExport.mdText(name)+(italic?"*":"")+"]("+url+")";
+  return {html,markdown,plain:name};
+}
+
+export function createQuickLookup(root,{context,storage=chrome.storage,packClient=createPackClient({storage}),load=async signal=>{
+  const response=await fetch(chrome.runtime.getURL("data/fish.json"),{signal});
+  if(!response.ok)throw new Error("Unable to load the bundled taxonomy.");
+  const source=await response.json();signal.throwIfAborted();
+  return createLookupIndex(source);
+},alwaysOn=false}={}) {
+  const doc=root.ownerDocument;
+  const toggle=root.querySelector("#lookup-enabled"),body=root.querySelector("#lookup-body");
+  const input=root.querySelector("#lookup-input"),status=root.querySelector("#lookup-status");
+  const filters=root.querySelector("#lookup-filters"),filterToggle=root.querySelector("#lookup-filter-toggle");
+  const habitat=root.querySelector("#lookup-habitat"),rank=root.querySelector("#lookup-rank"),threatened=root.querySelector("#lookup-threatened");
+  const groupBar=root.querySelector("#lookup-group"),cards=root.querySelector("#lookup-results");
+  const more=root.querySelector("#lookup-more"),packResults=root.querySelector("#lookup-pack-results");
+  let packIndex=emptyPackIndex(),packQuery="",packLimit=40;
+  let enabled=false,index=null,indexPromise=null,loadController=null,generation=0,revision=0,timer=null,group=null,results=[];
+  let mentions=new Map(),selected=-1,occurrences=new Map(),storageRevision=0;
+  let searchState=null, previousRank="all", contextRevision=0;
+  const say=(text,error=false)=>{status.textContent=text;status.classList.toggle("error",error);};
+  const copy=async(record,format,mentions)=>{
+    try{const payload=format==="plain"?{plain:record.accepted_name}:linkedNamePayload(packIndex.decorate(record),mentions);
+      await researchExport.copyPayload(payload,format==="plain"?"text":format);
+      say(format==="plain"?"Copied "+record.accepted_name:"Copied linked "+record.accepted_name);
+    }catch(e){say(e.message,true);}
+  };
+  function clearResults(){
+    if(packResults){packResults.replaceChildren();packResults.hidden=true;}
+    results=[];cards.replaceChildren();more.hidden=true;selected=-1;
+    input.removeAttribute("aria-activedescendant");
+  }
+  function readFilters(){return{rank:rank.value,habitat:habitat.value,threatened:threatened.checked};}
+  function syncFilterLabel(){
+    const active=Number(rank.value!=="all")+Number(habitat.value!=="all")+Number(threatened.checked);
+    filterToggle.textContent=active?"Filter · "+active:"Filter";
+  }
+  async function ensureIndex(){
+    if(index)return index;
+    const epoch=generation;
+    if(!indexPromise){
+      const controller=new AbortController();loadController=controller;
+      const p=Promise.resolve().then(()=>load(controller.signal)).then(value=>{
+        if(enabled&&generation===epoch)index=value;
+        return value;
+      });
+      indexPromise=p;
+      p.catch(()=>{if(indexPromise===p)indexPromise=null;});
+      p.finally(()=>{if(loadController===controller)loadController=null;}).catch(()=>{});
+    }
+    return indexPromise;
+  }
+  function action(parent,label,fn,title,cls=""){
+    const button=make(doc,"button",cls,label);button.type="button";
+    if(title)button.title=title;button.addEventListener("click",fn);parent.append(button);return button;
+  }
+  function setActive(i,scroll=false){
+    if(!results.length)return;
+    selected=Math.min(Math.max(i,0),results.length-1);
+    for(const [j,card] of [...cards.children].entries()){
+      card.classList.toggle("lookup-selected",j===selected);card.querySelector(".lookup-name").setAttribute("aria-current",String(j===selected));
+    }
+    if(scroll){cards.children[selected]?.scrollIntoView?.({block:"nearest"});say("Selected "+results[selected].record.name+" · "+(selected+1)+" of "+results.length);}
+  }
+  function browse(record){
+    if(!group)previousRank=rank.value;
+    group=record;input.value="";input.placeholder="Search species in "+record.name+"…";
+    groupBar.replaceChildren(make(doc,"span","",record.name+" · species"));
+    action(groupBar,"Clear",()=>{group=null;groupBar.hidden=true;rank.value=previousRank;syncFilterLabel();input.placeholder="Search scientific names…";schedule(true);});
+    groupBar.hidden=false;rank.value="species";syncFilterLabel();
+    schedule(true);input.focus();
+  }
+  async function applyFilter(record){
+    try{
+      await storage.local.set({taxonFilter:{id:record.id,rank:record.rank,name:record.name,mode:"only"}});
+      say("Document filter: "+record.name);
+    }catch(e){say(e.message,true);}
+  }
+  function card(result,i){
+    const r=result.record,box=make(doc,"article","lookup-card");
+    box.id="lookup-result-"+i;
+    const head=make(doc,"div","match-row");
+    head.append(make(doc,"span","rank-pill rank-"+r.rank,r.rank));
+    const m=mentions.get(r.id);
+    if(m?.count)head.append(make(doc,"span","lookup-presence",(context?.pdf?"In this PDF":"On this page")+" · "+m.count));
+    if(r.provisional)head.append(make(doc,"span","lookup-review","Provisional"));
+    if(r.extinct)head.append(make(doc,"span","lookup-review","Extinct"));
+    if(result.limitedRecord)head.append(make(doc,"span","lookup-review","Limited record"));
+    box.append(head);
+    const name=make(doc,"button","lookup-name",r.name+(r.extinct?" †":""));
+    name.type="button";if(["species","genus"].includes(r.rank))name.classList.add("scientific");
+    name.setAttribute("aria-label","Select "+r.name);
+    name.addEventListener("click",()=>{setActive(i);name.focus();});
+    box.append(name);
+    if(result.tier>=6)box.append(make(doc,"p","lookup-suggestion",result.tier===6?"Possible Latin ending variation — check name":"Did you mean? · "+result.distance+" edit"+(result.distance===1?"":"s")));
+    if(result.subgenus)box.append(make(doc,"p","lookup-note","Parenthesized subgenus: "+result.queryName));
+    if(result.reviewReason)box.append(make(doc,"p","lookup-review",result.reviewReason));
+    if(result.ambiguous)box.append(make(doc,"p","lookup-review","Multiple taxon concepts for this name — verify before choosing."));
+    if(result.normalized)box.append(make(doc,"p","lookup-note","Matched with normalized spelling"));
+    if(result.matchedName!==r.name){
+      const label=result.kind==="reader_verified_combination"?"Reviewed combination: ":result.kind==="spelling_variant"?"Curated spelling: ":result.kind==="former_genus"?"Historical genus: ":result.kind==="accepted"?"Matched name: ":"Synonym: ";
+      box.append(make(doc,"p","lookup-note",label+result.matchedName));
+    }
+    if(result.known)box.append(make(doc,"p","lookup-note","Indexed spelling: "+result.known));
+    if(result.historical)box.append(make(doc,"p","lookup-note","Historical combination: "+result.historical));
+    const lineage=r.lineage.filter(a=>a.id!==r.id&&a.rank!=="species").map(a=>a.name);
+    if(lineage.length)box.append(make(doc,"p","lookup-lineage",lineage.join(" › ")));
+    const traits=make(doc,"div","reference-traits");
+    if(r.environment_text)traits.append(make(doc,"span","environment-pill",r.environment_text));
+    if(r.iucn_category){
+      const category=make(doc,"span","conservation-pill iucn-"+r.iucn_category,r.iucn_category+" · "+(IUCN_LABELS[r.iucn_category]||""));
+      category.title="IUCN Red List "+r.iucn_version;traits.append(category);
+    }
+    if(traits.childElementCount)box.append(traits);
+    // An indexed exact lookup may carry its matched alias; approximate or
+    // ambiguous suggestions do not promote a provider on the user's behalf.
+    const evidence=[{written:result.tier<=2?result.matchedName:r.name,alias_status:result.kind,
+      uncertain:Boolean(result.ambiguous||result.reviewReason||result.tier>=6)}];
+    const refs=make(doc,"div","reference-group lookup-links");renderTaxonExternalLinks(refs,packIndex.decorate(r),evidence);if(refs.childElementCount)box.append(refs);
+    const actions=make(doc,"div","lookup-actions");
+    action(actions,"Copy name",()=>copy(r,"plain"));
+    if(r.external_links.some(link=>link.sourceKey==="col")){
+      action(actions,"Copy linked name",event=>copy(r,event.shiftKey?"markdown":"rich",evidence),"Copy rich text; Shift-click for Markdown");
+      action(actions,"Markdown",()=>copy(r,"markdown",evidence),"Copy Markdown scientific-name link");
+    }
+    if(r.rank!=="species"){
+      action(actions,"Browse species",()=>browse(r));
+      action(actions,"Filter document",()=>applyFilter(r),"Set the existing document filter to this group");
+    }
+    if(m?.keys.length){
+      action(actions,context?.pdf?"Find in PDF":"Find on page",async()=>{
+        try{
+          const next=0;await context.jump(r.id,m.keys[next]);occurrences.set(r.id,next);say("Occurrence 1 of "+m.keys.length);
+        }catch(e){say(e.message,true);}
+      });
+      if(m.keys.length>1)for(const step of [-1,1])action(actions,step===1?"Next ›":"‹ Previous",async()=>{
+        try{
+          const before=occurrences.get(r.id)??(step===1?-1:0);
+          const next=(before+step+m.keys.length)%m.keys.length;
+          await context.jump(r.id,m.keys[next]);occurrences.set(r.id,next);say("Occurrence "+(next+1)+" of "+m.keys.length);
+        }catch(e){say(e.message,true);}
+      });
+    }
+    if(m?.hidden)box.append(make(doc,"p","lookup-note",m.hidden+" mention"+(m.hidden===1?"":"s")+" hidden by document filter"));
+    box.append(actions);
+    box.addEventListener("focusin",()=>setActive(i));
+    return box;
+  }
+  function renderExactPack(query){
+    if(!packResults)return {total:0,rows:[]};
+    if(packQuery!==query){packQuery=query;packLimit=40;}
+    const result=packIndex.lookup(query,{limit:packLimit,supplementalOnly:true});
+    packResults.replaceChildren();packResults.hidden=!result.total;
+    if(!result.total)return result;
+    packResults.append(make(doc,"strong","","Exact reference pack records"));
+    if(result.total>1){
+      if(result.hasCode)packResults.append(make(doc,"p","lookup-review","Needs review"));
+      packResults.append(make(doc,"p","lookup-review","Multiple reference pack candidates. Verify before choosing."));
+    }
+    const labels={historical:"Historical name",species_code:"Three-letter species code",collection_code:"Collection code",record_id:"Reference pack record ID",community_name:"Community name",col_name:"Accepted name"};
+    for(const ref of result.rows){
+      const box=make(doc,"div","lookup-card");
+      const name=make(doc,"p","species-name scientific",(result.hasCode&&result.total>1?ref.name:ref.col_name||ref.name));name.dataset.noI18n="";box.append(name);
+      if(!ref.col_id)box.append(make(doc,"p","lookup-review","Provider-only record — no confirmed CoL mapping."));
+      else if(ref.shared_col)box.append(make(doc,"p","lookup-review","Multiple provider records share this CoL species."));
+      const meta=make(doc,"p","lookup-note",ref.title+" · "+ref.version+" · "+ref.record_id+" · "+ref.name);meta.dataset.noI18n="";box.append(meta);
+      const explanation=make(doc,"p","lookup-note",ref.match_types.map(k=>labels[k]||k).join(" · "));box.append(explanation);
+      const links=make(doc,"div","reference-group");
+      const aka=ref.pack_id==="aka-kmi-local-review"&&ref.reference_origin==="https://aka.org";
+      const a=make(doc,"a","taxon-reference pack-reference"+(aka?" aka-reference":""),ref.title+" ↗");
+      a.dataset.noI18n="";a.href=ref.url;a.target="_blank";a.rel="noopener noreferrer";links.append(a);
+      if(ref.col_id){const col=make(doc,"a","taxon-reference","CoL ↗");col.href="https://www.catalogueoflife.org/data/taxon/"+encodeURIComponent(ref.col_id);col.target="_blank";col.rel="noopener noreferrer";links.append(col);}
+      box.append(links);packResults.append(box);
+    }
+    if(result.rows.length<result.total){
+      packResults.append(make(doc,"p","notice","Showing "+result.rows.length+" of "+result.total+" reference pack candidates"));
+      action(packResults,"More pack candidates",()=>{packLimit+=40;renderExactPack(query);});
+    }
+    return result;
+  }
+  function render(response,append=false){
+    if(!append){clearResults();}
+    const start=results.length;results.push(...response.rows);
+    for(let i=start;i<results.length;i++)cards.append(card(results[i],i));
+    if(results.length&&!append)setActive(0);
+    more.hidden=!response.limited;
+    renderExactPack(input.value);
+    say(response.total?("Showing "+results.length+" of "+response.total+(response.total===1?" result":" results")+(response.suggestionsLimited?" · suggestions limited":"")):"No matching scientific names.");
+  }
+  async function run(append=false){
+    const token=++revision,query=input.value.trim();
+    if(!enabled)return;
+    const exactCode=packIndex.lookup(query,{limit:40}).hasCode;
+    if(exactCode&&!group){
+      clearResults();renderExactPack(query);say("Exact reference pack code lookup");more.disabled=false;return;
+    }
+    if((!group||query.length>0)&&query.length<3){clearResults();say("Type at least 3 characters to look up a scientific name.");return;}
+    if(query.length>100){clearResults();say("Use a name of up to 100 characters.");return;}
+    if(!append){clearResults();say(index?"Searching…":"Loading local taxonomy…");}
+    more.disabled=true;
+    try{
+      const lookup=await ensureIndex();if(token!==revision||!enabled)return;
+      const response=lookup.search(query,{filters:readFilters(),group:group?.id,mentions,offset:append?results.length:0,limit:LOOKUP_LIMIT});
+      if(token!==revision||!enabled)return;
+      render(response,append);
+    }catch(e){if(token===revision&&enabled)say(e.message,true);}
+    finally{if(token===revision)more.disabled=false;}
+  }
+  function schedule(immediate=false){
+    clearTimeout(timer);revision++;more.disabled=true;
+    if(immediate)void run();else timer=setTimeout(()=>run(),65);
+  }
+  async function refreshContext(){
+    if(!enabled||!context?.available)return;
+    const epoch=generation,contextToken=++contextRevision;
+    const [next,settings]=await Promise.all([context.snapshot(),storage.local.get("taxonFilter").catch(()=>({}))]);
+    if(!enabled||epoch!==generation||contextToken!==contextRevision)return;
+    const nextMentions=lookupMentions(next,settings.taxonFilter);
+    const signature=JSON.stringify([...nextMentions]);
+    if(searchState===signature)return;
+    searchState=signature;mentions=nextMentions;occurrences.clear();
+    if(input.value.trim().length>=3||group)schedule(true);
+  }
+  async function enable(value,prefill=false){
+    if(enabled===value){toggle.checked=value;body.hidden=!value;return;}
+    enabled=value;generation++;revision++;clearTimeout(timer);toggle.checked=value;body.hidden=!value;
+    if(!value){
+      loadController?.abort();loadController=null;index=null;indexPromise=null;input.value="";group=null;groupBar.hidden=true;input.placeholder="Search scientific names…";
+      clearResults();mentions.clear();occurrences.clear();searchState=null;rank.value="all";habitat.value="all";threatened.checked=false;filters.hidden=true;filterToggle.setAttribute("aria-expanded","false");syncFilterLabel();return;
+    }
+    say("Type at least 3 characters to look up a scientific name.");
+    void refreshContext();
+    const epoch=generation;
+    if(prefill){
+      if(doc.activeElement===doc.body)input.focus();
+      const selectionRevision=revision;
+      const selection=await Promise.resolve().then(()=>context?.selection?.()).catch(()=>"");
+      if(!enabled||generation!==epoch)return;
+      const text=selectionLookupText(selection);
+      if(text&&!input.value&&selectionRevision===revision){input.value=text;schedule(true);}
+      // Do not steal focus if the user already clicked another popup control.
+      if(doc.activeElement===doc.body||doc.activeElement===input||doc.activeElement===toggle){input.focus();if(text&&input.value===text)input.select();}
+    }else input.focus();
+  }
+  toggle.addEventListener("change",async()=>{
+    const value=toggle.checked;storageRevision++;
+    void enable(value);
+    try{await storage.local.set({[LOOKUP_SETTING]:value});}
+    catch(e){await enable(!value);say(e.message,true);}
+  });
+  input.addEventListener("input",()=>schedule());
+  filterToggle.addEventListener("click",()=>{filters.hidden=!filters.hidden;filterToggle.setAttribute("aria-expanded",String(!filters.hidden));});
+  for(const control of [habitat,rank,threatened])control.addEventListener("change",()=>{syncFilterLabel();schedule(true);});
+  more.addEventListener("click",()=>run(true));
+  input.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();input.value="";schedule(true);return;}
+    if(!results.length)return;
+    if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+      event.preventDefault();setActive(selected+(event.key==="ArrowDown"?1:-1),true);
+    }else if(event.key==="Enter"){
+      event.preventDefault();cards.children[Math.max(selected,0)]?.querySelector(".lookup-name")?.focus();
+    }
+  });
+  cards.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();input.focus();input.select();}
+  });
+  storage.onChanged.addListener((changes,area)=>{
+    if(area!=="local")return;
+    if(changes[LOOKUP_SETTING]&&!alwaysOn){storageRevision++;void enable(changes[LOOKUP_SETTING].newValue!==false);}
+    if(changes.taxonFilter)void refreshContext();
+  });
+  void packClient.start(next=>{
+    const had=packIndex.packs.length;
+    packIndex=next;
+    if(enabled&&(had||next.packs.length)&&(input.value.trim().length>=3||group)){
+      // Clear stale secondary links immediately; then rebuild local results.
+      clearResults();schedule(true);
+    }
+  });
+  const initialRevision=storageRevision;
+  // Always on (no switch): the index still loads only on the first search.
+  if(alwaysOn)toggle.closest("label")?.classList.add("lookup-always-on");
+  const ready=(alwaysOn?Promise.resolve({[LOOKUP_SETTING]:true}):storage.local.get(LOOKUP_SETTING)).then(value=>{if(initialRevision===storageRevision)return enable(alwaysOn||value[LOOKUP_SETTING]!==false,true);})
+    .catch(e=>{say(e.message,true);});
+  return {ready,refreshContext,async lookupSelection(value){
+    await ready;
+    if(typeof value!=="string"||!value.trim()||value.length>180)return;
+    await enable(true,false);input.value=value;input.focus();input.select();schedule(true);
+  },dispose(){packClient.dispose();loadController?.abort();clearTimeout(timer);}};
+}

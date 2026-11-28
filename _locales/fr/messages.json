@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Surligneur taxonomique des poissons"
+  },
+  "extDescription": {
+    "message": "Repère les noms de poissons dans les pages web et les PDF, et les classe par ordre, famille et genre."
+  }
+}

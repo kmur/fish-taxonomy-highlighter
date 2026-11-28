@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><title>Remote pack native storage QA</title>
+<style>body{font:15px system-ui;max-width:850px;margin:35px auto;padding:20px;color:#172b40}pre{white-space:pre-wrap;background:#f1f5fa;padding:18px;border-radius:8px}</style>
+<h1>Remote pack native IndexedDB QA</h1><p>Synthetic demonstration data only. All remote requests are intercepted by a local fixture. Run on a dedicated loopback origin, never inside the installed extension.</p>
+<pre id="result">Running tests…</pre>
+<script type="module">
+import {createPackStore,remoteStamp} from "../reference-packs.mjs";
+import {validateReferencePack,packMetadata} from "../pack-schema.mjs";
+import {checkRemoteCandidate,remoteState,runRemoteChecks} from "../pack-remote.mjs";
+const host=document.querySelector("#result");let count=0;
+const check=(condition,label)=>{if(!condition)throw Error(label);host.textContent+="\nPASS: "+label;count++;};
+const get=(path)=>fetch(path).then(x=>x.json());
+try{
+  if(!["localhost","127.0.0.1"].includes(location.hostname))throw Error("Use a dedicated local QA web server.");
+  const source=await get("../data/fish.json"),legacy=validateReferencePack(await get("../data/reference-pack-demo.json"),source),core={release:source.release,dataset:String(source.dataset)};
+  const name="fth-reference-packs-v1";
+  // This is the isolated loopback database, never the extension's database.
+  await new Promise((resolve,reject)=>{const q=indexedDB.deleteDatabase(name);q.onsuccess=resolve;q.onerror=reject;q.onblocked=()=>reject(Error("Close the earlier QA page."));});
+  const old=await new Promise((resolve,reject)=>{const q=indexedDB.open(name,1);q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore("metadata",{keyPath:"pack_id"});d.createObjectStore("payloads",{keyPath:"pack_id"});};q.onsuccess=()=>resolve(q.result);q.onerror=reject;});
+  await new Promise((resolve,reject)=>{const tx=old.transaction(["metadata","payloads"],"readwrite");tx.objectStore("metadata").put({...packMetadata(legacy,true),installed_at:"legacy"});tx.objectStore("payloads").put(legacy);tx.oncomplete=resolve;tx.onerror=reject;});old.close();
+  const store=createPackStore(indexedDB),previous=await store.getMetadata(legacy.pack_id);
+  check(previous.enabled&&previous.version===legacy.version,"v1 database migrated with installed/active pack intact");
+  const base="../examples/remote-pack-demo/",manifestURL="https://data.basinmap.org/packs/demo/local-reference-demo-manifest.json";
+  async function fixture(n){
+    const path=base+"release-"+n+"/",manifest=await get(path+"local-reference-demo-manifest.json");
+    const bytes=new Uint8Array(await fetch(path+new URL(manifest.download_url).pathname.split("/").at(-1)).then(r=>r.arrayBuffer()));
+    return {manifest,bytes};
+  }
+  const one=await fixture(1),two=await fixture(2);let current=one,corrupt=false,requests=0;
+  const fixtureFetch=async url=>{
+    requests++;
+    if(url===manifestURL)return new Response(JSON.stringify(current.manifest),{headers:{"Content-Type":"application/json"}});
+    if(url===current.manifest.download_url){const bytes=current.bytes.slice();if(corrupt)bytes[40]^=1;return new Response(bytes,{headers:{"Content-Type":"application/json"}});}
+    throw Error("Unknown mock endpoint");
+  };
+  const common={store,release:async()=>core,loadSource:async()=>source,request:fixtureFetch};
+  const candidate=await checkRemoteCandidate(manifestURL,common);
+  check(!candidate.current&&candidate.pack.version===legacy.version,"First remote download checks real Web Crypto digest");
+  check(!(await store.getMetadata(legacy.pack_id)).remote,"Download alone does not install or subscribe");
+  await store.installRemote(candidate.pack,remoteState(manifestURL,candidate.manifest,false),remoteStamp(candidate.meta));
+  let meta=await store.getMetadata(legacy.pack_id);
+  check(meta.enabled&&meta.has_backup&&!meta.remote.auto,"Approved download preserves activation and saves rollback snapshot; auto off");
+  requests=0;const unchanged=await checkRemoteCandidate(manifestURL,common);
+  check(unchanged.current&&requests===1,"Unchanged release reads only manifest");
+  await store.setRemoteAuto(meta.pack_id,remoteStamp(meta),true,Date.now()-1000);
+  current=two;
+  const deps={...common,canAccess:async()=>true,notify:async()=>{},statusNotify:async()=>{}};
+  const updated=await runRemoteChecks(deps);meta=await store.getMetadata(legacy.pack_id);
+  check(updated[0].updated&&meta.remote.manifest.sequence===2&&meta.enabled&&meta.record_count===2,"Actual IndexedDB atomic update preserves enabled setting");
+  check((await store.active(core))[0].records.length===2,"Updated payload available through a second read");
+  const other=createPackStore(indexedDB);await other.rollbackRemote(meta.pack_id,remoteStamp(meta));meta=await other.getMetadata(legacy.pack_id);
+  check(meta.version===legacy.version&&meta.record_count===3&&meta.enabled&&!meta.remote.auto,"Rollback restores previous payload and pauses automatic updates");
+  requests=0;check((await runRemoteChecks(deps)).length===0&&requests===0,"Paused pack performs no requests");
+  await store.setRemoteAuto(meta.pack_id,remoteStamp(meta),true,Date.now()-1000);
+  corrupt=true;const failure=await runRemoteChecks(deps);meta=await store.getMetadata(legacy.pack_id);
+  check(!failure[0].updated&&meta.version===legacy.version&&meta.remote.status.includes("checksum"),"Corrupt digest retains last valid payload");
+  await store.setRemoteAuto(meta.pack_id,remoteStamp(meta),true,Date.now()-1000);corrupt=false;
+  const stale=await checkRemoteCandidate(manifestURL,common);meta=await store.getMetadata(legacy.pack_id);
+  await store.setRemoteAuto(meta.pack_id,remoteStamp(meta),false,Date.now()+1000);
+  let refused=false;try{await store.installRemote(stale.pack,remoteState(manifestURL,stale.manifest,true),remoteStamp(stale.meta),{requireActive:true});}catch{refused=true;}
+  check(refused&&(await store.getMetadata(legacy.pack_id)).version===legacy.version,"Concurrent pause invalidates stale commit");
+  await store.remove(legacy.pack_id);check((await other.getMetadata(legacy.pack_id))===undefined,"Removal purges pack metadata/payload/backup");
+  host.textContent+="\n\nALL "+count+" NATIVE CHECKS PASSED";document.title="PASS — Remote pack native storage QA";
+}catch(e){host.textContent+="\nFAIL: "+e.message;document.title="FAIL — Remote pack native storage QA";}
+</script>

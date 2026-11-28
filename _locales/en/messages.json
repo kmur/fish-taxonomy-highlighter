@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Fish Taxonomy Highlighter"
+  },
+  "extDescription": {
+    "message": "Find fish names in webpages and PDFs and summarize them by order, family, and genus."
+  }
+}

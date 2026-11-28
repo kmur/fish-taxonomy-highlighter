@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taxonomy matches</title><link rel="stylesheet" href="ui.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
+<body class="panel">
+<header class="brand"><img src="icons/48.png" alt="" width="29" height="29"><div><h1>Taxonomy matches</h1><p>All fish lineages</p></div><nav class="fth-header-nav panel-header-nav" data-fth-language-nav><details class="overflow-menu"><summary aria-label="More">⋮</summary><div class="overflow-items"><a href="settings.html" target="_blank">Settings</a><a href="settings.html#help" target="_blank">Help</a><a href="settings.html#about" target="_blank">About</a></div></details></nav></header>
+<div class="panel-toolbar">
+  <div class="quick-switches" role="group" aria-label="Quick switches">
+    <label class="quick-switch"><input type="checkbox" id="switch-highlight" role="switch"><span>Highlighting</span></label>
+    <div class="segments scope-segments" id="highlight-scope" role="group" aria-label="Highlight" hidden><span class="scope-label">Highlight</span><button type="button" data-scope="all" aria-pressed="true">All fish</button><button type="button" data-scope="aka" aria-pressed="false">AKA only</button><button type="button" data-scope="off" aria-pressed="false">Off</button></div>
+    <label class="quick-switch" id="switch-codes-row" hidden><input type="checkbox" id="switch-codes" role="switch"><span data-label>AKA codes</span><small id="switch-codes-note" hidden>No codes in this pack</small></label>
+  </div>
+  <div class="segments panel-views" role="group" aria-label="Panel view">
+    <button id="panel-matches" aria-pressed="true">Matches</button>
+    <button id="panel-lookup" aria-pressed="false">Lookup</button>
+    <button id="panel-controls" aria-pressed="false">Controls</button>
+  </div>
+  <div class="panel-actions" id="panel-actions">
+    <button id="panel-scan" class="primary">Scan this page</button>
+    <button id="panel-pdf" hidden>Open this PDF</button>
+    <button id="panel-local-pdf" type="button" title="Open a PDF saved on this computer in the PDF reader">Open local PDF…</button><input type="file" id="panel-file" accept=".pdf,application/pdf" hidden>
+  </div>
+  <p id="panel-status" class="notice" role="status" hidden></p>
+  <p id="panel-crowded" class="crowded-note" hidden><span id="panel-crowded-text"></span> <button type="button" id="panel-show-badges" class="text-button">Show badges</button></p>
+</div>
+<main id="summary" class="summary"></main>
+<section id="pdf-panel-tools" class="pdf-panel-tools" hidden>
+  <div class="settings-card pdf-reader-card">
+    <h2>PDF reading tools</h2>
+    <strong id="pdf-panel-title" data-no-i18n>PDF reader</strong>
+    <p id="pdf-panel-state" class="notice" role="status">Waiting for PDF reader…</p>
+    <progress id="pdf-panel-progress" max="1" value="0" aria-label="Document scan progress" hidden></progress>
+    <section id="pdf-panel-counts" hidden>
+      <h3>Document statistics</h3><p class="notice">Counts follow the active taxon filter.</p>
+      <div class="pdf-panel-metrics">
+        <div><strong id="pdf-stat-species">0</strong><span>Distinct species</span></div>
+        <div><strong id="pdf-stat-mentions">0</strong><span>Species mentions</span></div>
+        <div><strong id="pdf-stat-higher">0</strong><span>Higher-rank mentions</span></div>
+        <div><strong id="pdf-stat-review">0</strong><span>Review</span></div>
+      </div>
+      <p id="pdf-stat-pages" class="notice"></p>
+      <div class="pdf-panel-page-stats"><strong>Current page</strong><p id="pdf-stat-current" class="notice"></p></div>
+    </section>
+    <button id="pdf-panel-show" type="button" class="primary wide" data-command="show-matches" disabled>Show PDF matches</button>
+    <div class="pdf-panel-navigation">
+      <button id="pdf-panel-previous" type="button" data-command="previous-match" disabled>Previous match page</button>
+      <button id="pdf-panel-next" type="button" data-command="next-match" disabled>Next match page</button>
+      <button id="pdf-panel-review" type="button" data-command="next-review" disabled>Next review page</button>
+    </div>
+    <div class="actions">
+      <button id="pdf-panel-search" type="button" data-command="search-ocr" disabled>Search document OCR</button>
+      <button id="pdf-panel-return" type="button" data-command="return-reading" disabled>Return to reading position</button>
+      <button id="pdf-panel-download" type="button" data-command="download-pdf" disabled>Download PDF</button>
+      <button id="pdf-panel-reading" type="button" data-command="reading-mode" aria-pressed="false" disabled>Reading mode</button>
+    </div>
+  </div>
+</section>
+<iframe id="panel-control-frame" title="Lookup &amp; controls" hidden></iframe>
+<footer>Taxonomy by <a href="https://doi.org/10.48580/dgzlf" target="_blank" rel="noopener">Catalogue of Life · 2026-10-16 XR</a><br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://www.checklistbank.org/dataset/316691" target="_blank" rel="noopener">Source release</a><br>References: <a href="https://doi.org/10.15468/0qnb58" target="_blank" rel="noopener noreferrer">IUCN Red List (CC BY 4.0)</a> · <a href="https://www.checklistbank.org/dataset/1010" target="_blank" rel="noopener noreferrer">FishBase (CC BY 4.0)</a> · <a href="https://www.inaturalist.org/pages/developers" target="_blank" rel="noopener noreferrer">iNaturalist taxonomy</a></footer>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script src="reference-links.js"></script><script src="preview.js"></script><script type="module" src="panel.mjs"></script></body></html>

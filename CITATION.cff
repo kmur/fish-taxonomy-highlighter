@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it and the source data listed in DATA_SOURCES.json."
+title: "Fish Taxonomy Highlighter"
+type: software
+authors:
+  - family-names: Murch
+    given-names: Ken
+version: 0.11.9.1
+date-released: 2026-11-28
+license: MIT
+repository-code: "https://github.com/kmur/fish-taxonomy-highlighter"
+url: "https://github.com/kmur/fish-taxonomy-highlighter"
+abstract: "Local scientific fish-name recognition, taxonomic reference linking and research document annotation in Chrome."
+keywords:
+  - biodiversity
+  - taxonomy
+  - fishes
+  - Catalogue of Life
+  - GBIF
+  - browser extension
+references:
+  - type: data
+    title: "Catalogue of Life, 2026-10-16 XR"
+    authors:
+      - name: Catalogue of Life
+    year: 2026
+    doi: 10.48580/dgzlf
+    license: CC-BY-4.0
+  - type: data
+    title: "The IUCN Red List of Threatened Species, version 2026-1"
+    authors:
+      - name: IUCN
+    year: 2026
+    doi: 10.15468/0qnb58
+    license: CC-BY-4.0
+  - type: data
+    title: "FishBase, ChecklistBank dataset 1010, version 2026-11-01"
+    authors:
+      - name: FishBase
+    year: 2026
+    doi: 10.48580/d37v
+    license: CC-BY-4.0
+  - type: data
+    title: "iNaturalist Taxonomy Darwin Core Archive, snapshot 2026-11-01"
+    authors:
+      - name: iNaturalist
+    year: 2026
+    url: https://www.inaturalist.org/pages/developers

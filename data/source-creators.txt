@@ -1,0 +1,770 @@
+Catalogue of Life, 2026-10-16 XR — source release creators
+Adapted from the original release metadata; contributor and source-level credit is available at https://doi.org/10.48580/dgzlf.
+Data license: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+Olaf Bánki
+Yury Roskov
+Markus Döring
+Geoff Ower
+Diana Raquel Hernández Robles
+Camila Andrea Plata Corredor
+Thomas Stjernegaard Jeppesen
+Ari Örn
+Thomas Pape
+Donald Hobern
+Stephen Garnett
+Holly Little
+R. Edward DeWalt
+Joe Miller
+Thomas Orrell
+Rolf Aalbu
+John Abbott
+Cristina Abreu
+Arturo Acero P
+Orlando Acevedo-Charry
+Carlos Aedo
+E. Aescht
+Babajide Agboola
+Donat Agosti
+Henry D. Agudelo-Zamora
+Wolfgang Ahlmer
+Shane Ahyong
+Mohammad Akhoundi
+Cristian Aldea
+Sara Alexander
+Miguel A. Alonso-Zarazaga
+Belinda Alvarez
+Natalia Ananjeva
+Robert Anderson
+Andrey José Andrade
+Giovani Carlos Andrella
+Marilyn Anions
+Dragan Z. Antić
+Lucas Silveira Antonietto
+Claudia Arango
+Jorge Armando Arias-Buriticá
+Emmanuel Arriaga-Varela
+Tom Artois
+Oscar Ascuntar-Osnas
+Margoth Atahuachi Burgos
+Stephen Atkinson
+John J. Atwood
+Jorge Enrique Avendaño
+Jorge Enrique Avendaño C.
+Maria Backlund
+Ângela Lúcia Bagnatori Sartori
+Nicolas Bailly
+Joaquín Baixeras
+Edward Baker
+Anoop Balan
+Emilio Balletto
+Roger Bamber
+Subir Bandyopadhyay
+Anthony Barber
+H. Barber-James
+Rafael Barbosa Pinto
+Russell Barrett
+Mayelis Barros-Barrios
+L. Bartolozzi
+I. Bartsch
+George Beccaloni
+C.L. Bellamy
+Denise Bellan-Santini
+P.F. Bellinger
+Beatriz S Beltrán León
+Yair Ben-Dov
+Laurance Benichou
+Humberto Berlanga
+María Fernanda Bermúdez-Higinio
+James Bernot
+Julius Beta
+Gabriel Biffi
+Isabel Blasco-Costa
+James S. Boatwright
+Phil Bock
+Juan David Bogota-Gregory
+Horst Bohn
+Barry Bolton
+Leonardo M. Borges
+Paulo Borges
+Roseli Bortoluzzi
+Robert L. Bossard
+Cornelio Bota-Sierra
+Juan Pablo Botero
+Patrice Bouchard
+Nicole Boury-Esnault
+Yves Bousquet
+Rodrigo Bouzan
+Geoff Boxshall
+Christopher Boyko
+Simone Brandão
+Holger Braun
+Rod Bray
+Group Brazil Flora
+Gunnar Brehm
+John C. Brinda
+Paul D Brock
+Steven L. Broich
+Dimitri Brosens
+Luc Brouillet
+John Brown
+Samuel Brown
+Savatore Brullo
+Anne Bruneau
+Louise Bush
+Thies Büscher
+Magdalena Błażewicz-Paszkowycz
+Analyn Cabras
+Eva Cacabelos
+Stephen Cairns
+Isabel Calabuig
+Rafael Calderón-Parra
+Michael Calonje
+Ivanklin Soares Campos-Filho
+Warren Cardinal-McTeague
+Juliana Cardona-Duque
+Domingos Cardoso
+Lilian Cardoso
+Ana Beatriz Gomes de Linz Carvalho
+Palmira Carvalho
+Alejandra Castaño Rivera
+R.C. Castilho
+Elizeu B. Castro
+Isabella C. Castro Silva
+Angélica Cervantes
+William Rómel Chamorro-Fuertes
+Alexey Chernyshev
+Herve Chevillotte
+Yannick Chittaro
+Le Min Choo
+Henry Choong
+K.A. Christiansen
+F. Cianferoni
+Paulina Cifuentes-Ruíz
+Maria Marta Cigliano
+Cisteil Xinum Cisteil Xinum
+Ruth Clarke
+Julián Clavijo-Bustos
+Thiago Cobra e Monteiro
+Allen Collins
+Steve Collins
+James Compton
+Denis Copilaș-Ciocianu
+Laure Corbari
+Ralf Cordeiro
+Kevin Cortés-Hernández
+Mark John Costello
+Frédéric Coursol
+Simon Crameri
+Jeroen Creuwels
+Jesus A. Cruz-López
+Andrés M. Cuervo
+Paco Cárdenas
+Brian Dagley
+Meg Daly
+Mikhail Daneliya
+Rakhee Dangi
+Jean-Claude Dauvin
+Peter Davie
+Anthony Davies
+Claude De Broyer
+Sammy De Grave
+Haroldo C. De Lima
+Jurate De Prins
+Willy De Prins
+Filipe De Sousa
+Manuel De la Estrella
+Rob DeSalle
+Peter Decker
+Wim Decock
+Alfonso Delgado-Salinas
+Cyrille Deliry
+Pablo M Dellapé
+J. Den Heyer
+Barbara D. Denno
+Peter Desmet
+Wolfgang Diewald
+Klaas-Douwe Dijkstra
+Vlad Dincă
+D.A. Dmitriev
+Carlos DoNascimiento
+Martin Dohrmann
+David Donsker
+Óscar Dorado
+Franck Dorkeld
+Rachel Downey
+Lei Duan
+Rodrigo Duno de Stefano
+Frank Dämmrich
+Jerôme Dépaquit
+Maria-Cristina Díaz
+David C Eades
+Martin Ebert
+Maria Ángela Echeverri-Galvis
+Ashley N. Egan
+Michael Eitel
+Aliya El Nagar
+Marc Eleaume
+Christian C. Emig
+Henrik Enghoff
+Patricia Esquete Garrote
+Felipe A. Estela
+G.A. Evans
+Neal L Evenhuis
+Marcus Falcão
+Zdenek Faltynek Fric
+Frank Farruggia
+Kristian Fauchald
+Daphne Fautin
+Marc Favreau
+Colin Favret
+Doug Fenner
+Julia Ferm
+Blanca Figuerola
+Brian Fisher
+Cene Fišer
+Andrés Fonseca-Cortés
+Susana Fontinha
+L. Forró
+Ana Paula Fortuna-Perez
+Helen Fortune-Hopkins
+António Franquinho Aguiar
+Peter Fritsch
+Anne Fuchs
+Shinta Fujimoto
+Hidetaka Furuya
+Edeline Gagnon
+Eunice Galati
+Horia Galea
+Kimberly García
+Mayrolin García Morales
+Luis García-Prieto
+Olivier Gargominy
+Rade Garic
+Rebeca Gasca
+Héctor Jaime Gasca Álvarez
+J.-L. Gattolliat
+Matthias Geiger
+Michael Geiser
+Georgi Georgiev
+Teodor Georgiev
+Sarah Gerken
+Alexandre Gibau de Lima
+David Gibson
+Cees Gielis
+Frank Gill
+Todd Gilligan
+Gonzalo Giribet
+Jennifer C. Girón Duque
+Arjan Gittenberger
+Gianpietro Giusso del Galdo
+Serge Gofas
+Alexey Golikov
+Camila Gomez
+Mikhail Goncharov
+Anne Isabelley Gondim
+Yves Gonseth
+Arturo González-Alvarado
+Marcela González-Córdoba
+Claire Goodwin
+Rafaël Govaerts
+Michal Grabowski
+Alexia de A. Granado
+Bernarda de Souza Gregório
+John R. Grehan
+Rosaura Grether
+Onno Gross
+José Manuel Guerra-García
+Alberto Guglielmone
+Eric Guilbert
+Laure Guillou
+Tobias Guldberg Frøslev
+Waldi Gurumse
+Josef Gusenleitner
+Guillermo Guzmán
+Choki Gyeltshen
+Camila Gómez
+Héctor Gómez de Silva
+Markus Göker
+Fabian Haas
+Michael Haas
+Kerry A. Hadfield
+Eduardo Hajdu
+Michael Hassler
+Michael W. Hastriter
+Axel Hausmann
+Bruce W. Hayward
+Lars Hendrich
+Ed Hendrycks
+Derek Hennen
+Thomas J Henry
+F.A. Hernandes
+Diana Hernandez
+Francisco Hernandez
+Diana Hernández
+Héctor Hernández Macías
+Juan Carlos Hernández-Crespo
+Edgar Esteban Herrera-Collazos
+Guido Herrera-R
+Denis Hincapié-Montoya
+Denis Mairu Hincapié-Montoya
+Adrian Hine
+Boon-Chuan Ho
+Alicia Hodson
+Bert Hoeksema
+Mario Hoenemann
+J. Holstein
+Matthew Hooge
+John Hooper
+Heidi Hopkins
+Mark Hopkins
+Ivan Horak
+Tammy Horton
+Jirí Hošek
+Colin Hughes
+Lauren Hughes
+Thomas Hughes
+Rony Huys
+Jiří Háva
+C. Häuser
+Hubert Höfer
+Mathias Hüne
+João Iganci
+Luiz Felipe Moretti Iniesta
+Tadashi Ishikawa
+Joy Ishong
+Colin Jackson
+F. Janssens
+Roberto Jardim
+Damià Jaume
+Firouzeh Javadi
+Krzysztof Jazdzewski
+Josh Jenkins Shaw
+Christian D. Jersabek
+Kevin P Johnson
+M. Andrew Johnston
+Lucas Jordão
+Piotr Jóźwiak
+Hiroshi Kajihara
+Keiichi Kakui
+Axel Kallies
+Marcin Jan Kamiński
+Kojun Kanda
+Jeyaraney Kathirithamby
+Michelle Kelly
+Roman Khalikov
+Norbert Kilian
+Young-Hyo Kim
+Rachael King
+Paul Kirk
+Ian Kitching
+Michelle Klautau
+Niels Klazenga
+Roy Kleukers
+Bente B. Klitgaard
+Nikol Kmentova
+Stefan Koenemann
+Erik Koenen
+Rumyana Kostova
+A. Kotov
+Tatiana Kramina
+Traudl Krapp-Schickel
+Antonina Kremenetskaia
+Andreas Kroh
+A.S. Kroupa
+Adriano B. Kury
+Milena S. Kury
+Jiří Kvaček
+Olivier Lachenaud
+Angie Ladino-Peñuela
+Carlos Lado
+Gerardo Lamas
+Gretchen Lambert
+Lorena Lana C. Atunes
+Matt Lavin
+David Lazarus
+François Le Coze
+Marianne Le Roux
+Sara LeCroy
+José Ledis Linares
+Han Lee
+Sangmi Lee
+Martin F. Leitner
+Nerieth Goretti Leuro Robles
+Gwilym P. Lewis
+Shi-Jin Li
+Yi-Hsuan Li
+Ji Li-Qiang
+R.W. Lichtwardt
+Swee-Cheng Lim
+Dhugal Lindsay
+Haoyu Liu
+V. Lohrmann
+Stuart J. Longhorn
+Wolfgang Lorenz
+Jim Lowry
+Mathieu Loyer
+Federico Lozano
+Vladimir Lukhtanov
+Ryan Lumen
+Chris HC Lyal
+Pablo López-Bedoya
+Anne-Nina Lörz
+Dirk Maes
+Philippe Magnien
+Christopher Mah
+Ilya Makhov
+Noel Mal
+Valéry Malécot
+Tomasz Mamos
+Renata Manconi
+Vidal Mansano
+Kelly Markello
+Koen Martens
+Jon H. Martin
+Patrick Martin
+Carlos Alberto Martínez Muñoz
+Diego Esteban Martínez-Revelo
+Kagiso S. Mashego
+Svetlana Maslakova
+Bruce Maslin
+Sawai Mattapha
+Maciej Mańko
+Catherine McFadden
+S. McKamey
+J.A. McMurtry
+Susan Meades
+Jackson Means
+Claudia Alejandra Medina-Uribe
+Miguel Angel Medrano
+Jan Mees
+Jan P. Meier-Kolthoff
+Kenneth Meland
+Ireneia Melo
+Amanda C. Mendes
+Berenit Mendoza-Garfias
+Miguel Menezes de Sequeira
+Kelly Merrin
+N.C. Mesa
+Charles Messing
+Carlos G.C. Mielke
+Alain Migeon
+Letizia Janaína Migliore
+Douglass R. Miller
+Gary L. Miller
+Claudia Mills
+Konstantin Milto
+Alessandro Minelli
+Lucília Souza Miranda
+Vladimir Mironov
+Toshiharu Mita
+David Mitchell
+Tina Molodtsova
+Juan Carlos Monje
+Christian Monnerat
+José Francisco Montenegro Valls
+Anthony Montgomery
+Richard Mooi
+Darwin M Morales-Martínez
+André Morandini
+Rosana Moreira da Rocha
+Ignacio Moreu
+Christine Morrow
+Annah Moteetee
+Miguel L. Munguira
+Leidys Murillo-Ramos
+Bruce Murphy
+J.P.Z. Narita
+Elynton Alvesdo Nascimento
+Martin Nebel
+Kate Neill
+Jhon Cesar Neita Moreno
+Wendy Nelson
+Ana Isabel Neto
+U Neu-Becker
+Thomas A. Neubauer
+Birger Neuhaus
+Alfred Newton
+Peter Ng Kee Lin
+Anh Nguyen
+David Nicolson
+John E. Nielsen
+Ard Nijhof
+Teruaki Nishikawa
+Mayra Alejandra Niño-Suárez
+Jon Norenburg
+Leslie Novoa
+Shawn A. O'Donnell
+Patrick O'Grady
+Tim O'Hara
+Dorine Obondo
+Judith Ochieng
+R. Ochoa
+Hiroyoshi Ohashi
+Kazuaki Ohashi
+Emmanuel Okposio
+Adriana Oliveira
+Paulo Oliveira
+Justin Ollerenshaw
+Pjotr Oosterbroek
+Dennis Opresko
+Armando Ortega-Lara
+Ruben Ortega-Álvarez
+Roy Osborne
+Hans-Jürgen Osigus
+J.D. Oswald
+Yuzo Ota
+Daniel Otte
+David Ouvrard
+Luciano Paganucci de Queiroz
+Juan Sebastian Palacios Rodríguez
+Arun Pandey
+Manuela I. Parente
+Aidan C. Parte
+Gustav Paulay
+Dennis Paulson
+Lyubomir Penev
+R. Toby Pennington
+Julia da Silva Pereira
+Sávio Gabriel Gomes Pereira
+Daniel Perez-Gelabert
+Farzana Perveen
+Pete Phillipson
+Daniela Pica
+Ulisses Pinheiro
+Marli Pires Morim
+Andrzej Pisera
+Brian Pitkin
+Camila Plata
+David Plotkin
+Bruna Poatskievick Pierezan
+Andrea Polanco
+Andrea Polanco F.
+Gary Poore
+Maria Povydysh
+Erin Powell
+Karunya Prasad
+Rayran Araújo Praxedes
+Jorian Prudhomme
+W.J. Pulawski
+Richard Pyle
+Cisteil Xinum Pérez-Hernández
+Franz Pühringer
+Hossein Rajaei
+Nivohenintsoa Rakotonirina
+Gustavo Ramos
+Héctor E. Ramírez-Chaves
+Juliana Rando
+Fano José Randrianambinintsoa
+Fabiana Ranzato Filardi
+Chris Raper
+Pamela Rasmussen
+Sophia Ratcliffe
+Lauren Raz
+Geoffrey Read
+DeeAnn M Reeder
+Tony Rees
+Mike Reich
+James Davis Reimer
+Lorenz C. Reimer
+Jan Ove Rein
+Alejandra Rendón Ramírez
+John Reynolds
+Judy Rincón
+Marc Rius
+Tim Robertson
+Gaden Robinson
+Gaden S (†) Robinson
+Estefania Rodríguez
+William David Rodríguez
+Vicente Rodríguez-Contreras
+Sebastián Rosenfeld
+Michael Ruggiero
+Pilar Ríos
+Lara Milena Sabater
+Romain Sabroux
+Jukka Salmela
+Kaveh Samimi-Namin
+A. Sanborn
+Andreas Sanchez
+Madelyn Katherine Sandoval-Espinel
+Munivenkatappa Sanjappa
+Arnoldo Santos-Guerra
+Joaquim Sardà Carbasse
+M. Sartori
+Klaus Sattler
+Guido Sauter
+Bernd Schierwater
+Steve Schilling
+Rowan Schley
+C. Schmid-Egger
+Stefan Schmidt
+A. Schmidt-Rhaesa
+Paul Schoolmeesters
+Martin Schorr
+Brian Schrire
+Peter Schuchert
+R.T. Schuh
+Christine Schönberg
+Rodrigo Schütz Rodrigues
+Malcolm Scoble
+Guillermo Seijo
+Elidiene Priscila Seleme
+André Senna
+Cristiana Serejo
+Artur Serrano
+A. Sforzi
+Kwang-Tsao Shao
+Noa Shenkar
+Paloma Shimabukuro
+Gustavo Shimizu
+Volker Siegel
+Petra Sierwald
+Pasi Sihvonen
+Derek Sikes
+Andréia Silva Flores
+Catarina Silva de Carvalho
+Manuela Sim-Sim
+Elizabeth Simmons
+Marcelo Fragomeni Simon
+Thomas Simonsen
+Charles E. Simpson
+Sergey Sinev
+Frederic Sinniger
+Yotsawate Sirichamorn
+Yudy Paulina Sissa-Dueñas
+Lars Skipper
+Michael Skvarla
+Igor Smirnov
+Roman Smirnov
+Aaron Smith
+Aaron D. Smith
+Vincent S Smith
+Danilo Soares Gissi
+Dmitry Sokoloff
+Solange Sotuyo
+Jun Souma
+Guilherme Sousa da Silva
+Jesser F. Souza-Filho
+Lauren Spearman
+Jörg Spelda
+A. Steiner
+Warren Steiner
+Torben Stemme
+Wolfgang Sterrer
+Dennis Stevenson
+Martin B D Stiewe
+F. Gary Stiles
+Charles H. Stirton
+Shannon Straub
+G Stueber
+Sabine Stöhr
+Shweta Subramaniam
+Billie Swalla
+Jacek Swedo
+Heitor Almeida Batista Sá
+Szabolcs Sáfián
+Nuria Sánchez Santos
+Luis Antonio Sánchez-González
+M. Sánchez-Ruiz
+Cecília Sérgio
+Martin Vinther Sørensen
+Carlos Alfredo Taboada-Verona
+D.M. Takiya
+Anne Helene Tandberg
+Gerard Tavakilian
+Jose J. Tavera Vargas
+Kristian Taylor
+A. Thessen
+Donald Thomas
+James Darwin Thomas
+Phillip Thomas
+Scott Thomson
+Erik Thuesen
+Mats Thulin
+Mike Thurston
+Ben Thuy
+Antonio Todaro
+Milcho Todorov
+Rob Toonen
+Benjamin M. Torke
+Sz-Yi Tsai
+M. Turiault
+John R.G. Turner
+Thomas Turner
+Xavier Turon
+Seth Tyler
+Diego Alejandro Uchima Taborda
+Peter Uetz
+Jonah M. Ulmer
+José Saulo Usma Oviedo
+Javier Utria Suarez
+Jean Vacelet
+Daniel Vachard
+Wim Vader
+Georgina Valls Domedel
+Xander Van der Burgt
+Leen Vandepitte
+Bart Vanhoorne
+Victor Vargas-Canales
+Mohammad Vatanparast
+Daniel Vaulot
+Tristan Verhoeff
+Rudy Verovnik
+Paulo Vieira
+Roger Vila
+Francisco Antonio Villa-Navarro
+Albert Vliegenthart
+Khamsing Vongphayloth
+Ronald Vonk
+Risto Väinölä
+Niklas Wahlberg
+Genefor Walker-Smith
+T. Chad Walter
+Nina Wambiji
+Dominic Wanke
+Martin Warren
+Les Watling
+Haylee Weaver
+J. Webb
+W.C. Welbourn
+Thomas Wesener
+Christopher Whipps
+Kristine White
+Martin Wiemers
+Nicholas Wilding
+Gary Williams
+Annette Wilson
+Annette J.G. Wilson
+Don E. Wilson
+Peter Wing
+Sophie Winitsky
+Christopher C. Wirth
+Martin Wojciechowski
+Simon Woodman
+Joana Xavier
+Tingshuang Yi
+Mathew Yoder
+Dicky Sick Ki Yu
+Nikolai Yunakov
+J. Zahniser
+Fernando Zapata
+Luis A. Zapata
+Luis Alonso Zapata Padilla
+Santiago Zaragoza-Caballero
+Wolfgang Zeidler
+Rong Zhang
+F. Zinetti
+Jean-Loup d'Hondt
+G.J. de Moraes
+Ana Beatriz Ramos de Oliveira
+Nicole de Voogd
+Javier del Campo
+M. Guadalupe del Río
+Ton van Haaren
+E.J. van Nieukerken
+Leen van Ofwegen
+Rob van Soest
+Chris A. M. van Swaay
+Sancia van der Meij
+Ozan Şentürk

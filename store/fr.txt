@@ -1,0 +1,27 @@
+Surligneur taxonomique des poissons
+
+Repère les noms de poissons dans les pages web et les PDF, et les classe par ordre, famille et genre.
+
+Le code original de l’extension est ouvert sous MIT ; les données et logiciels tiers conservent leurs licences. Les outils PDF permettent d’exporter la page actuelle ou une plage (PDF avec liens, PDF de recherche avec références, CSV), et proposent des statistiques et un mode lecture. La reconnaissance reste locale ; les téléchargements de packs facultatifs, images et PDF contactent le serveur concerné. Aucune analytique ni envoi de documents.
+
+Les packs facultatifs approuvés peuvent être téléchargés depuis une source HTTPS choisie par l'utilisateur. Les mises à jour automatiques sont désactivées par défaut.
+
+Survolez un badge ou sélectionnez-le au clavier pour voir noms acceptés, synonymes, classification et références. Le bleu indique les espèces acceptées ; les alternatives et rangs supérieurs ont d’autres couleurs. Les candidats à vérifier ne sont pas confirmés.
+
+Ouvrez un PDF local lisible ou web autorisé. La visionneuse analyse la couche de texte et rend les pages proches. Utilisez Page actuelle, Document entier ou Vérification. Pour les grands PDF, utilisez le mode automatique et rechargez une page si nécessaire.
+
+Utilisez les outils d’export pour texte enrichi, HTML propre, Markdown, texte brut ou CSV. Les références visent les taxons acceptés. Vérifiez avant partage ; une capture locale ne confère pas de droits de redistribution. Les images non accessibles localement peuvent être omises.
+
+La correspondance et les dictionnaires fonctionnent localement. Seule la résolution explicite d’un identifiant absent interroge GBIF ; ouvrir une source ou un PDF web contacte son serveur. Consultez À propos / Données et licences pour versions, citations et confidentialité.
+
+L’extension est indépendante et fonctionne localement. Les fournisseurs externes ne la cautionnent pas. Vérifiez droits et confidentialité avant de partager captures ou PDF.
+
+Catalogue of Life · 2026-10-16 XR · https://doi.org/10.48580/dgzlf · CC BY 4.0
+
+FishBase · 2026-11-01 · https://doi.org/10.48580/d37v · CC BY 4.0
+
+IUCN Red List · 2026-1 · https://doi.org/10.15468/0qnb58 · CC BY 4.0
+
+iNaturalist · 2026-11-01 · https://www.inaturalist.org/pages/developers
+
+GBIF · https://www.gbif.org

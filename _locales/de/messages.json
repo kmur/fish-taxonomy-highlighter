@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Fischtaxonomie-Markierer"
+  },
+  "extDescription": {
+    "message": "Erkennt Fischnamen auf Webseiten und in PDFs und ordnet sie nach Ordnung, Familie und Gattung."
+  }
+}

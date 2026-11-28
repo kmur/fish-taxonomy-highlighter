@@ -1,0 +1,33 @@
+// Additional filters use the existing single active filter and display mode.
+export const IUCN_LABELS = {LC:"Least Concern", NT:"Near Threatened", VU:"Vulnerable",
+  EN:"Endangered", CR:"Critically Endangered", DD:"Data Deficient",
+  EX:"Extinct", EW:"Extinct in the Wild", NE:"Not Evaluated"};
+const IUCN_CHOICES = [["threatened","Threatened (VU / EN / CR)"],
+  ...Object.entries(IUCN_LABELS).map(([code,label])=>[code, code+" · "+label]),
+  ["missing","No linked assessment"]];
+const ENV_CHOICES = [["freshwater","Freshwater"],["brackish","Brackish"],
+  ["marine","Marine"],["terrestrial","Terrestrial"],["missing","Environment unknown"]];
+export const EXTRA_FILTERS = {
+  iucn:IUCN_CHOICES.map(([code,name],id)=>({id,code,name,rank:"iucn",parent:""})),
+  environment:ENV_CHOICES.map(([code,name],id)=>({id,code,name,rank:"environment",parent:""}))
+};
+export const ENV_BITS = {freshwater:1,brackish:2,marine:4,terrestrial:8};
+export function environmentText(bits) {
+  return Object.entries(ENV_BITS).filter(([,bit])=>bits & bit).map(([name])=>name[0].toUpperCase()+name.slice(1)).join(" / ");
+}
+export function referenceMatches(hit, filter, records) {
+  // Don't infer a status for genera, families, ambiguous or provisional hits.
+  if (hit.uncertain || hit.ids.length !== 1) return false;
+  const row = records[hit.ids[0]];
+  if (!row || row.rank !== "species") return false;
+  if (filter.rank === "iucn") {
+    if (filter.code === "threatened") return ["VU","EN","CR"].includes(row.iucn_category);
+    if (filter.code === "missing") return !row.iucn_category;
+    return row.iucn_category === filter.code;
+  }
+  if (filter.rank === "environment") {
+    if (filter.code === "missing") return !row.environment;
+    return Boolean(row.environment & (ENV_BITS[filter.code] || 0));
+  }
+  return false;
+}

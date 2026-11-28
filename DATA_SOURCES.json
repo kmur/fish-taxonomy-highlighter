@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "index": {
+    "path": "data/fish.json",
+    "sha256": "50a289b064e448a44290b9fedef379c9a13c0e0e57a2745939a7bdf71ac41142",
+    "byte_count": 13457880,
+    "taxon_records": 52389,
+    "ranks": {
+      "order": 81,
+      "family": 825,
+      "genus": 7253,
+      "species": 44230
+    },
+    "alias_mappings": 67559,
+    "reference_coverage": {
+      "inat_taxon_id": 40424,
+      "iucn_taxon_id": 21430,
+      "iucn_assessment_id": 21430,
+      "iucn_category": 21430,
+      "environment": 44455,
+      "fishbase_name": 32233,
+      "inat_match": 40424,
+      "iucn_match": 21430
+    },
+    "scope": {
+      "ray_finned": "Actinopterygii",
+      "additional_branches": {
+        "Chondrichthyes": {
+          "taxa": 2638,
+          "species": 1897,
+          "provisional": 375,
+          "aliases": 3490
+        },
+        "Dipnoi": {
+          "taxa": 39,
+          "species": 11,
+          "provisional": 3,
+          "aliases": 22
+        },
+        "Actinistia": {
+          "taxa": 110,
+          "species": 30,
+          "provisional": 25,
+          "aliases": 29
+        },
+        "Myxini": {
+          "taxa": 106,
+          "species": 96,
+          "provisional": 3,
+          "aliases": 91
+        },
+        "Petromyzonti": {
+          "taxa": 81,
+          "species": 54,
+          "provisional": 4,
+          "aliases": 180
+        }
+      },
+      "base_taxa": 49415
+    },
+    "enrichment_report": {
+      "fishbase": {
+        "exact": 32223,
+        "synonym": 10
+      },
+      "inat": {
+        "identifier": 40382,
+        "exact": 32,
+        "synonym": 10
+      },
+      "iucn": {
+        "exact": 1293,
+        "identifier": 20108,
+        "synonym": 29
+      },
+      "scope_extension": {
+        "base_taxa": 49415,
+        "added_taxa": 2974
+      }
+    }
+  },
+  "sources": [
+    {
+      "key": "col",
+      "publisher": "Catalogue of Life",
+      "title": "Catalogue of Life, Extended Release",
+      "version": "2026-10-16 XR",
+      "dataset": "316691",
+      "doi": "10.48580/dgzlf",
+      "url": "https://www.checklistbank.org/dataset/316691",
+      "license": "CC-BY-4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "credit": "Bánki, O., Roskov, Y., Döring, M., et al. (2026); full creator list in data/source-creators.txt",
+      "fields": [
+        "accepted_name",
+        "rank",
+        "parent_id",
+        "col_id",
+        "aliases",
+        "flags",
+        "environment"
+      ],
+      "transformation": "Extract fish lineages; project order/family/genus/species, normalize names, compact same-rank synonyms and source cross-references.",
+      "source_archives": [
+        "https://download.checklistbank.org/col/monthly/2026-10-16_xr_txtree.zip",
+        "https://download.checklistbank.org/col/monthly/2026-10-16_xr_coldp.zip"
+      ],
+      "retrieved_at": null,
+      "doi_url": "https://doi.org/10.48580/dgzlf"
+    },
+    {
+      "key": "fishbase",
+      "publisher": "FishBase",
+      "fields": [
+        "fishbase_name"
+      ],
+      "transformation": "Unique accepted-name joins or unambiguous synonym joins with lineage confirmation; source binomial or exact-name marker. WoRMS identifiers are not FishBase SpecCodes.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 32233,
+      "title": "FishBase, ChecklistBank dataset 1010",
+      "version": "2026-11-01",
+      "doi": "10.48580/d37v",
+      "url": "https://www.checklistbank.org/dataset/1010",
+      "license": "CC BY 4.0",
+      "note": "Accepted binomials only; source IDs are WoRMS, not SpecCodes.",
+      "retrieved_at": null,
+      "doi_url": "https://doi.org/10.48580/d37v"
+    },
+    {
+      "key": "iucn",
+      "publisher": "International Union for Conservation of Nature",
+      "fields": [
+        "iucn_taxon_id",
+        "iucn_assessment_id",
+        "iucn_category",
+        "iucn_match"
+      ],
+      "transformation": "Join GBIF-hosted checklist by explicit identifiers or unambiguous names with lineage checks; retain global assessment category and identifiers, no assessment narratives or maps.",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "count": 21430,
+      "title": "IUCN Red List of Threatened Species (GBIF checklist)",
+      "version": "2026-1",
+      "license": "CC BY 4.0",
+      "doi": "10.15468/0qnb58",
+      "url": "https://doi.org/10.15468/0qnb58",
+      "retrieved_at": null,
+      "doi_url": "https://doi.org/10.15468/0qnb58"
+    },
+    {
+      "key": "inat",
+      "publisher": "iNaturalist",
+      "fields": [
+        "inat_taxon_id",
+        "inat_match"
+      ],
+      "transformation": "Explicit CoL cross-identifiers first, then unique active-name or confirmed synonym joins; factual numeric identifiers only.",
+      "count": 40424,
+      "title": "iNaturalist Taxonomy Darwin Core Archive",
+      "version": "2026-11-01",
+      "url": "https://www.inaturalist.org/pages/developers",
+      "license": "Taxonomic factual identifiers only; archive EML intellectualRights statement",
+      "retrieved_at": null
+    },
+    {
+      "key": "gbif",
+      "publisher": "GBIF",
+      "title": "GBIF reference links and optional strict taxon ID resolution",
+      "url": "https://www.gbif.org/",
+      "license": null,
+      "fields": [
+        "gbif_backbone_key"
+      ],
+      "transformation": "No occurrence records bundled. User-requested strict lookup may query GBIF species match for a missing CoL ID. IUCN source is separately attributed.",
+      "count": 0,
+      "retrieved_at": null
+    },
+    {
+      "key": "variants",
+      "publisher": "Fish Taxonomy Highlighter contributors",
+      "title": "Curated historical name and spelling mappings",
+      "url": "https://researcharchive.calacademy.org/research/ichthyology/catalog/fishcatmain.asp",
+      "license": null,
+      "fields": [
+        "spelling-variants.mjs",
+        "subgenus-matcher.mjs",
+        "tools/verified_links.csv"
+      ],
+      "transformation": "Independently curated matching rules, not a redistributed proprietary checklist. See source comments and README.",
+      "retrieved_at": null
+    }
+  ],
+  "notes": [
+    "Retrieval timestamps absent from the retained release metadata are null; snapshot version is not a download timestamp.",
+    "Licenses apply to their respective data, not to the entire mixed index or extension code.",
+    "Original raw source archives are not included."
+  ],
+  "optional_demo_pack": {
+    "path": "data/reference-pack-demo.json",
+    "sha256": "8a50d54584e68e0b098c02d3f399ee8c0bca86d95bdcf218cfde76c2df539062",
+    "byte_count": 1263,
+    "record_count": 3,
+    "source": "Bundled Catalogue of Life 2026-10-16 XR accepted names and IDs; synthetic project demonstration record identifiers. No AKA/KMI data.",
+    "license": "CC BY 4.0 for adapted CoL names and IDs",
+    "enabled_by_default": false
+  },
+  "optional_code_demo_pack": {
+    "path": "data/reference-pack-code-demo.json",
+    "sha256": "1c1268a45bfa7278b2d40f1d42bc0e66a0fd6fbfd532100c81f97df92c2cdb49",
+    "byte_count": 1765,
+    "record_count": 3,
+    "source": "Bundled CoL species/IDs and corroborated aliases; synthetic demonstration codes and record identifiers only. No AKA/KMI data.",
+    "license": "CC BY 4.0 for adapted CoL names and IDs",
+    "enabled_by_default": false
+  },
+  "audit_evidence": "AUDIT_EVIDENCE.json"
+}

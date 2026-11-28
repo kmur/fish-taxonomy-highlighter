@@ -1,0 +1,27 @@
+Resaltador taxonómico de peces
+
+Identifica nombres de peces en páginas web y PDF y los resume por orden, familia y género.
+
+El código original de la extensión es abierto bajo MIT; los datos y el software de terceros conservan sus licencias. Las herramientas PDF incluyen exportación de la página actual o un intervalo (PDF con enlaces, PDF de investigación con referencias, CSV), estadísticas y modo de lectura. La identificación es local; las descargas de paquetes opcionales, imágenes y PDF contactan con su servidor. Sin analítica ni subida de documentos.
+
+Los paquetes opcionales aprobados se pueden descargar de una fuente HTTPS elegida por el usuario. Las comprobaciones automáticas están desactivadas de forma predeterminada.
+
+Coloque el cursor o enfoque una etiqueta con el teclado para ver nombres aceptados, sinónimos, clasificación y referencias. Azul indica especies aceptadas; alternativas y rangos superiores usan otros colores. Los candidatos no están confirmados.
+
+Abra un PDF local legible o uno web autorizado. El visor escanea su capa de texto y renderiza páginas cercanas. Use Página actual, Documento completo o Revisión. Para PDF grandes use modo automático y reintente páginas si es necesario.
+
+Use herramientas de exportación para texto enriquecido, HTML limpio, Markdown, texto plano o CSV. Las referencias apuntan a taxones aceptados. Revise antes de compartir; la captura local no concede derechos de redistribución. Las imágenes no accesibles localmente pueden omitirse.
+
+La identificación y los diccionarios funcionan localmente. Solo la resolución explícita de ID faltante consulta GBIF; abrir fuente o PDF web contacta su servidor. Consulte Acerca de / Datos y licencias para versiones, citas y privacidad.
+
+La extensión es independiente y funciona localmente. Los proveedores externos no la respaldan. Revise derechos y privacidad antes de compartir capturas o PDF.
+
+Catalogue of Life · 2026-10-16 XR · https://doi.org/10.48580/dgzlf · CC BY 4.0
+
+FishBase · 2026-11-01 · https://doi.org/10.48580/d37v · CC BY 4.0
+
+IUCN Red List · 2026-1 · https://doi.org/10.15468/0qnb58 · CC BY 4.0
+
+iNaturalist · 2026-11-01 · https://www.inaturalist.org/pages/developers
+
+GBIF · https://www.gbif.org

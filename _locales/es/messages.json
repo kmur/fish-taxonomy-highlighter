@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Resaltador taxonómico de peces"
+  },
+  "extDescription": {
+    "message": "Identifica nombres de peces en páginas web y PDF y los resume por orden, familia y género."
+  }
+}

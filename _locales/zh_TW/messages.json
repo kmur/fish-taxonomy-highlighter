@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "魚類分類名稱標注器"
+  },
+  "extDescription": {
+    "message": "辨識網頁及 PDF 中的魚類名稱，按目、科和屬匯總。"
+  }
+}

@@ -1,0 +1,64 @@
+::highlight(fth-focus) { background-color: #ffd176; color: #27210f; }
+[data-fth-managed-badge].fth-badge {
+  all: initial !important;
+  box-sizing: border-box !important;
+  display: inline-block !important;
+  margin: 0 .18em 0 .32em !important;
+  padding: 1px 4px !important;
+  border-radius: 4px !important;
+  border: 1px solid transparent !important;
+  background: #2463b4 !important;
+  color: #fff !important;
+  font: 650 10px/1.25 system-ui, sans-serif !important;
+  letter-spacing: .005em !important;
+  vertical-align: .12em !important;
+  white-space: nowrap !important;
+  text-decoration: none !important;
+  text-transform: none !important;
+  transform: none !important;
+  transform-origin: center !important;
+  scale: 1 !important;
+  rotate: none !important;
+  translate: none !important;
+  writing-mode: horizontal-tb !important;
+  direction: ltr !important;
+  unicode-bidi: isolate !important;
+  cursor: pointer !important;
+}
+[data-fth-managed-badge].fth-alternative { background: #285a91 !important; }
+[data-fth-managed-badge].fth-higher { background: #765297 !important; }
+[data-fth-managed-badge].fth-review { color: #fff !important; background: #c45a0a !important; border-color: #a84b06 !important; cursor: help !important; }
+[data-fth-managed-badge].fth-review.fth-subtle:not(.fth-emphasized) { color: #c45a0a !important; background: transparent !important; border-color: transparent !important; }
+[data-fth-managed-badge].fth-emphasized { color: #352409 !important; background: #ffd176 !important; border-color: #aa751e !important; }
+[data-fth-managed-badge].fth-badge:hover, [data-fth-managed-badge].fth-badge:focus-visible {
+  outline: 2px solid #247d9c !important;
+  outline-offset: 2px !important;
+}
+[data-fth-managed-badge].fth-badge[hidden] { display: none !important; }
+[data-fth-managed-badge].fth-badge.fth-subtle:not(.fth-emphasized):not(.fth-review) {
+  background: transparent !important;
+  color: #2463b4 !important;
+  font-size: 12px !important;
+  padding: 0 1px !important;
+  border: 0 !important;
+}
+[data-fth-managed-badge].fth-badge[aria-busy="true"] { opacity: .65 !important; cursor: progress !important; }
+
+[data-fth-managed-badge].fth-pack-primary:not(.fth-subtle):not(.fth-emphasized) {box-shadow:inset 0 0 0 1px #F5B841!important;}
+
+/* AKA destination, independent of CoL taxonomic match status. */
+[data-fth-managed-badge].fth-badge.fth-aka-primary:not(.fth-review):not(.fth-subtle) {
+  background:#187647!important;color:#fff!important;border-color:#10623a!important;box-shadow:none!important;
+}
+[data-fth-managed-badge].fth-badge.fth-aka-primary.fth-emphasized:not(.fth-review) {
+  background:#187647!important;color:#fff!important;outline:2px solid #d6a02e!important;
+}
+[data-fth-managed-badge].fth-badge.fth-aka-primary.fth-subtle:not(.fth-emphasized):not(.fth-review) {color:#15803d!important;}
+[data-fth-managed-badge].fth-badge.fth-code-conflict:not(.fth-review){outline:2px solid #d6a02e!important;outline-offset:0!important;}
+
+/* Underline style: names underlined in the badge colours, no badges. */
+::highlight(fth-u-species) { text-decoration: underline dotted #2463b4 2px; background-color: #2463b414; }
+::highlight(fth-u-aka) { text-decoration: underline dotted #187647 2px; background-color: #18764714; }
+::highlight(fth-u-higher) { text-decoration: underline dotted #765297 2px; background-color: #76529712; }
+::highlight(fth-u-review) { text-decoration: underline dotted #c45a0a 2px; background-color: #c45a0a14; }
+[data-fth-managed-badge].fth-badge.fth-leading { margin: 0 .32em 0 0 !important; }

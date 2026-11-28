@@ -1,0 +1,27 @@
+Fish Taxonomy Highlighter
+
+Find fish names in webpages and PDFs and summarize them by order, family, and genus.
+
+Original extension code is open source under MIT; bundled data and third-party software retain their own terms. PDF tools include current-page and range exports (linked PDF, research PDF with references, CSV), document statistics and reading mode. Matching stays local; optional pack retrieval and user-requested image/PDF downloads contact the relevant host. No analytics or document uploads.
+
+Optional approved packs may be downloaded from a user-chosen HTTPS source. Automatic update checks are off by default.
+
+Hover over a badge or focus it with the keyboard for accepted names, synonyms, classification and available references. Blue marks accepted species; alternative and higher-rank badges have distinct colors. Review candidates are not confirmed.
+
+Open a readable local PDF or a permitted web PDF. The viewer scans its existing text layer and renders nearby pages. Use Current page, Entire document or Review in the sidebar. For large PDFs use automatic large-document mode and retry an affected page if necessary.
+
+Use Export tools for rich text, clean HTML, Markdown, plain text or CSV. References target accepted taxa. Review exports before sharing; a local capture does not grant redistribution rights. Images that cannot be read locally may be omitted.
+
+Matching and language dictionaries work locally. Only explicit missing-ID resolution queries GBIF, and opening an external source or web PDF contacts its server. For licenses, release versions, citations and privacy details, see About / Data & Licenses.
+
+The extension is independent and works locally. External providers do not endorse it. Review rights and privacy before sharing user-created captures or PDFs.
+
+Catalogue of Life · 2026-10-16 XR · https://doi.org/10.48580/dgzlf · CC BY 4.0
+
+FishBase · 2026-11-01 · https://doi.org/10.48580/d37v · CC BY 4.0
+
+IUCN Red List · 2026-1 · https://doi.org/10.15468/0qnb58 · CC BY 4.0
+
+iNaturalist · 2026-11-01 · https://www.inaturalist.org/pages/developers
+
+GBIF · https://www.gbif.org

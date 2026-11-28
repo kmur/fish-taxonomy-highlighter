@@ -1,0 +1,55 @@
+import {buildTaxonExternalLinks,referencePresentation} from "./taxon-external-links.mjs";
+import {CITATION} from "./taxonomy.mjs";
+
+export function exportBasename(title=""){
+  return String(title||"document").replace(/\.pdf$/i,"").replace(/(?:-taxonomy-(?:linked|research))+$/i,"")
+    .replace(/[^\p{L}\p{N}_.-]+/gu,"-").replace(/^[-.]+|[-.]+$/g,"").slice(0,160)||"document";
+}
+export function documentExportFilename(title,extension="csv",{page,kind="taxonomy"}={}){
+  return exportBasename(title)+"-"+kind+(page?"-page-"+page:"")+"."+extension;
+}
+export function matchExplanation(hit,record){
+  const methods={"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","parenthesized-subgenus":"Parenthesized subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate",
+    abbreviation:"Contextual abbreviation",context:"Genus context",accepted:"Accepted name",alternative:"Historical synonym / alternative name","former-genus":"Historical genus split"};
+  const label=methods[hit.match_method]||methods[hit.form]||hit.form||"Name match";
+  return [label,hit.inferred_name&&hit.inferred_name!==hit.written?"Inferred: "+hit.inferred_name:"",
+    hit.spelling_variant?"Indexed spelling: "+hit.spelling_variant:"",hit.historical_combination?"Historical: "+hit.historical_combination:"",
+    hit.rejoined_line_break?"Rejoined line break":"",hit.alias_status==="reader_verified_combination"?"Reader-verified historical combination":"",hit.review_reason||"",hit.author_tentative?"Author's placement is tentative":"",
+    hit.uncertain?"Review required":""].filter(Boolean).join("; ");
+}
+const safeCsv=value=>{let s=String(value??"");if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+const collect=(hits,fn)=>[...new Set(hits.map(fn).filter(Boolean))].join(" | ");
+export function documentCsv(hits,records,{title="",mentions=false,includeReview=false,includeReferences=true,packIndex=null}={}){
+  const groups=new Map();
+  for(const hit of hits){
+    if(hit.uncertain&&!includeReview)continue;
+    if(!hit.ids?.length)continue;
+    const key=mentions?Symbol():hit.uncertain?"review:"+hit.written+"|"+hit.ids.join(","):"taxon:"+hit.ids[0];
+    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(hit);
+  }
+  const headers=["Document","PDF pages","Name as written","Inferred scientific name","Accepted scientific name","Rank","Order","Family","Genus","Mentions","Match status","Matching explanations","Environment","IUCN category","Catalogue of Life URL","GBIF URL","FishBase URL","iNaturalist URL","IUCN URL","CoL ID","IUCN assessment ID","Candidate names (review)","Taxonomy source"];
+  const withPacks=Boolean(packIndex?.packs?.length);
+  if(withPacks)headers.push("Reference pack names","Reference pack versions","Reference pack species names","Reference pack record IDs","Reference pack URLs","Reference pack attribution","Reference pack mapping notes","Primary reference provider","Primary reference URL","Reference pack IDs");
+  const rows=[headers];
+  for(const group of groups.values()){
+    const first=group[0],review=first.uncertain,r=review?null:records[first.ids[0]];
+    if(!review&&!r)continue;
+    const links=r&&includeReferences?Object.fromEntries(buildTaxonExternalLinks(r).map(l=>[l.sourceKey,l.url])):{};
+    const rank=k=>r?.lineage?.find(n=>n.rank===k)?.name||"";
+    const pages=[...new Set(group.map(h=>h.page).filter(Boolean))].sort((a,b)=>a-b).join(", ");
+    const row=[title,pages,collect(group,h=>h.source_written||h.written),collect(group,h=>h.inferred_name),r?.name||r?.accepted_name||"",r?.rank||"",rank("order"),rank("family"),rank("genus"),group.length,
+      review?"Review required":group.some(h=>h.form==="context"||h.form==="abbreviation")?"Confirmed contextual match":"Confirmed",
+      collect(group,h=>matchExplanation(h,r)),r?.environment_text||"",r?.iucn_category||"",links.col||"",links.gbif||"",links.fishbase||"",links.inat||"",links.iucn||"",r?.col_id||"",r?.iucn_assessment_id||"",
+      review?first.ids.map(id=>records[id]?.name).filter(Boolean).join(" | "):"",CITATION];
+    if(withPacks){
+      const refs=review&&first.ambiguous_code?first.ids.flatMap(id=>records[id]?.pack_references||[]):!review&&r?packIndex.referencesFor(r):[];
+      // Keep parallel ordered values; only explicitly labelled code candidates have review URLs.
+      for(const key of ["title","version","name","record_id","url","attribution"])row.push(key==="url"&&!includeReferences?"":refs.map(v=>v[key]).join(" | "));
+      row.push(refs.map(v=>review?"Unconfirmed code candidate":v.shared_col?"Shared CoL ID; multiple provider records":"Confirmed crosswalk").join(" | "));
+      const primary=!review&&r?referencePresentation(packIndex.decorate(r),"preferred",group).primary:null;
+      row.push(primary?.label||"",includeReferences?primary?.url||"":"",refs.map(v=>v.pack_id).join(" | "));
+    }
+    rows.push(row);
+  }
+  return rows.map(row=>row.map(safeCsv).join(",")).join("\r\n")+"\r\n";
+}

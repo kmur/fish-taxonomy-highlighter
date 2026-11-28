@@ -1,0 +1,27 @@
+Fischtaxonomie-Markierer
+
+Erkennt Fischnamen auf Webseiten und in PDFs und ordnet sie nach Ordnung, Familie und Gattung.
+
+Der Originalcode der Erweiterung ist unter MIT quelloffen; Daten und Drittsoftware behalten ihre Lizenzen. PDF-Werkzeuge umfassen Export der aktuellen Seite oder eines Seitenbereichs (PDF mit Links, Forschungskopie mit Referenzen, CSV), Statistik und Lesemodus. Der Abgleich bleibt lokal; optionale Pack-, Bild- und PDF-Downloads kontaktieren den jeweiligen Server. Keine Analytik oder Dokument-Uploads.
+
+Genehmigte optionale Pakete können von einer selbst gewählten HTTPS-Quelle geladen werden. Automatische Update-Prüfungen sind standardmäßig deaktiviert.
+
+Markierung mit Maus oder Tastatur fokussieren, um akzeptierte Namen, Synonyme, Klassifikation und Referenzen zu sehen. Blau steht für akzeptierte Arten; Alternativnamen und höhere Ränge haben eigene Farben. Prüfkandidaten sind unbestätigt.
+
+Lesbares lokales PDF oder erlaubtes Web-PDF öffnen. Der Viewer durchsucht die Textebene und rendert nahe Seiten. Aktuelle Seite, Gesamtes Dokument oder Prüfung wählen. Für große PDFs den Automatikmodus nutzen und betroffene Seiten erneut laden.
+
+Exportwerkzeuge für Rich Text, bereinigtes HTML, Markdown, Text oder CSV nutzen. Referenzen verweisen auf akzeptierte Taxa. Vor Weitergabe prüfen; lokale Aufnahme gewährt keine Verbreitungsrechte. Lokal nicht lesbare Bilder können fehlen.
+
+Abgleich und Sprachwörterbücher arbeiten lokal. Nur die explizite Auflösung fehlender IDs fragt GBIF ab; externe Quellen und Web-PDFs kontaktieren ihre Server. Versionen, Zitate und Datenschutz unter Über / Daten und Lizenzen.
+
+Die Erweiterung ist unabhängig und arbeitet lokal. Externe Anbieter empfehlen sie nicht offiziell. Rechte und Datenschutz vor Weitergabe von Aufnahmen oder PDFs prüfen.
+
+Catalogue of Life · 2026-10-16 XR · https://doi.org/10.48580/dgzlf · CC BY 4.0
+
+FishBase · 2026-11-01 · https://doi.org/10.48580/d37v · CC BY 4.0
+
+IUCN Red List · 2026-1 · https://doi.org/10.15468/0qnb58 · CC BY 4.0
+
+iNaturalist · 2026-11-01 · https://www.inaturalist.org/pages/developers
+
+GBIF · https://www.gbif.org
