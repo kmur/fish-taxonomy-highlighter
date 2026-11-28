@@ -1,6 +1,12 @@
-# Fish Taxonomy Highlighter — v0.11.9.1
+# Fish Taxonomy Highlighter — v1.0.0
 
 A Chrome browser extension for identifying scientific fish names in webpages and readable PDFs. Matches are summarized by order, family, genus and species using the Catalogue of Life taxonomic hierarchy.
+
+## v1.0.0 — first public release
+
+- Fixed clean-profile toolbar `activeTab` grant (`FTH-021`) by keeping `openPanelOnActionClick: false` and opening the Side Panel synchronously inside `chrome.action.onClicked`.
+- Completed upstream codec provenance (`qcms 0.3.0`, `rustc 1.97.1`, `wasm-bindgen 0.2.126`), PDF/codec CVE review (`FTH-015`/`FTH-018`), 4-codec Playwright verification (JPX, ICC, CMap, JBIG2), and full `15/15` E2E verification on Google Chrome for Testing `125.0.6422.141` (`FTH-019`) and Chromium `145`.
+- Audited data and third-party notices (`DATA-ATTRIBUTION.md`, `THIRD_PARTY_NOTICES.md`, `AUDIT_EVIDENCE.json`, `PRIVACY.md`), set `audit_complete: true`, and built `--require-audit` release archives. See `QA.md` and `CHANGELOG.md`.
 
 ## v0.11.9.1 — release-candidate testing
 
