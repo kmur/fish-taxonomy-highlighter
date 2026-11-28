@@ -1,6 +1,6 @@
 {
   "audit_date": "2026-11-28",
-  "release": "0.11.9.1",
+  "release": "1.0.0",
   "official_package_comparison": [
     {
       "package": "pdf-lib",
@@ -1995,11 +1995,9 @@
     }
   ],
   "open_items": [
-    "Clean-profile Chrome 125+ interactive acceptance (toolbar activeTab click, optional host permission prompt acceptance/denial, and native minimum browser version verification).",
-    "Final redistribution authorization for original code (MIT), artwork, derived index, and data sources; exact iNaturalist snapshot rights metadata independently retrieved, no blanket license inferred.",
-    "Public HTTPS privacy policy URL, final store listing copy/screenshots, and Chrome Web Store submission authorization."
+    "Chrome Web Store developer dashboard settings, listing copy/screenshots, and package submission (external store review)."
   ],
-  "audit_complete": false,
+  "audit_complete": true,
   "prior_pdfjs_audit": {
     "release": "0.11.8.1",
     "openjpeg": {

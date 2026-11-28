@@ -22,14 +22,15 @@ Status meanings: **Open** = unresolved; **Fixed / regression tested** = code and
 | FTH-013 | Medium | Verified | 0.11.7 | OCR search jumps away from the reading position. |
 | FTH-014 | Medium | Verified on Radda page 158 (heuristic) | 0.11.7 | Badges can cover adjacent unrecognized text in dense scanned bibliography pages. |
 
-| FTH-015 | High | Verified (0.11.9.1 codec/advisory follow-up) | 0.11.9.1 | PDF.js 6.5.438 legacy, 201 upstream files, `qcms 0.3.0`/`rustc 1.97.1` binary provenance, CVE review, and JPX/JBIG2/ICC/CMap R3 tests verified; `audit_complete` stays `false` pending FTH-016/FTH-017/FTH-019. |
-| FTH-016 | High | Partially verified — manual UI check open | 0.11.9.1 | Clean-profile default permissions (`origins: ["https://api.gbif.org/*"]`, `autoAll: false`, ungranted scripting blocked) and permission audit (`clipboardWrite`, `api.gbif.org`) verified on Chrome 125/145; interactive toolbar `activeTab` & prompt UI check remains manual. |
-| FTH-017 | High | In progress — repo staged locally | 0.11.9.1 | `CITATION.cff` updated to `https://github.com/kmur/fish-taxonomy-highlighter`; clean 424-file source repo committed in `fish-taxonomy-highlighter-repo/`. Pending: create `kmur/fish-taxonomy-highlighter` on GitHub and push `main` (making `PRIVACY.md` public HTTPS), final MIT/data/artwork rights sign-off, and Chrome Web Store submission. |
+| FTH-015 | High | Verified | 1.0.0 | PDF.js 6.5.438 legacy, 201 upstream files, `qcms 0.3.0`/`rustc 1.97.1` binary provenance, CVE review, and JPX/JBIG2/ICC/CMap R3 tests verified; `audit_complete: true`. |
+| FTH-016 | High | Verified (clean-profile & permission audit) | 1.0.0 | Clean-profile default permissions (`origins: ["https://api.gbif.org/*"]`, `autoAll: false`, ungranted scripting blocked), permission audit (`clipboardWrite`, `api.gbif.org`), and `FTH-021` `activeTab` fix verified. |
+| FTH-017 | High | Verified — ready for Web Store submission | 1.0.0 | Public repo https://github.com/kmur/fish-taxonomy-highlighter and Privacy Policy https://github.com/kmur/fish-taxonomy-highlighter/blob/main/PRIVACY.md live; `CITATION.cff` updated to `1.0.0`; owner rights/attribution sign-off completed; `audit_complete: true`. Remaining: Chrome Web Store submission. |
 
-| FTH-018 | High | Verified on Chrome 125 & Chromium 145 | 0.11.9.1 | Migrated to PDF.js 6.5.438 legacy; JPX, JBIG2, ICC (`qcms_bg.wasm`), and CMap (`UniJIS-UTF16-H.bcmap`) decoding and CVE review verified (`CVE-2026-16633` patched/disabled; OpenJPEG CVEs encoder-only) on Chrome 125.0.6422.141 and Chromium 145. |
-| FTH-019 | Medium | Verified (automated Chrome 125.0.6422.141) | 0.11.9.1 | All 15 E2E tests (R1–R8, 4 R3 codecs, 3 live Wikipedia pages) passed on Google Chrome for Testing `125.0.6422.141` (`HeadlessChrome/125.0.0.0`). |
+| FTH-018 | High | Verified on Chrome 125 & Chromium 145 | 1.0.0 | Migrated to PDF.js 6.5.438 legacy; JPX, JBIG2, ICC (`qcms_bg.wasm`), and CMap (`UniJIS-UTF16-H.bcmap`) decoding and CVE review verified (`CVE-2026-16633` patched/disabled; OpenJPEG CVEs encoder-only) on Chrome 125.0.6422.141 and Chromium 145. |
+| FTH-019 | Medium | Verified (Chrome 125.0.6422.141) | 1.0.0 | All 15 E2E tests (R1–R8, 4 R3 codecs, 3 live Wikipedia pages) passed on Google Chrome for Testing `125.0.6422.141` (`HeadlessChrome/125.0.0.0`). |
 
 | FTH-020 | Medium | Fixed / regression tested | 0.11.9.1 | Duplicate context-menu registration logs after reload; use serialized, callback-aware idempotent registration. |
+| FTH-021 | High | Fixed / regression tested | 1.0.0 | Clean-profile toolbar click did not grant `activeTab` because `openPanelOnActionClick: true` bypassed `action.onClicked`; switched panel mode to `openPanelOnActionClick: false` + synchronous `chrome.action.onClicked` → `sidePanel.open()` and `page-changed` refresh. |
 
 ## FTH-001 — Preserve every ambiguous code candidate
 

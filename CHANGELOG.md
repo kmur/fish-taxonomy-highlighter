@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 — 2026-11-28 (first public release)
+
+- Fix `FTH-021`: keep `openPanelOnActionClick: false` in panel mode and open the Side Panel synchronously inside `chrome.action.onClicked` so Chrome preserves `activeTab` grants on clean-profile toolbar clicks.
+- Complete Step 1–3 release gates: verified `qcms 0.3.0` (`rustc 1.97.1`, `wasm-bindgen 0.2.126`) binary provenance and PDF/codec CVE review (`FTH-015`/`FTH-018`), verified all 4 PDF codecs (JPX, ICC, CMap, JBIG2) and all 15 E2E tests on Google Chrome for Testing `125.0.6422.141` (`FTH-019`) and Chromium `145`, confirmed data/software attributions (`FTH-017`), and published the standalone public repository (`https://github.com/kmur/fish-taxonomy-highlighter`) with public HTTPS Privacy Policy (`PRIVACY.md`).
+- Mark `audit_complete: true` and build `--require-audit` Chrome Web Store and source archives for `1.0.0`.
+
 ## 0.11.9.1 — 2026-11-28 (release-candidate validation)
 
 - Native installed Chrome PDF and webpage acceptance completed on 0.11.9; Radda match totals unchanged, export files inspected, local AKA reference and ambiguous code behavior verified.

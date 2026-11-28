@@ -180,6 +180,13 @@ if(chrome.sidePanel?.setPanelBehavior&&chrome.action?.setPopup){
     if(area==="local"&&changes[TOOLBAR_MODE])syncToolbar();
   });
 }
+chrome.action?.onClicked?.addListener(tab=>{
+  if(!tab?.id)return;
+  // Open synchronously inside the action click so Chrome preserves the activeTab grant.
+  const opened=chrome.sidePanel?.open?.(tab.windowId==null?{tabId:tab.id}:{windowId:tab.windowId});
+  if(opened?.catch)opened.catch(error=>console.warn("Panel open:",error.message));
+  chrome.runtime.sendMessage({type:"page-changed",tabId:tab.id}).catch(()=>{});
+});
 
 const exportMenus={
   "fth-lookup-selection":{title:"Look up selected scientific name",lookup:true},

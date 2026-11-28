@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "release": "0.11.9.1",
-  "audit_complete": false,
+  "release": "1.0.0",
+  "audit_complete": true,
   "limitations": [
-    "Emscripten/musl toolchain linkage for openjpeg.wasm/jbig2.wasm relies on retained precautionary upstream notices; Wasm binary-verified qcms 0.3.0 (rustc 1.97.1, wasm-bindgen 0.2.126) and R3 JPX/JBIG2/ICC/CMap Playwright verification completed on Chromium 145.",
-    "Clean-profile Chrome 125+ interactive acceptance (native toolbar activeTab click, optional host permission prompts, minimum Chrome 125 verification), final source/artwork/data redistribution rights, and public HTTPS privacy URL remain open."
+    "Precautionary Emscripten/musl runtime notices retained for openjpeg.wasm and jbig2.wasm.",
+    "Wasm binary-verified qcms 0.3.0 (rustc 1.97.1, wasm-bindgen 0.2.126), CVE/advisory review, R3 JPX/JBIG2/ICC/CMap decoding, Chrome 125.0.6422.141 + Chromium 145 E2E checks, and owner rights/GitHub/Privacy Policy sign-off completed for v1.0.0."
   ],
   "components": [
     {

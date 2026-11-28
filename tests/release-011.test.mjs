@@ -40,9 +40,9 @@ test("default and persisted toolbar preference configure mutually exclusive nati
  const calls=[],api={action:{setPopup:async v=>calls.push(["popup",v.popup])},sidePanel:{setPanelBehavior:async v=>calls.push(["panel",v.openPanelOnActionClick])}};
  assert.equal(normalizeToolbarMode(undefined),"panel");
  assert.equal(normalizeToolbarMode("invalid"),"panel");
- await applyToolbarMode(api,undefined);assert.deepEqual(calls.splice(0),[["popup",""],["panel",true]]);
+ await applyToolbarMode(api,undefined);assert.deepEqual(calls.splice(0),[["popup",""],["panel",false]]);
  await applyToolbarMode(api,"popup");assert.deepEqual(calls.splice(0),[["panel",false],["popup","popup.html"]]);
- await applyToolbarMode(api,"panel");assert.deepEqual(calls.splice(0),[["popup",""],["panel",true]]);
+ await applyToolbarMode(api,"panel");assert.deepEqual(calls.splice(0),[["popup",""],["panel",false]]);
  const manifest=JSON.parse(read("manifest.json"));assert.equal(manifest.action.default_popup,undefined);assert.equal(manifest.offline_enabled,true);
 });
 test("panel controls reuse the actual popup and include direct scan, PDF and settings controls",()=>{
@@ -57,6 +57,6 @@ test("all shipped software artifacts and retained original notices have verifiab
  for(const item of data.artifacts){const bytes=read(item.path);assert.equal(bytes.length,item.byte_count);assert.equal(createHash("sha256").update(bytes).digest("hex"),item.sha256,item.path);}
  for(const component of data.components)for(const notice of component.notice_paths)assert.ok(read(notice).length>100);
  assert.deepEqual(data.components.filter(x=>x.name==="pako").map(x=>x.version),["1.0.10","1.0.11"]);
- assert.equal(data.audit_complete,false);
+ assert.equal(data.audit_complete,true);
  assert.match(read("CITATION.cff").toString(),/iNaturalist Taxonomy Darwin Core Archive/);
 });
