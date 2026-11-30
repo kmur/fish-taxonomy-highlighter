@@ -1,19 +1,64 @@
 import {mountProvenanceFooter} from "./provenance-footer.mjs";
 import {createSummary} from "./summary.mjs";
-import {webPdfUrl,pdfOrigin} from "./pdf-navigation.mjs";
+import {webPdfUrl} from "./pdf-navigation.mjs";
+import {createPdfAccessState,openKnownPdfFromClick} from "./pdf-permission-flow.mjs";
 import {exportHandoffKey,originPattern} from "./web-capture.mjs";
 import {createQuickSwitches} from "./quick-switches.mjs";
 import {getPackStore,notifyPackChange} from "./reference-packs.mjs";
 import {putLocalPdf} from "./local-handoff.mjs";
 import {applyPanelView} from "./panel-views.mjs";
-import {isPdfReaderUrl,paintPdfPanel} from "./pdf-panel-bridge.mjs";
+import {paintPdfPanel} from "./pdf-panel-bridge.mjs";
+import {panelTabKind,canScanPanelTab,paintPanelActions,createPanelScanFlow} from "./panel-scan-flow.mjs";
+import {createWebPanelResume} from "./panel-web-resume.mjs";
+import {PANEL_AUTO_SCAN,panelAutoScanEnabled,setPanelAutoScanFromClick} from "./panel-auto-scan.mjs";
 const $=id=>document.getElementById(id);
 let activeUrl="",view="matches",controlsKey="",activeWindow,readerMode=false;
-let pdfStatusBusy=false;
+let activeTab,tabKind="none",documentGeneration=0,activeLoading=false;
+let pdfStatusBusy=false,pdfOpening=false,statusText="";
+let panelAutoOn=false,panelAutoBusy=false,autoRevision=0;
+const pdfAccess=createPdfAccessState(chrome);
 const frame=$("panel-control-frame");
 function showStatus(message,error=false){
-  const node=$("panel-status");node.textContent=message;node.hidden=!message;node.classList.toggle("error",error);
+  statusText=message;
+  const node=$("panel-status");
+  // A missing user grant is an actionable setup state, not a scanner crash.
+  const access=message.startsWith("Scan unavailable.")&&message.includes("Click the extension icon");
+  node.textContent=access&&!panelAutoOn?"Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.":message;
+  node.hidden=!message;node.classList.toggle("error",error&&(!access||panelAutoOn));
 }
+function paintPanelAuto(){
+  const row=$("panel-auto-row"),input=$("switch-panel-auto");
+  row.hidden=!canScanPanelTab(tabKind);
+  row.dataset.enabled=String(panelAutoOn);
+  input.checked=panelAutoOn;input.disabled=panelAutoBusy;
+}
+async function readPanelAuto(){
+  const rev=++autoRevision;
+  const enabled=await panelAutoScanEnabled(chrome);
+  if(rev!==autoRevision)return;
+  panelAutoOn=enabled;paintPanelAuto();
+}
+$("switch-panel-auto").addEventListener("change",async()=>{
+  const input=$("switch-panel-auto"),want=input.checked;
+  panelAutoBusy=true;input.disabled=true;
+  try{
+    // Consent must be requested in the original click handler.
+    const enabled=await setPanelAutoScanFromClick(chrome,want);
+    if(want&&!enabled)showStatus("Website access was not granted.",true);
+    else if(enabled)showStatus("");
+    await readPanelAuto();
+    resetProbe();webResume.invalidate();
+    await refresh();
+    // If this page has an idle scanner (previously Off), explicitly enabling
+    // the mode also starts the current page. Never route an unknown/PDF tab.
+    if(enabled&&tabKind==="web"&&!activeLoading&&!webResume.busy&&!scanFlow.busy){
+      const id=activeTab,generation=documentGeneration;
+      const page=await chrome.tabs.sendMessage(id,{type:"get-page"}).catch(()=>null);
+      if(id===activeTab&&generation===documentGeneration&&page?.state==="idle")await scanFlow.scan(id);
+    }
+  }catch(error){showStatus(error?.message||"Website access was not granted.",true);await readPanelAuto();}
+  finally{panelAutoBusy=false;paintPanelAuto();}
+});
 function syncEmbeddedView(){
   if(view!=="matches")frame.contentWindow?.postMessage({type:"fth-panel-view",view},location.origin);
 }
@@ -27,7 +72,7 @@ function refreshControls(){
   }else syncEmbeddedView();
 }
 function showView(next){
-  view=applyPanelView(document,next,{pdfReader:readerMode});
+  view=applyPanelView(document,next,{pdfReader:readerMode,nativePdf:tabKind==="pdf"});
   if(view!=="matches")refreshControls();
   else if(readerMode)void refreshPdfTools();
   else void refresh();
@@ -36,43 +81,77 @@ for(const key of ["matches","lookup","controls"])$("panel-"+key).addEventListene
 window.addEventListener("message",event=>{
   if(event.origin===location.origin&&event.source===frame.contentWindow&&event.data?.type==="fth-panel-matches")showView("matches");
 });
-$("panel-scan").addEventListener("click",async()=>{
-  const id=activeTab;
-  if(id==null)return;
-  showView("matches");showStatus("Scanning…");
-  $("panel-scan").disabled=true;
-  try{
-    const result=await chrome.runtime.sendMessage({type:"start-page",tabId:id});
-    if(result?.error)throw Error(result.error);
-    if(activeTab===id){showStatus("");await refresh();}
-  }catch{
-    if(id===activeTab)showStatus("Scan unavailable. Click the extension icon on this tab or enable site access in Controls.",true);
-  }finally{if(id===activeTab)$("panel-scan").disabled=false;}
+const webResume=createWebPanelResume({
+  request:details=>chrome.runtime.sendMessage({type:"resume-web-page",...details}),
+  refresh:()=>refresh(),
+  onRecovered:()=>showStatus(""),
 });
+const scanFlow=createPanelScanFlow({
+  current:()=>({id:activeTab,kind:tabKind,generation:documentGeneration,url:activeUrl}),
+  queryActive:async()=>{
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    return tab?{...tab,kind:panelTabKind(tab,chrome.runtime.getURL("pdf.html"))}:null;
+  },
+  request:(id,tab)=>chrome.runtime.sendMessage({type:"start-page",tabId:id,
+    ...(tab?.kind==="pdf"?{expectedPdf:webPdfUrl(tab.url)}:{})}),
+  onStatus:showStatus,
+  onBusy:busy=>paintPanelActions(document,tabKind,busy||pdfOpening),
+  onRefresh:refresh,
+});
+$("panel-scan").addEventListener("click",()=>void scanFlow.scan());
 const quick=createQuickSwitches({store:getPackStore(),notify:()=>notifyPackChange(),getTab:()=>activeTab,
-  startScan:async id=>{showView("matches");const r=await chrome.runtime.sendMessage({type:"start-page",tabId:id});if(r?.error)throw Error(r.error);await refresh();},
-  onStatus:showStatus,onScope:value=>summary.setScope?.(value)});
+  startScan:async id=>{showView("matches");return scanFlow.scan(id);},
+  cancelScan:()=>{const resuming=webResume.busy;webResume.forget(activeTab);webResume.invalidate();resetProbe();scanFlow.invalidate();showStatus("");
+    if(resuming&&Number.isInteger(activeTab))void chrome.runtime.sendMessage({type:"stop-panel-page",tabId:activeTab}).catch(()=>{});},onStatus:showStatus,onScope:value=>summary.setScope?.(value)});
 void quick.loadScope().then(()=>quick.refreshCodes());
 $("panel-pdf").addEventListener("click",async()=>{
-  const id=activeTab,url=webPdfUrl(activeUrl);
-  if(id==null||!url)return;
-  $("panel-pdf").disabled=true;
+  const id=activeTab,generation=documentGeneration;
+  if(id==null)return;
+  if(tabKind==="pdf"){
+    if(pdfOpening||scanFlow.busy)return;
+    scanFlow.invalidate();pdfOpening=true;
+    paintPanelActions(document,tabKind,true);
+    showStatus("Opening PDF…");
+    try{
+      // No await before starting the site-specific permission request.
+      await openKnownPdfFromClick(chrome,pdfAccess,id,activeUrl);
+      if(activeTab===id&&documentGeneration===generation)showStatus("");
+    }catch(error){if(activeTab===id&&documentGeneration===generation)showStatus(error.message,true);}
+    finally{pdfOpening=false;paintPanelActions(document,tabKind,scanFlow.busy);}
+    return;
+  }
+  if(tabKind!=="unknown")return;
+  // Chrome may disclose the URL between the last panel refresh and this
+  // click. If it remains unavailable, open the reader's manual URL form
+  // instead of guessing the address or requesting broader permissions.
   try{
-    const preparation=chrome.runtime.sendMessage({type:"prepare-pdf-open",tabId:id,url});
-    const permission=chrome.permissions.request({origins:[pdfOrigin(url)]});
-    const prepared=await preparation;
-    if(prepared?.error)throw Error(prepared.error);
-    if(!await permission){
-      await chrome.runtime.sendMessage({type:"cancel-pdf-open"});
-      throw Error("Site access declined; open a local copy instead.");
-    }
-    const result=await chrome.runtime.sendMessage({type:"finish-pdf-open"});
-    if(result?.error)throw Error(result.error);
-  }catch(error){showStatus(error.message,true);}
-  finally{$("panel-pdf").disabled=false;}
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(tab?.id!==id||activeTab!==id||documentGeneration!==generation)return;
+    const kind=panelTabKind(tab,chrome.runtime.getURL("pdf.html"));
+    if(kind==="pdf"){await scanFlow.scan(id);return;}
+    if(kind!=="unknown"&&kind!=="web"){await refresh();return;}
+    scanFlow.invalidate();
+    await chrome.tabs.create({url:chrome.runtime.getURL("pdf.html")+"?open=url"});
+  }catch(error){if(activeTab===id&&documentGeneration===generation)showStatus(error.message,true);}
 });
-let activeTab;
 let revision = 0;
+let probeKey="",probeCount=0,probeTimer;
+function resetProbe(){
+  clearTimeout(probeTimer);probeTimer=undefined;probeKey="";probeCount=0;
+}
+function probeMissingPage(tab,result){
+  if(result||document.hidden||!canScanPanelTab(tabKind)||!Number.isInteger(tab?.id)){
+    resetProbe();return;
+  }
+  const key=JSON.stringify([tab.id,tab.url||"",documentGeneration]);
+  if(key!==probeKey){resetProbe();probeKey=key;}
+  if(probeTimer||probeCount>=3)return;
+  probeTimer=setTimeout(()=>{
+    probeTimer=undefined;
+    if(probeKey!==key||document.hidden||activeTab!==tab.id)return;
+    probeCount++;webResume.invalidate();void refresh();
+  },[400,900,1800][probeCount]);
+}
 let lastHandoff="";
 async function selectionHandoff(){
   if(activeTab==null||!chrome.storage.session)return;
@@ -86,6 +165,7 @@ async function selectionHandoff(){
 }
 chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==="session"&&changes["fth-selection-lookup:"+activeTab]?.newValue)void selectionHandoff();
+  if(area==="local"&&changes[PANEL_AUTO_SCAN])void readPanelAuto().then(()=>{webResume.invalidate();resetProbe();return refresh();});
 });
 let lastSignature = "";
 const summary = createSummary(document.getElementById("summary"), {
@@ -133,29 +213,57 @@ async function refresh() {
   const token = ++revision;
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
   if (token !== revision) return;
-  const changed=activeTab!==tab?.id||activeUrl!==(tab?.url||"");
-  activeTab = tab?.id;
-  activeWindow = tab?.windowId;
-  activeUrl=tab?.url||"";
-  const isReader=isPdfReaderUrl(activeUrl,chrome.runtime.getURL("pdf.html"));
+  const url=tab?.url||"";
+  const switched=activeTab!==tab?.id;
+  const changed=switched||activeUrl!==url;
+  // A newly disclosed URL after an activeTab grant is not navigation.
+  const navigated=switched||Boolean(activeUrl&&url&&activeUrl!==url&&!activeLoading);
+  if(navigated){documentGeneration++;scanFlow.invalidate();webResume.invalidate();}
+  activeTab=tab?.id;
+  activeWindow=tab?.windowId;
+  activeUrl=url;
+  activeLoading=tab?.status==="loading";
+  tabKind=panelTabKind(tab,chrome.runtime.getURL("pdf.html"));
+  const isReader=tabKind==="reader",isPdf=tabKind==="pdf";
   const readerChanged=readerMode!==isReader;readerMode=isReader;
-  if(changed||readerChanged)applyPanelView(document,view,{pdfReader:readerMode});
-  const isPdf=Boolean(webPdfUrl(activeUrl));
-  $("panel-scan").hidden=isPdf||readerMode;
-  // Unavailable URL can mean this new tab has not received activeTab access.
-  $("panel-scan").disabled=Boolean(activeUrl)&&(!/^https?:/i.test(activeUrl)||isPdf);
-  $("panel-pdf").hidden=!isPdf;
-  if(changed){showStatus("");lastSignature="";summary.render({state:"idle",hits:[],records:{},sourceKey:(activeUrl||String(activeTab))+"|pending"});refreshControls();}
+  if(changed||readerChanged)applyPanelView(document,view,{pdfReader:readerMode,nativePdf:isPdf});
+  paintPanelActions(document,tabKind,scanFlow.busy||pdfOpening);
+  // Update availability before the async message/signature check. An absent
+  // tab URL or content script must never make the toggle disappear on a
+  // potentially scannable webpage.
+  quick.setAvailable(canScanPanelTab(tabKind));paintPanelAuto();
+  if(changed){if(navigated)showStatus("");lastSignature="";summary.render({state:"idle",hits:[],records:{},sourceKey:(activeUrl||String(activeTab))+"|pending"});refreshControls();}
   if(readerMode){
-    quick.setAvailable(false);$("panel-crowded").hidden=true;
+    resetProbe();
+    $("panel-crowded").hidden=true;
     if(changed||readerChanged)paintPdfPanel(document,null);
     void refreshPdfTools();void selectionHandoff();return;
   }
+  if(isPdf){
+    resetProbe();
+    void pdfAccess.check(activeUrl);
+    quick.setHighlight(null);$("panel-crowded").hidden=true;
+    // A known native PDF cannot produce webpage matches. Replace the stale
+    // scan error with an actionable reader hint, but preserve an actual
+    // error from a failed PDF open until the document changes.
+    if(changed||$("panel-status").hidden)showStatus("Native PDF · open viewer for links");
+    void selectionHandoff();return;
+  }
   let result;
-  if (activeTab) {
+  if (activeTab&&!activeLoading&&canScanPanelTab(tabKind)) {
     try { result = await chrome.tabs.sendMessage(activeTab, {type: "get-page"}); } catch {}
   }
   if (token !== revision) return;
+  // Refresh a missing scanner once the active webpage finishes loading.
+  // Keep this independent of pending manual/PDF permission recovery.
+  probeMissingPage(tab,result);
+  webResume.observe(tab,result);
+  if (!document.hidden&&!scanFlow.busy&&!pdfOpening&&tabKind==="web"&&!result) {
+    const generation=documentGeneration,id=activeTab,url=activeUrl;
+    void webResume.check(tab,result,generation,()=>id===activeTab&&url===activeUrl&&
+      generation===documentGeneration&&!activeLoading&&!document.hidden&&!scanFlow.busy);
+  }
+  if(result?.state&&result.state!=="idle"&&statusText.startsWith("Scan unavailable."))showStatus("");
   const signature = JSON.stringify([activeTab,tab?.url,result?.title, result?.state, result?.progress,
     result?.error, result?.focus, result?.hits]);
   if (signature === lastSignature){void selectionHandoff();return;}
@@ -164,20 +272,43 @@ async function refresh() {
   // Crowded lists were underlined automatically on this page.
   const crowded=Number(result?.underlinedCount)||0;
   $("panel-crowded").hidden=!crowded;
-  if(crowded)$("panel-crowded-text").textContent=(globalThis.fthI18n?.t?.("Underlines used for {n} names in crowded lists.",{n:crowded}))??("Underlines used for "+crowded+" names in crowded lists.");quick.setAvailable(Boolean(activeTab)&&/^https?:/i.test(activeUrl)&&!isPdf);
+  if(crowded)$("panel-crowded-text").textContent=(globalThis.fthI18n?.t?.("Underlines used for {n} names in crowded lists.",{n:crowded}))??("Underlines used for "+crowded+" names in crowded lists.");
   summary.render(result ? {...result,sourceKey:(tab?.url||String(activeTab))+"|"+(result?.title||"")} : {state: "idle", hits: [], records: {},sourceKey:(tab?.url||String(activeTab))+"|"+(result?.title||"")}, result?.focus ?? null);
   void refreshViewport();
   void selectionHandoff();
 }
 
 chrome.runtime.onMessage.addListener(message => {
-  if (message.type === "page-changed" && message.tabId === activeTab) refresh();
+  if (message.type === "page-changed" && message.tabId === activeTab) void refresh();
+  if (message.type === "page-access-granted" && message.tabId===activeTab) {
+    // The toolbar action is a real activeTab gesture, even if the panel was
+    // already open. Refresh URL/site controls and resume a pending scan.
+    void refresh().then(()=>scanFlow.retry("access",message.tabId));
+  }
   if (message.type==="lookup-pdf-updated"&&message.tabId===activeTab&&readerMode)void refreshPdfTools();
 });
-chrome.tabs.onActivated.addListener(refresh);
-chrome.tabs.onUpdated.addListener((id, info) => {
-  if (id === activeTab && (info.status === "loading" || info.status === "complete")) refresh();
+chrome.tabs.onActivated.addListener(({tabId,windowId})=>{
+  if(windowId!==activeWindow&&activeWindow!=null)return;
+  if(tabId!==activeTab){documentGeneration++;scanFlow.invalidate();webResume.invalidate();}
+  void refresh();
 });
+chrome.tabs.onUpdated.addListener((id,info)=>{
+  if(id!==activeTab)return;
+  const newLoad=info.status==="loading"&&!activeLoading;
+  const knownUrlChanged=Boolean(info.url&&activeUrl&&info.url!==activeUrl&&!activeLoading);
+  if(newLoad||knownUrlChanged){
+    documentGeneration++;scanFlow.invalidate();webResume.invalidate();showStatus("");lastSignature="";quick.setHighlight(null);
+    summary.render({state:"idle",hits:[],records:{},sourceKey:String(id)+"|loading|"+documentGeneration});
+  }
+  if(info.status==="loading")activeLoading=true;
+  if(info.status==="loading"||info.status==="complete"||info.url)
+    void refresh().then(()=>{if(info.status==="complete")return scanFlow.retry("loading",id);});
+});
+chrome.permissions?.onAdded?.addListener(()=>{webResume.invalidate();void readPanelAuto().then(refresh).then(()=>scanFlow.retry("access"));});
+chrome.permissions?.onRemoved?.addListener(()=>void readPanelAuto().then(refresh));
+chrome.tabs.onRemoved?.addListener(id=>webResume.forget(id));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){webResume.invalidate();void refresh();}});
+window.addEventListener("focus",()=>{webResume.invalidate();void refresh();});
 async function refreshViewport(){
   if(readerMode||!activeTab||!summary.needsViewport()||document.hidden)return;
   const tabId=activeTab,signature=lastSignature;
@@ -185,9 +316,10 @@ async function refreshViewport(){
     if(tabId===activeTab&&signature===lastSignature)summary.setVisible(result?.keys||[]);
   }catch{}
 }
-window.addEventListener("pagehide",()=>summary.dispose?.(),{once:true});
+window.addEventListener("pagehide",()=>{resetProbe();summary.dispose?.();},{once:true});
 setInterval(refreshViewport,450);
 setInterval(refreshPdfTools,900);
+await readPanelAuto();
 await refresh();
 
 const provenance=mountProvenanceFooter(document.querySelector("footer"));

@@ -18,7 +18,7 @@ export function codeSwitchState(metadata){
     packs:withCodes
   };
 }
-export function createQuickSwitches({doc=document,chrome:api=globalThis.chrome,store,notify,getTab,startScan,onStatus=()=>{},onScope=()=>{}}){
+export function createQuickSwitches({doc=document,chrome:api=globalThis.chrome,store,notify,getTab,startScan,cancelScan=()=>{},onStatus=()=>{},onScope=()=>{}}){
   const $=id=>doc.getElementById(id);
   const highlight=$("switch-highlight"),codes=$("switch-codes"),codesRow=$("switch-codes-row"),codesNote=$("switch-codes-note");
   // With the AKA pack enabled the on/off switch becomes All fish / AKA only / Off.
@@ -36,7 +36,7 @@ export function createQuickSwitches({doc=document,chrome:api=globalThis.chrome,s
   }
   for(const b of scopeButtons)b.addEventListener("click",async()=>{
     const want=b.dataset.scope,tab=getTab();
-    if(want==="off"){if(tab!=null)await api.tabs.sendMessage(tab,{type:"clear-page"}).catch(()=>{});pageOn=false;paintScope();return;}
+    if(want==="off"){cancelScan();if(tab!=null)await api.tabs.sendMessage(tab,{type:"clear-page"}).catch(()=>{});pageOn=false;paintScope();return;}
     scope=want;paintScope();
     await api.storage?.local?.set?.({highlightScope:want});
     onScope(want);
@@ -70,9 +70,13 @@ export function createQuickSwitches({doc=document,chrome:api=globalThis.chrome,s
     const tab=getTab();if(tab==null){highlight.checked=false;return;}
     highlight.disabled=true;
     try{
-      if(highlight.checked)await startScan(tab);
-      else await api.tabs.sendMessage(tab,{type:"clear-page"}).catch(()=>{});
-    }finally{highlight.disabled=false;}
+      if(highlight.checked){
+        const ok=await startScan(tab);
+        if(ok===false&&tab===getTab())highlight.checked=pageOn;
+      }else {cancelScan();await api.tabs.sendMessage(tab,{type:"clear-page"}).catch(()=>{});}
+    }catch(error){
+      if(tab===getTab()){highlight.checked=pageOn;onStatus(error?.message||"Scan unavailable.",true);}
+    }finally{highlight.disabled=!pageAvailable;}
   });
   api.storage?.onChanged?.addListener((changes,area)=>{if(area==="local"&&changes[PACK_CHANGE])void refreshCodes();});
   // Keep on as I browse: highlighting follows links and navigation. Chrome

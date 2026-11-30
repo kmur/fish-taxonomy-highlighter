@@ -1,6 +1,40 @@
-# Fish Taxonomy Highlighter — v1.0.0
+# Fish Taxonomy Highlighter — v1.0.5
+
+## v1.0.5 — scan while the sidebar is open
+
+- Turn on **Auto-scan while sidebar is open** at the top of the webpage panel and approve the existing optional HTTP/HTTPS all-site permission once. The preference is stored locally, and the actual Chrome grant is checked before new scans. Navigate across websites and tabs without repeating the toolbar action.
+- The new mode starts missing scanners on completed ordinary webpages only from the visible side panel; it does not register all-site background content scripts. Already-highlighted pages retain their existing display and update behavior. The separate Controls modes (Off, Follow my links, All sites) remain unchanged. Paused sites, explicitly idle pages, native PDFs and restricted pages are not scanned by the new mode.
+- Manual remains the first-install default. Turning the mode off stops its new-page auto-scans; the v1.0.4 same-site reading continuity and separately enabled automatic modes still apply. Chrome owns permission grants and revocation. No new manifest permissions, PDF engine or taxonomy data. Native acceptance pending.
+
+
+## v1.0.4 — persistent webpage panel recovery
+
+- When a highlighted webpage navigates within the same website in the same tab while the side panel is open, recover its missing scanner after load, if Chrome still allows injection. This narrow reading-continuity behavior does not enable automatic scanning on unrelated sites or tabs.
+- For existing site/all-sites automatic highlighting or Follow my links mode, recover a missed scanner on page completion. A bounded refresh catches delayed content-script startup; concurrent startup requests share the same scan. Explicit Off, paused sites, and restricted/native PDF pages are respected.
+- No additional site permission requests. If Chrome actually revokes access on navigation, a new browser grant is still required. Native PDF and prior permissions flow unchanged. Focused regression passed; actual persistent panel navigation on the reported collector website awaits live confirmation.
+
 
 A Chrome browser extension for identifying scientific fish names in webpages and readable PDFs. Matches are summarized by order, family, genus and species using the Catalogue of Life taxonomic hierarchy.
+
+## v1.0.3 — one-click PDF opening and site access
+
+- Open this PDF on a recognized native PDF requests that PDF site's optional permission during the original button gesture if necessary. The worker opens the reader only after access is granted; there is no extra Open button on the new page. Existing Chrome-verified site access is reused without a redundant permission request.
+- Recovered asynchronous scans open automatically only when the browser already grants the origin; otherwise remain on the native PDF so its Open this PDF action can request access. The manual web-PDF form remains available for a genuinely hidden URL.
+- On reload, query actual Chrome permissions; never treat a local flag as a browser grant. If Chrome withdraws or does not retain permission, user approval remains necessary. No permission removal or permission scope changes.
+- Focused 34-test run passed; native Chrome grant persistence/reload retest pending.
+
+## v1.0.2 — native PDF handoff
+
+- A manual scan on a native Chrome PDF now opens the extension PDF reader rather than attempting webpage-script injection. A pending scan requested before Chrome discloses the URL resumes as a PDF open after the toolbar access gesture. For a known PDF, the primary action is Open this PDF and the webpage summary is hidden.
+- If Chrome withholds the URL, the panel offers Open web PDF… beside the scan and local PDF actions. Paste the PDF URL in the reader if it cannot be identified automatically.
+- The reader uses existing granted site access, or displays its explicit Open action to request only that PDF site's permission. No new permissions or PDF library changes.
+- Focused tests: 31 passed, zero failures/skips; native Chrome retest pending.
+
+## v1.0.1 — persistent side-panel scan recovery
+
+- Keep Highlighting and Scan this page available when Chrome temporarily withholds the tab URL. Actual PDFs and known browser-only pages retain their existing controls.
+- An explicit scan waits for page loading to finish. If access is unavailable, click the toolbar icon once with the panel still open; after Chrome grants access, the pending scan resumes automatically. No expanded permissions or automatic access requests.
+- Ignore stale tab/document results, refresh on access and navigation changes, reset the switch on failed scans, and cancel queued requests on navigation or explicit Off. Targeted regression: 44 tests passed. Native Chrome retest of this patch is pending.
 
 ## v1.0.0 — first public release
 

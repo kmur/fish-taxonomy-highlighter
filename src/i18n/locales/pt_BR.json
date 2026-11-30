@@ -929,5 +929,9 @@
   "FAMILY": "Família",
   "order": "Ordem",
   "ORDER": "Ordem",
-  "Data attribution": "Atribuição de dados"
+  "Data attribution": "Atribuição de dados",
+  "Auto-scan while sidebar is open": "Verificar automaticamente com a barra lateral aberta",
+  "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.": "Ative a verificação automática com a barra lateral aberta para autorizar o acesso uma vez ou clique no ícone do peixe para esta aba.",
+  "Website access was not granted.": "O acesso aos sites não foi concedido.",
+  "Allow access to all websites once. New pages are scanned only while the sidebar is open.": "Permita uma vez o acesso a todos os sites. Novas páginas são verificadas apenas enquanto a barra lateral estiver aberta."
 }

@@ -51,3 +51,60 @@ test("auto-open is opt-in and respects site access and paused sites",async()=>{
  assert.equal(updates.length,1);assert.ok(updates[0].url.startsWith("chrome-extension://test/pdf.html?"));
  updated.listeners[0](1,{url:currentUrl},{url:currentUrl});await tick();assert.equal(updates.length,1);
 });
+
+test("manual scan defers a native PDF requiring ungranted permission and opens once granted",async()=>{
+  currentUrl="https://aka.org/ark/Scheel/Scheel2.pdf";granted=false;opens=[];updates=[];
+  // This harness has no scripting API: any accidental webpage injection fails.
+  const res=await send({type:"start-page",tabId:1});
+  assert.equal(res.ok,true);assert.equal(res.pdfNeedsAccess,true);assert.equal(opens.length,0);
+  assert.equal(granted,false,"no host permission requested by worker");
+  granted=true;
+  const permitted=await send({type:"start-page",tabId:1});
+  assert.equal(permitted.ok,true);assert.equal(permitted.pdfOpened,true);assert.equal(opens.length,1);
+  assert.equal(new URL(opens[0]).searchParams.get("url"),currentUrl);
+  assert.equal(updates.length,0);
+});
+test("stale expected PDF cannot open a different document or invoke webpage scanning",async()=>{
+  currentUrl="https://aka.org/ark/Scheel/Scheel3.pdf";opens=[];
+  const res=await send({type:"start-page",tabId:1,expectedPdf:"https://aka.org/ark/Scheel/Scheel2.pdf"});
+  assert.match(res.error,/active PDF changed/i);assert.equal(opens.length,0);
+  currentUrl="https://example.org/index.html";
+  const changed=await send({type:"start-page",tabId:1,expectedPdf:"https://aka.org/ark/Scheel/Scheel2.pdf"});
+  assert.match(changed.error,/active PDF changed/i);assert.equal(opens.length,0);
+});
+test("manual webpage scan still invokes the established page scanner and does not open a reader",async()=>{
+  currentUrl="https://aka.org/";opens=[];
+  const calls=[];
+  chrome.tabs.sendMessage=async(id,message)=>{calls.push([id,message.type]);return message.type==="get-page"?{version:5,state:"idle"}:{ok:true};};
+  const res=await send({type:"start-page",tabId:1});
+  assert.equal(res.ok,true);assert.deepEqual(calls,[[1,"get-page"],[1,"scan-page"]]);
+  assert.equal(opens.length,0);
+});
+
+test("actual worker panel handler uses verified browsing opt-in on a newly visited website only",async()=>{
+  store={panelAutoScan:true};granted=true;currentUrl="https://en.wikipedia.org/wiki/Rivulidae";
+  chrome.tabs.get=async id=>({id,url:currentUrl,status:"complete",active:true});
+  const calls=[];
+  let page=null;
+  chrome.tabs.sendMessage=async(id,message)=>{
+    if(message.type==="get-page"){if(!page)throw Error("No scanner");return page;}
+    calls.push([id,message.type]);page={version:5,state:"ready"};return {ok:true};
+  };
+  chrome.scripting.insertCSS=async()=>calls.push("css");
+  chrome.scripting.executeScript=async()=>calls.push("inject");
+  const request=()=>({type:"resume-web-page",tabId:1,expectedUrl:currentUrl,previousOrigin:""});
+  const panel={id:"test",url:"chrome-extension://test/panel.html"};
+  assert.equal((await send(request(),{id:"test",url:"chrome-extension://test/settings.html"})).resumed,false);
+  assert.deepEqual(calls,[]);
+  assert.equal((await send(request(),panel)).resumed,true);
+  assert.deepEqual(calls,["css","inject",[1,"scan-page"]]);
+  calls.length=0;page=null;currentUrl="https://killifishcollections.net/collectors/feitor-frederico/";
+  assert.equal((await send(request(),panel)).resumed,true);
+  assert.deepEqual(calls,["css","inject",[1,"scan-page"]]);
+  calls.length=0;page=null;granted=false;
+  assert.equal((await send(request(),panel)).resumed,false);
+  assert.deepEqual(calls,[]);
+  granted=true;store.panelAutoScan=false;
+  assert.equal((await send(request(),panel)).resumed,false);
+  assert.deepEqual(calls,[]);
+});

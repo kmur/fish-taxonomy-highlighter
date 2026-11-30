@@ -929,5 +929,9 @@
   "FAMILY": "Семейство",
   "order": "Отряд",
   "ORDER": "Отряд",
-  "Data attribution": "Атрибуция данных"
+  "Data attribution": "Атрибуция данных",
+  "Auto-scan while sidebar is open": "Автосканирование при открытой боковой панели",
+  "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.": "Включите автосканирование при открытой боковой панели для однократного разрешения доступа или нажмите на значок рыбы для этой вкладки.",
+  "Website access was not granted.": "Доступ к сайтам не предоставлен.",
+  "Allow access to all websites once. New pages are scanned only while the sidebar is open.": "Однократно разрешите доступ ко всем сайтам. Новые страницы сканируются только при открытой боковой панели."
 }

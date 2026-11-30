@@ -437,3 +437,9 @@ body.popup.embedded-controls[data-panel-view="lookup"] footer {display:none}
 .pdf-panel-metrics span {font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 .pdf-panel-page-stats {padding:8px;border-radius:6px;background:#eaf2fc;font-size:12px;display:grid;gap:3px}
 .pdf-panel-tools button[aria-pressed="true"] {background:#e0edff;border-color:#9ab9dc;color:#15457b}
+
+/* Explicit one-time browsing opt-in, distinct from the per-page switch. */
+.panel-auto-scan{border:1px solid var(--border,#d4dfeb);border-radius:8px;padding:8px 10px;margin:0 0 8px;background:var(--surface,#fff)}
+.panel-auto-scan .quick-switch{display:flex;align-items:center;line-height:1.35}
+.panel-auto-scan small{display:block;color:var(--muted,#5b6f86);font-size:11px;line-height:1.4;margin:4px 0 0 36px}
+.panel-auto-scan[data-enabled="true"] small{display:none}

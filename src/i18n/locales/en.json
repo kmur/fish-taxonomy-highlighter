@@ -929,5 +929,9 @@
   "FAMILY": "FAMILY",
   "order": "order",
   "ORDER": "ORDER",
-  "Data attribution": "Data attribution"
+  "Data attribution": "Data attribution",
+  "Auto-scan while sidebar is open": "Auto-scan while sidebar is open",
+  "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.": "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.",
+  "Website access was not granted.": "Website access was not granted.",
+  "Allow access to all websites once. New pages are scanned only while the sidebar is open.": "Allow access to all websites once. New pages are scanned only while the sidebar is open."
 }

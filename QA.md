@@ -1,3 +1,36 @@
+# v1.0.5 persistent sidebar browsing opt-in — 2026-11-29
+
+- User reports v1.0.4 still requires a toolbar click when moving to a new website while the panel stays open; screenshot at en.wikipedia.org/wiki/Rivulidae. The prior fix did not provide persistent cross-origin access. New visible mode requests the existing optional web permission only from an explicit toggle click. No mandatory permission changes or global content-script registration.
+- 41 focused automated tests passed, zero failures/skips. Tests cover request before asynchronous work, denial and revocation, stored preference, cross-origin/tab navigation, actual worker message handler with simulated Chrome API, idle/paused/restricted PDF handling and nine-locale parity. Build and exact vendor/data comparison required.
+- Native acceptance pending on user-approved Chrome: toggle Auto-scan while sidebar is open; approve Chrome's prompt once; navigate between Killifish Collections and Wikipedia, switch tabs, reload, verify badges and Matches without toolbar clicks. Check off/paused behavior and PDF handoff. If still failing after verified grant, investigate panel/worker lifecycle rather than escalating permission blindly. No live profile modifications.
+
+# v1.0.4 persistent webpage panel recovery — 2026-11-29
+
+- Report from v1.0.3: persistent panel on killifishcollections.net/collectors/feitor-frederico/ remains unscanned, but clicking the toolbar fish icon reloads the panel and scanning succeeds. Treat as webpage lifecycle feedback, not a PDF failure or proof of missing permanent permission.
+- Added simulated lifecycle test from the highlighted Francisco Malumbres collector page to the Frederico Feitor collector page: one missing scanner recovered on completion, no panel close/reopen or toolbar gesture; explicit idle/Off, unrelated manual tabs, paused/inactive/native PDF/unknown tabs, denial, and stale callbacks covered. Existing PDF navigation/grant flow stays unchanged.
+- Focused automated verification: 50 passed, zero failures/skips, including prior PDF handoff and the v0.11.4 regression suite. Audited package build passed.
+- Native acceptance pending: keep the side panel open, highlight the first collector page, navigate in the same tab to the second, check Highlighting and species cards without clicking the fish icon. Repeat with existing site-auto and Follow modes, switch Off, navigate again, and check PDF unchanged. Actual browser grants remain browser-controlled. No live personal-profile test or package installation in this pass.
+
+# v1.0.3 one-click PDF permission handoff — 2026-11-29
+
+- Focused tests: FTH_TEST_DOM_MODULE=jsdom node --test tests/pdf-permission-103.test.mjs tests/pdf-launch.test.mjs tests/panel-scan-flow-100.test.mjs tests/panel-pdf-102.test.mjs tests/pdf-tools-0116.test.mjs — **34 passed, 0 failed, 0 skipped**. Covers consent inside original click, automatic reader launch after approval, simulated reload retaining Chrome's grant, distinct origin, revocation, deny/cancel, async recovery staying at native PDF, and existing reader/scan behavior.
+- Code inspection found no call to permissions.remove. Actual Chrome optional host access is controlled by the browser, not the app; the simulated reload checks a retained grant and does not prove how the installed Chrome profile will persist it.
+- Native retest: open Scheel2.pdf on aka.org, click Open this PDF, approve site-specific access if prompted, confirm PDF loads without second Open action. Reopen Scheel3.pdf or reload the reader and check that there is no redundant permission prompt if browser grant retained. If Chrome has revoked access, it may require approval again; inspect extension Site access settings, without expanding permissions programmatically. No live Chrome reload or publication performed.
+- No change to permissions, taxonomy or vendor libraries.
+
+# v1.0.2 native PDF handoff — 2026-11-29
+
+- Targeted tests only: FTH_TEST_DOM_MODULE=jsdom node --test tests/panel-scan-flow-100.test.mjs tests/panel-pdf-102.test.mjs tests/pdf-launch.test.mjs tests/pdf-tools-0116.test.mjs tests/ui-0114.test.mjs — **31 passed, 0 failed, 0 skipped**.
+- New cases exercise withheld-to-PDF recovery, a PDF disclosed between query and request, navigation cancellation, stale PDF action, manual PDF worker handoff without injection or newly requested host permissions, ordinary webpage scanning, and native/unknown PDF panel presentation. Existing PDF permission and PDF-reader-side-panel tests passed.
+- Reproduction for native acceptance: leave panel open, navigate to https://aka.org/ark/Scheel/Scheel2.pdf ; if URL access withheld, click Scan then the extension icon. Verified expected behavior in controlled regression: route to existing reader, or present Open web PDF… fallback; reader asks for explicit Open if origin access is absent. Actual Chrome check not run in this limited pass. No browser reload, website changes or repository publication.
+- Permissions, fish dataset and third-party software are unchanged.
+
+# v1.0.1 side-panel scan recovery — 2026-11-29
+
+- Targeted tests only: FTH_TEST_DOM_MODULE=jsdom node --test tests/panel-scan-flow-100.test.mjs tests/aka-codes.test.mjs tests/release-0114.test.mjs — **44 passed, 0 failed, 0 skipped**. Includes eight new tests for withheld URLs vs actual PDFs/restricted pages, pending permission recovery, navigation isolation, deferred scans, stale query/response guards, failed switch state, and worker/panel wiring. Existing AKA scope/navigation regressions passed.
+- No live Chrome interaction or public repository push in this pass. Native reproduction to verify: open persistent panel on one authorized site; navigate to a different origin with site-specific access absent; verify Highlighting remains visible; click Scan, then the toolbar icon while panel stays open; verify scan starts, no repeated access requests, and results belong to current tab. Test loading navigation and Off; preserve existing user settings.
+- Previous 1.0.0 vendor/taxonomy and permission scope retained. Archive gate verifies unchanged audit inventory.
+
 # v0.11.9.1 remaining release testing (R1–R9) — 2026-11-28
 
 - **Browser / runner:** Tested on both Playwright Chromium `v1208` (`HeadlessChrome/145.0.0.0`, **11/11** + **4/4** R3 codec tests passed) and **Google Chrome for Testing `125.0.6422.141`** (`HeadlessChrome/125.0.0.0`, **15/15 passed** in 25.4s across `tests/codecs-r3.spec.mjs`, `tests/handoff-r1-r8.spec.mjs`, and `tests/webpages.spec.mjs`). No edits made to `fish-taxonomy-highlighter/` code, manifest, taxonomy data, vendor assets, or permissions.

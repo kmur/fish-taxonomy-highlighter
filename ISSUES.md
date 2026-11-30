@@ -1,7 +1,7 @@
 # Fish Taxonomy Highlighter — Issue log
 
 Companion to [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md) and [QA.md](QA.md).
-Updated 2026-11-28. Local development only; no Cloudflare configuration or public release is implied.
+Updated 2026-11-29. Local development only; no Cloudflare configuration or public release is implied.
 
 Status meanings: **Open** = unresolved; **Fixed / regression tested** = code and automated tests pass, live verification separately noted; **Verified** = the specified native Chrome test passed.
 
@@ -31,6 +31,16 @@ Status meanings: **Open** = unresolved; **Fixed / regression tested** = code and
 
 | FTH-020 | Medium | Fixed / regression tested | 0.11.9.1 | Duplicate context-menu registration logs after reload; use serialized, callback-aware idempotent registration. |
 | FTH-021 | High | Fixed / regression tested | 1.0.0 | Clean-profile toolbar click did not grant `activeTab` because `openPanelOnActionClick: true` bypassed `action.onClicked`; switched panel mode to `openPanelOnActionClick: false` + synchronous `chrome.action.onClicked` → `sidePanel.open()` and `page-changed` refresh. |
+
+| FTH-022 | High | Fixed / regression tested | 1.0.1 | Persistent panel hid Highlighting when Tab.url was withheld; explicit scan failed until toolbar access/reopen. Pending manual scan now resumes after toolbar grant, with navigation and loading guards. Native retest pending. |
+
+| FTH-023 | High | Fixed / regression tested | 1.0.2 | Native PDF disclosed after withheld-URL scan was treated as unavailable; route explicit scan to verified reader, show PDF-only controls and manual URL fallback. Native retest pending. |
+
+| FTH-024 | High | Fixed / regression tested | 1.0.3 | Native PDF open launched an empty permission-gated reader, repeat consent reported after reload. Request site access within the original click, reuse actual grants, avoid blank reader, respect browser revocation. Native grant persistence requires retest. |
+
+| FTH-025 | High | Hotfix implemented / native confirmation pending | 1.0.4 | User reports persistent webpage panel unscanned until toolbar click; resume missing same-site/automatic scanners on ready navigation, bounded retries and preserve Off. |
+
+| FTH-026 | High | Implemented / live confirmation pending | 1.0.5 | Sidebar stays open across websites but manual access expires; add visible one-time optional sidebar browsing mode. |
 
 ## FTH-001 — Preserve every ambiguous code candidate
 
@@ -132,3 +142,15 @@ Status meanings: **Open** = unresolved; **Fixed / regression tested** = code and
 
 - FTH-019: regular Chrome confirmed 162-page Radda baseline and 28-page Scheel replacement; native scans, export, OCR, language and webpage checks passed. Minimum Chrome 125 and clean-profile offline acceptance not tested.
 - FTH-020: regular Chrome errors listed duplicate menu IDs for all five context actions. Replace removal/recreation with serialized update-or-create and consume callback errors; preserve permissions and actions. Dedicated tests cover existing IDs, repeated installation, locale changes, and duplicates from overlapping registration.
+
+## FTH-025 — Persistent webpage navigation (1.0.4)
+
+- User reports the fish toolbar icon restores scanning; this is a webpage, not a PDF. Screenshot is not sufficient to conclude that Chrome permanently denied site permission.
+- Persistent panel observed old page state and refreshed results, but did not restart a missing scanner for an already highlighted same-site tab. Resume after load using current Chrome authority, retry delayed startup within bounds, retain explicit stop and paused settings.
+- Targeted regression covers simulated collector-page navigation, auto/follow and negative cases. Live Chrome acceptance remains open; do not mark issue finally resolved until the user's reproduction passes.
+
+## FTH-026 — Cross-website sidebar scanning (1.0.5)
+
+- User reproduced the error on Wikipedia after v1.0.4; toolbar click works. Opening and retaining the panel does not confer a persistent Chrome website grant.
+- One-time, explicit opt-in to existing broad optional host permissions; the new mode starts scans only from the visible side panel. Check real permission rather than a locally stored flag. First-install manual mode and separate global auto settings unchanged. Do not add mandatory access merely to mask a lifecycle failure.
+- Focused tests passed; user-approved native cross-site acceptance pending.

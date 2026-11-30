@@ -929,5 +929,9 @@
   "FAMILY": "科",
   "order": "目",
   "ORDER": "目",
-  "Data attribution": "数据署名"
+  "Data attribution": "数据署名",
+  "Auto-scan while sidebar is open": "侧边栏打开时自动扫描",
+  "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.": "开启侧边栏打开时自动扫描以一次性授权访问，或点击鱼形图标以访问当前标签页。",
+  "Website access was not granted.": "未授予网站访问权限。",
+  "Allow access to all websites once. New pages are scanned only while the sidebar is open.": "一次性授权访问所有网站。仅在侧边栏打开时扫描新网页。"
 }

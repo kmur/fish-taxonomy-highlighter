@@ -929,5 +929,9 @@
   "Reference pack removed.": "參考資料包已移除。",
   "Correct OCR name…": "更正 OCR 名稱…",
   "Emphasize {name}": "強調 {name}",
-  "Data attribution": "資料署名"
+  "Data attribution": "資料署名",
+  "Auto-scan while sidebar is open": "側邊欄開啟時自動掃描",
+  "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.": "開啟側邊欄開啟時自動掃描以一次性授權存取，或點選魚形圖示以存取目前分頁。",
+  "Website access was not granted.": "未授予網站存取權限。",
+  "Allow access to all websites once. New pages are scanned only while the sidebar is open.": "一次性授權存取所有網站。僅在側邊欄開啟時掃描新網頁。"
 }

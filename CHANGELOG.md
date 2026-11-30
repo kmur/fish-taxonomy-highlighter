@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.5 — 2026-11-29 (sidebar browsing opt-in)
+
+- FTH-026: expose the persistent sidebar browsing switch directly above Matches. Explicitly request existing optional web access in the toggle gesture, persist the preference and recheck Chrome authority. Cross-site scanning initiates only from the visible panel. Replace the repetitive manual-grant error with friendly setup guidance. Added all nine locale translations. Preserve existing PDF behavior, explicit Off, paused sites, and global auto modes.
+- Focused tests passed; native Chrome one-time approval and cross-site acceptance pending.
+
+
+## 1.0.4 — 2026-11-29 (persistent webpage scan recovery)
+
+- FTH-025: recover missing webpage scanners when the persistent panel follows an already highlighted tab within its current site, and on completed load for previously enabled automatic modes. Bound retries for delayed startup, share concurrent injection work, clear stale scan-unavailable status when a live scanner responds, and preserve Off, paused sites, and tab/document identity. No new permission, data, or PDF-reader change.
+- Focused regressions passed; native Chrome acceptance of the reported navigation sequence remains pending.
+
+
+## 1.0.3 — 2026-11-29 (one-click PDF permission handoff)
+
+- FTH-024: restore the known-PDF user gesture permission request before opening the reader; launch once after grant, reuse Chrome-verified permissions, and keep asynchronous recovery on the original PDF if consent is needed. Reader/popup/panel share verified permission state and honor revocation and denial. No new permission scope.
+- Focused 34-test run passed; native browser grant persistence and final acceptance pending.
+
+## 1.0.2 — 2026-11-29 (native PDF side-panel handoff)
+
+- FTH-023: recover an explicit scan when a withheld tab URL turns out to be a native PDF; verify the source URL and open the existing reader instead of injecting page scripts. Native PDF action replaces webpage summary, and unknown URLs offer a manual web-PDF fallback. No new permission requests outside the reader user gesture.
+- Focused 31-test run passed; native verification pending.
+
+## 1.0.1 — 2026-11-29 (persistent panel scan recovery)
+
+- FTH-022: distinguish permission-withheld tab URL from a known restricted page, keep Highlighting visible, defer explicit requests until document load completes, retry a pending access-denied scan on a real toolbar grant without closing the panel, and discard stale requests. No permission or data changes.
+- Focused automated tests pass; native Chrome acceptance remains pending.
+
 ## 1.0.0 — 2026-11-28 (first public release)
 
 - Fix `FTH-021`: keep `openPanelOnActionClick: false` in panel mode and open the Side Panel synchronously inside `chrome.action.onClicked` so Chrome preserves `activeTab` grants on clean-profile toolbar clicks.

@@ -11,7 +11,9 @@ import {referencePresentation} from "./taxon-external-links.mjs";
 import {installRemoteScheduler} from "./pack-remote.mjs";
 import {annotateCodes,addStandaloneCodes} from "./code-matcher.mjs";
 import {addProviderOnly} from "./aka-only.mjs";
-import {createNavigationFollow} from "./navigation-follow.mjs";
+import {createNavigationFollow,FOLLOW_SETTING,BROAD_ORIGINS} from "./navigation-follow.mjs";
+import {resumeAuthorizedWebPage} from "./panel-web-resume.mjs";
+import {panelAutoScanEnabled} from "./panel-auto-scan.mjs";
 import {requestSelection as requestFrameSelection,captureWebResearch} from "./web-capture.mjs";
 
 let packPromise,packRevisionSeen;
@@ -185,7 +187,7 @@ chrome.action?.onClicked?.addListener(tab=>{
   // Open synchronously inside the action click so Chrome preserves the activeTab grant.
   const opened=chrome.sidePanel?.open?.(tab.windowId==null?{tabId:tab.id}:{windowId:tab.windowId});
   if(opened?.catch)opened.catch(error=>console.warn("Panel open:",error.message));
-  chrome.runtime.sendMessage({type:"page-changed",tabId:tab.id}).catch(()=>{});
+  chrome.runtime.sendMessage({type:"page-access-granted",tabId:tab.id}).catch(()=>{});
 });
 
 const exportMenus={
@@ -224,7 +226,21 @@ chrome.permissions.onRemoved.addListener(() => queue(reconcile));
 chrome.permissions.onAdded.addListener(() => queue(async()=>{try{await finishPendingGlobal();}finally{await finishPendingPdf();}}));
 
 
+const startingPages=new Map(),panelStops=new Map();
 async function startPage(tabId, mode, onlyIfMissing = false) {
+  const existing=startingPages.get(tabId);
+  if(existing){
+    if(onlyIfMissing)return existing;
+    await existing.catch(()=>{});
+    // Explicit requests that overlap a startup should still be honored.
+    return startPage(tabId,mode,onlyIfMissing);
+  }
+  const work=injectAndScanPage(tabId,mode,onlyIfMissing);
+  startingPages.set(tabId,work);
+  try{return await work;}
+  finally{if(startingPages.get(tabId)===work)startingPages.delete(tabId);}
+}
+async function injectAndScanPage(tabId, mode, onlyIfMissing = false) {
   let status;
   try { status = await chrome.tabs.sendMessage(tabId, {type: "get-page"}); } catch {}
   if (!status || status.version !== 5) {
@@ -233,6 +249,33 @@ async function startPage(tabId, mode, onlyIfMissing = false) {
     await chrome.scripting.executeScript({target: {tabId}, files: ["src/i18n/i18n.js", "reference-links.js", "preview.js", "page.js"]});
   } else if (onlyIfMissing && !(status.state === "ready" && status.missingBadgeCount > 0)) return {ok: true};
   return chrome.tabs.sendMessage(tabId, {type: "scan-page", mode});
+}
+
+// A manual scan is also the recovery path from a panel whose tab URL was
+// withheld. Before any injection, inspect the authorized current tab. Open
+// recognized PDFs in the reader; the reader checks existing host permission
+// and, if missing, presents its existing explicit Open consent action.
+async function startManualPage({tabId,expectedPdf}) {
+  if(!Number.isInteger(tabId)||tabId<=0)throw new Error("Scan unavailable.");
+  const tab=await chrome.tabs.get(tabId);
+  if(tab.active===false)throw new Error("Scan unavailable.");
+  const pdf=webPdfUrl(tab.url);
+  if(expectedPdf&&(!pdf||pdf!==webPdfUrl(expectedPdf)))
+    throw new Error("The active PDF changed; open it again.");
+  if(pdf){
+    // A recovered scan is asynchronous: it cannot lawfully request host
+    // permission here. Stay on the source tab if consent is still needed,
+    // so the panel's Open this PDF click can request it and then launch.
+    if(!await chrome.permissions.contains({origins:[pdfOrigin(pdf)]}))
+      return {ok:true,pdfNeedsAccess:true};
+    const current=await chrome.tabs.get(tabId);
+    if(current.active===false||webPdfUrl(current.url)!==pdf)
+      throw new Error("The active PDF changed; open it again.");
+    await chrome.tabs.create({url:pdfViewerUrl(chrome.runtime.getURL("pdf.html"),pdf)});
+    return {ok:true,pdfOpened:true};
+  }
+  if(tab.url&&!/^https?:\/\//i.test(tab.url))throw new Error("Scan unavailable.");
+  return startPage(tabId,"manual");
 }
 
 // Highlighting follows the user's navigation (see navigation-follow.mjs).
@@ -356,14 +399,18 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab)=>{
 
 // Dynamic registration handles new navigations. A tab already open when
 // global mode is enabled is scanned when the user next activates it.
-chrome.tabs.onActivated.addListener(({tabId}) => {
-  queue(async () => {
+async function recoverAutomaticPage(tabId){
+  return queue(async () => {
     await finishPendingGlobal();
     const settings = await autoSettings();
     const tab = await chrome.tabs.get(tabId);
     if(webPdfUrl(tab.url)) {await maybeAutoOpenPdf(tabId,tab.url);return;}
-    if (shouldAuto(settings, pageOrigin(tab.url))) await startPage(tabId, "auto", true).catch(() => {});
+    if (tab.status!=="loading"&&shouldAuto(settings, pageOrigin(tab.url))) await startPage(tabId, "auto", true).catch(() => {});
   });
+}
+chrome.tabs.onActivated.addListener(({tabId})=>void recoverAutomaticPage(tabId).catch(()=>{}));
+chrome.tabs.onUpdated.addListener((tabId,info,tab)=>{
+  if(info.status==="complete"&&tab.active&&!webPdfUrl(tab.url))void recoverAutomaticPage(tabId).catch(()=>{});
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -424,8 +471,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     task=queue(finishPendingPdf);
   } else if(message.type==="cancel-pdf-open"&&!sender.tab){
     task=queue(()=>chrome.storage.local.remove(pendingPdfKey).then(()=>({ok:true})));
+  } else if (message.type === "stop-panel-page" && !sender.tab) {
+    const id=message.tabId;
+    if(!Number.isInteger(id)||id<=0)return;
+    panelStops.set(id,(panelStops.get(id)||0)+1);
+    task=Promise.resolve(startingPages.get(id)).catch(()=>{}).then(()=>
+      chrome.tabs.sendMessage(id,{type:"clear-page"}).catch(()=>{})).then(()=>({ok:true}));
+  } else if (message.type === "resume-web-page" && !sender.tab) {
+    const epoch=panelStops.get(message.tabId)||0;
+    task=resumeAuthorizedWebPage({api:chrome,tabId:message.tabId,expectedUrl:message.expectedUrl,
+      previousOrigin:message.previousOrigin,autoSettings,shouldAuto,pageOrigin,startPage,
+      cancelled:()=>epoch!==(panelStops.get(message.tabId)||0),
+      panelAutoEnabled:()=>sender.url?.split(/[?#]/)[0]===chrome.runtime.getURL("panel.html")?panelAutoScanEnabled(chrome):false,
+      followEnabled:async id=>(await chrome.storage.local.get(FOLLOW_SETTING))[FOLLOW_SETTING]===true&&
+        await follow.has(id)&&await chrome.permissions.contains({origins:BROAD_ORIGINS})});
   } else if (message.type === "start-page" && !sender.tab) {
-    task = startPage(message.tabId, "manual");
+    task = startManualPage(message);
   } else if (message.type === "set-auto" && !sender.tab) {
     task = queue(() => setAuto(message));
   } else if (message.type === "prepare-global-auto" && !sender.tab) {
@@ -452,4 +513,4 @@ installRemoteScheduler(chrome);
 // Registered last: the PDF opener above handles web PDFs first.
 chrome.tabs.onCreated?.addListener(tab=>void follow.created(tab));
 chrome.tabs.onUpdated.addListener((tabId,info,tab)=>void follow.updated(tabId,info,tab));
-chrome.tabs.onRemoved?.addListener(tabId=>void follow.removed(tabId));
+chrome.tabs.onRemoved?.addListener(tabId=>{panelStops.delete(tabId);void follow.removed(tabId);});

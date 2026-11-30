@@ -1,6 +1,6 @@
 # Fish Taxonomy Highlighter — Development Roadmap
 
-Updated 2026-11-28. Current candidate: v0.11.9.1 (release-candidate testing); installed v0.11.9 verified in regular Chrome.
+Updated 2026-11-29. Current local hotfix: v1.0.5 (sidebar browsing opt-in); published source baseline v1.0.0. Native hotfix acceptance pending.
 Status: **v0.11.0–v0.11.4.2 and v0.11.6–v0.11.7 implemented locally; 0.11.8–0.11.9.1 local release candidates prepared; first public standalone release remains the priority. Hosting and submission remain pending.** This document does not authorize public
 dataset redistribution, hosting changes, store submission, or publication.
 
@@ -35,7 +35,12 @@ opt-in experience rather than a second near-identical public Chrome listing.
 | v0.11.8.1 (audit checkpoint) | Official PDF.js/pdf-lib binaries and licenses verified; OpenJPEG 2.5.3 identified and extra notices retained; older-reader security, compiler/runtime and source rights still gate launch. |
 | v0.11.9 (implemented locally) | PDF.js 6.5.438 legacy with bundled resource assets, updated API and refreshed license/provenance inventory; focused reader checks; no feature changes. |
 | v0.11.9.1 (local release candidate) | Regular Chrome online PDF and webpage acceptance, full regression, export inspection and context-menu warning fix. Final clean-profile/minimum-Chrome/offline-native tests and rights/codec audit remain publication gates. |
-| v1.0.0 (first public release, planned) | Publish the audited standalone release on GitHub under MIT for original code and submit the same release to the Chrome Web Store; release/approval timing is not guaranteed |
+| v1.0.0 (public source release) | Audited standalone MIT original code repository published; Chrome Web Store submission/approval timing separate. |
+| v1.0.1 (local hotfix) | Fix persistent side-panel scan recovery and Highlighting visibility (FTH-022); focused tests passed. |
+| v1.0.2 (local hotfix) | Route native PDF scans to PDF reader (FTH-023); focused tests passed. |
+| v1.0.5 (local hotfix) | One-time optional website access for visible-sidebar auto-scans (FTH-026); focused tests passed, native confirmation pending. |
+| v1.0.4 (local hotfix) | Persistent webpage scan recovery after navigation (FTH-025); focused tests passed, native reproduction pending. |
+| v1.0.3 (local hotfix) | One-click PDF access and reuse verified Chrome grants (FTH-024); focused tests passed. |
 | v1.0.1 (post-launch, when authorized) | Official optional AKA KMI download through approved static JSON hosting; not a launch blocker. |
 | v1.0.x (post-launch) | Fix release feedback; webpage/PDF sidebar consistency, preferences and non-blocking accessibility polish |
 | v1.1.0 (post-launch) | Improved occurrence navigation, extension-local bookmarks, optional document reading history with clear/delete controls |

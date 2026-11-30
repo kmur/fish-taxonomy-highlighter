@@ -1,10 +1,15 @@
 {
   "schema": 1,
-  "release": "1.0.0",
+  "release": "1.0.5",
   "audit_complete": true,
   "limitations": [
     "Precautionary Emscripten/musl runtime notices retained for openjpeg.wasm and jbig2.wasm.",
-    "Wasm binary-verified qcms 0.3.0 (rustc 1.97.1, wasm-bindgen 0.2.126), CVE/advisory review, R3 JPX/JBIG2/ICC/CMap decoding, Chrome 125.0.6422.141 + Chromium 145 E2E checks, and owner rights/GitHub/Privacy Policy sign-off completed for v1.0.0."
+    "Wasm binary-verified qcms 0.3.0 (rustc 1.97.1, wasm-bindgen 0.2.126), CVE/advisory review, R3 JPX/JBIG2/ICC/CMap decoding, Chrome 125.0.6422.141 + Chromium 145 E2E checks, and owner rights/GitHub/Privacy Policy sign-off completed for v1.0.0.",
+    "v1.0.1 contains first-party side-panel scan recovery only; third-party artifacts, taxonomy, permissions and v1.0.0 audit evidence unchanged. Native acceptance of the new behavior remains pending.",
+    "v1.0.2 first-party PDF navigation and side-panel handoff only; v1.0.0 audited vendor artifacts and dataset remain byte-identical. Focused regression passed; native acceptance pending.",
+    "v1.0.3 first-party PDF site-permission flow; no vendored dependency, data or manifest permission change. Focused regressions passed; actual Chrome grant persistence remains browser-controlled and native retest pending.",
+    "v1.0.4 first-party persistent web-panel scanner recovery only; vendor files, data and permissions unchanged. Focused automated regressions passed; live Chrome acceptance pending.",
+    "v1.0.5 adds a first-party, explicitly enabled visible-sidebar auto-scan mode using existing optional host permissions; no new manifest permissions, vendor, or taxonomy data. Native acceptance pending."
   ],
   "components": [
     {

@@ -1,6 +1,6 @@
 {
   "audit_date": "2026-11-28",
-  "release": "1.0.0",
+  "release": "1.0.5",
   "official_package_comparison": [
     {
       "package": "pdf-lib",

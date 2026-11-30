@@ -5,6 +5,7 @@ import {createLookupContext} from "./lookup-context.mjs";
 import {createExportTools,researchExport} from "./export-ui.mjs";
 import {normalizeMatching} from "./matching-options.mjs";
 import {webPdfUrl,pdfOrigin,pdfViewerUrl} from "./pdf-navigation.mjs";
+import {createPdfAccessState,openKnownPdfFromClick} from "./pdf-permission-flow.mjs";
 import {normalizeDisplay, normalizeFilter,isVisibleHit} from "./taxonomy.mjs";
 import {FOLLOW_SETTING,BROAD_ORIGINS} from "./navigation-follow.mjs";
 import {applyEmbeddedPanelView} from "./panel-views.mjs";
@@ -217,7 +218,7 @@ for (const button of document.querySelectorAll(".segments[data-setting] button")
 $("scan").addEventListener("click", () => {
   const work = chrome.runtime.sendMessage({type: "start-page", tabId: tab.id});
   revealPanel();
-  work.then(result => notice(result?.error || "Scanning…", Boolean(result?.error)))
+  work.then(result => notice(result?.error || ((result?.pdfOpened||result?.pdfNeedsAccess)?"Native PDF · open viewer for links":"Scanning…"), Boolean(result?.error)))
     .catch(error => notice(error.message, true));
 });
 $("summary").addEventListener("click", revealPanel);
@@ -255,6 +256,8 @@ const exportTools=createExportTools({allowSelection:true,selectionAvailable:Bool
 exportTools.classList.add("popup-only");
 document.querySelector("main").append(exportTools);
 
+const pdfAccess=createPdfAccessState(chrome);
+if(currentPdf)void pdfAccess.check(currentPdf);
 async function openPdf(web) {
   const target=chrome.runtime.getURL("pdf.html");
   if(!web||!currentPdf) {
@@ -263,16 +266,7 @@ async function openPdf(web) {
   }
   $("pdf").disabled=true;
   try{
-    // Initiate both while the original click is still a user gesture. A
-    // permission dialog may close the popup; the worker finishes the intent.
-    const preparation=setOption({type:"prepare-pdf-open",tabId:tab.id,url:currentPdf});
-    const permission=chrome.permissions.request({origins:[pdfOrigin(currentPdf)]});
-    await preparation;
-    if(!await permission){
-      await setOption({type:"cancel-pdf-open"});
-      throw new Error("Site access declined; open a local copy instead.");
-    }
-    await setOption({type:"finish-pdf-open"});
+    await openKnownPdfFromClick(chrome,pdfAccess,tab.id,currentPdf);
   }catch(error){notice(error.message,true);}
   finally{$("pdf").disabled=false;}
 }

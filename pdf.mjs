@@ -12,6 +12,7 @@ import {createPdfPanelHandler,adjacentPdfPages} from "./pdf-panel-bridge.mjs";
 import {pdfCounts,pdfExportHits,createPdfExportControls,readingPosition} from "./pdf-reading-ui.mjs";
 import {normalizeMatching} from "./matching-options.mjs";
 import {pdfOrigin} from "./pdf-navigation.mjs";
+import {createPdfAccessState} from "./pdf-permission-flow.mjs";
 import * as pdfjs from "./vendor/pdfjs/pdf.min.mjs";
 import {localPdfOptions} from "./pdf-engine.mjs";
 import {createSummary} from "./summary.mjs";
@@ -738,6 +739,7 @@ async function loadLocal(file) {
   } catch (error) { showStatus(error.message, true); }
 }
 
+const pdfAccess=createPdfAccessState(chrome);
 async function loadWebPdf(raw, requestAccess=false) {
   const request=++openRequest;
   try {
@@ -745,7 +747,7 @@ async function loadWebPdf(raw, requestAccess=false) {
     if(!pattern)throw new Error("Use an HTTP or HTTPS PDF URL without embedded credentials.");
     // Only a deliberate submit may request optional site access. Automatic
     // launches merely check permissions already granted in the popup.
-    const allowed=await (requestAccess?chrome.permissions.request({origins:[pattern]}):chrome.permissions.contains({origins:[pattern]}));
+    const allowed=await (requestAccess?pdfAccess.requestOnClick(url.href):pdfAccess.check(url.href));
     if(!allowed){
       $("web-form").hidden=false;
       showStatus(requestAccess?"Site access was declined. Open a local copy instead.":"Choose Open to grant access to this PDF site.",requestAccess);
@@ -761,6 +763,7 @@ async function loadWebPdf(raw, requestAccess=false) {
     await openPdf(contents,filename);
   }catch(error){
     if(request!==openRequest)return;
+    pdfAccess.invalidate();
     $("web-form").hidden=false;
     showStatus("Unable to open the URL: "+error.message+". You can download the PDF and open the local copy.",true);
   }
@@ -982,6 +985,7 @@ $("web-toggle").addEventListener("click", () => {
 });
 $("url-close").addEventListener("click", () => $("web-form").hidden = true);
 $("web-form").addEventListener("submit", openUrl);
+$("url").addEventListener("change",()=>void pdfAccess.check($("url").value));
 $("zoom-out").addEventListener("click", () => zoom(-.25));
 $("zoom-in").addEventListener("click", () => zoom(.25));
 $("fit-width").addEventListener("click", fitWidth);

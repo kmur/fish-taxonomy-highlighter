@@ -8,6 +8,10 @@
     <div class="segments scope-segments" id="highlight-scope" role="group" aria-label="Highlight" hidden><span class="scope-label">Highlight</span><button type="button" data-scope="all" aria-pressed="true">All fish</button><button type="button" data-scope="aka" aria-pressed="false">AKA only</button><button type="button" data-scope="off" aria-pressed="false">Off</button></div>
     <label class="quick-switch" id="switch-codes-row" hidden><input type="checkbox" id="switch-codes" role="switch"><span data-label>AKA codes</span><small id="switch-codes-note" hidden>No codes in this pack</small></label>
   </div>
+  <div class="panel-auto-scan" id="panel-auto-row" hidden>
+    <label class="quick-switch"><input type="checkbox" id="switch-panel-auto" role="switch" aria-describedby="panel-auto-help"><span>Auto-scan while sidebar is open</span></label>
+    <small id="panel-auto-help">Allow access to all websites once. New pages are scanned only while the sidebar is open.</small>
+  </div>
   <div class="segments panel-views" role="group" aria-label="Panel view">
     <button id="panel-matches" aria-pressed="true">Matches</button>
     <button id="panel-lookup" aria-pressed="false">Lookup</button>

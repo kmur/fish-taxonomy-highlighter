@@ -32,3 +32,7 @@ All matching is local. Network use is limited to user-requested sources,
 explicit ID lookup, authorized optional website/image/pack requests, and
 normal provider navigation. Automatic pack updates require separate opt-in.
 No telemetry, ads, registration or official AKA pack is needed.
+
+## Sidebar browsing mode (v1.0.5)
+
+With global automatic scanning off, turn on **Auto-scan while sidebar is open** and approve the optional website permission. Navigate from one ordinary website to another in the same tab and then another tab; matches and badges should appear without another toolbar click. Reload and verify that no new permission dialog is shown while Chrome retains the grant. Close the sidebar, navigate to a new page, and verify that the panel-only mode does not start a scan. Test permission denial/revocation and the explicit Off switch. The first-install default remains manual.

@@ -929,5 +929,9 @@
   "FAMILY": "Famille",
   "order": "Ordre",
   "ORDER": "Ordre",
-  "Data attribution": "Attribution des données"
+  "Data attribution": "Attribution des données",
+  "Auto-scan while sidebar is open": "Analyse automatique quand le panneau latéral est ouvert",
+  "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.": "Activez l’analyse automatique avec le panneau ouvert pour autoriser l’accès une fois, ou cliquez sur l’icône du poisson pour cet onglet.",
+  "Website access was not granted.": "L’accès aux sites web n’a pas été autorisé.",
+  "Allow access to all websites once. New pages are scanned only while the sidebar is open.": "Autorisez une fois l’accès à tous les sites web. Les nouvelles pages sont analysées uniquement lorsque le panneau latéral est ouvert."
 }

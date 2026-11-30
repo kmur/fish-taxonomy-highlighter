@@ -929,5 +929,9 @@
   "FAMILY": "Familie",
   "order": "Ordnung",
   "ORDER": "Ordnung",
-  "Data attribution": "Datenquellenangaben"
+  "Data attribution": "Datenquellenangaben",
+  "Auto-scan while sidebar is open": "Automatisch scannen bei geöffneter Seitenleiste",
+  "Turn on Auto-scan while sidebar is open for one-time access, or click the fish icon for this tab.": "Aktivieren Sie das automatische Scannen bei geöffneter Seitenleiste für eine einmalige Freigabe, oder klicken Sie für diesen Tab auf das Fischsymbol.",
+  "Website access was not granted.": "Der Websitezugriff wurde nicht erlaubt.",
+  "Allow access to all websites once. New pages are scanned only while the sidebar is open.": "Erlauben Sie einmal den Zugriff auf alle Websites. Neue Seiten werden nur bei geöffneter Seitenleiste gescannt."
 }
