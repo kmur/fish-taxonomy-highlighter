@@ -1,6 +1,6 @@
 Fish Taxonomy Highlighter
 
-Find fish names in webpages and PDFs and summarize them by order, family, and genus.
+Find fish names in webpages and PDFs, map species across alternative taxonomic names (including historical names and synonyms) to their currently accepted names using the Catalogue of Life, and summarize them by order, family, and genus.
 
 Original extension code is open source under MIT; bundled data and third-party software retain their own terms. PDF tools include current-page and range exports (linked PDF, research PDF with references, CSV), document statistics and reading mode. Matching stays local; optional pack retrieval and user-requested image/PDF downloads contact the relevant host. No analytics or document uploads.
 

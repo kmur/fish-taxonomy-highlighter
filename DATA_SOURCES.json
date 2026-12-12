@@ -212,5 +212,15 @@
     "license": "CC BY 4.0 for adapted CoL names and IDs",
     "enabled_by_default": false
   },
+  "vernacular": {
+    "path": "data/vernacular.json",
+    "sha256": "3dc1771f901894c3707bb9b6a5daaaf25dd51964ea8d9c804255d66badcd1256",
+    "byte_count": 181211,
+    "entry_count": 6852,
+    "species_count": 5360,
+    "source": "FishBase, ChecklistBank dataset 1010 (2026-11-01)",
+    "doi": "https://doi.org/10.48580/d37v",
+    "license": "CC-BY-4.0"
+  },
   "audit_evidence": "AUDIT_EVIDENCE.json"
 }

@@ -12,6 +12,10 @@
       font: 12px/1.4 system-ui, sans-serif; box-shadow: 0 7px 24px #14243f60; }
     .rank { color: #a6cbff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
     .name { font-size: 14px; font-weight: 650; margin: 3px 0 4px; overflow-wrap: anywhere; }
+    .synonym-map { margin: 2px 0 4px; font-size: 12px; color: #dbeafe; overflow-wrap: anywhere; }
+    .synonym-map .synonym-old { color: #fde68a; }
+    .synonym-map .synonym-arrow { color: #93c5fd; font-weight: 700; }
+    .synonym-map .synonym-current { color: #f4f8ff; font-weight: 650; }
     .written, .lineage { color: #c5d4e9; margin-top: 3px; overflow-wrap: anywhere; }
     .links { display: grid; gap: 5px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #405777; }
     a { color: #a9d1ff; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
@@ -44,6 +48,10 @@
     @media (prefers-color-scheme: dark) {
       .card { color: #14243a; background: #ffffff; border-color: #9fb4cc; box-shadow: 0 7px 24px #00000080; }
       .rank { color: #245895; }
+      .synonym-map { color: #334155; }
+      .synonym-map .synonym-old { color: #92400e; }
+      .synonym-map .synonym-arrow { color: #2463b4; }
+      .synonym-map .synonym-current { color: #14243a; }
       .written, .lineage { color: #45586e; }
       .links { border-top-color: #d7e1ec; }
       a { color: #1b58a5; }
@@ -227,6 +235,14 @@
       } else {
         fragment.append(element("div", "rank", first.provider_only ? "AKA record" : "Accepted " + first.rank),
           element(first.rank === "species" || first.rank === "genus" ? "i" : "div", "name", first.name + (first.extinct ? " †" : "")));
+        const writtenClean = hit.written.replace(/\s+/g, " ").trim();
+        if (!first.provider_only && writtenClean && writtenClean !== first.name) {
+          const map = element("div", "synonym-map");
+          map.dataset.noI18n = "";
+          const tag = first.rank === "species" || first.rank === "genus" ? "i" : "span";
+          map.append(element(tag, "synonym-old", writtenClean), element("span", "synonym-arrow", " → "), element(tag, "synonym-current", first.name));
+          fragment.append(map);
+        }
         if (first.provider_only) fragment.append(element("div", "written", "AKA record, not in this Catalogue of Life edition"));
         if (hit.form !== "accepted" || hit.written.replace(/\s+/g, " ") !== first.name) {
           fragment.append(element("div", "written", (hit.alias_status === "historical_superseded" ? "Historical synonym: " : "Matched as ") + hit.written.replace(/\s+/g, " ")));

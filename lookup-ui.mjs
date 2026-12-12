@@ -5,6 +5,16 @@ import {lookupMentions} from "./lookup-context.mjs";
 import {IUCN_LABELS} from "./reference-filters.mjs";
 import {referencePresentation,renderTaxonExternalLinks} from "./taxon-external-links.mjs";
 import {researchExport} from "./export-ui.mjs";
+import {
+  BOOKMARKS_KEY,
+  bookmarkKeyFor,
+  loadBookmarks,
+  toggleBookmark,
+  updateBookmarkNote,
+  removeBookmark,
+  clearBookmarks,
+  exportBookmarksCsv,
+} from "./bookmarks.mjs";
 
 const make=(doc,tag,cls="",text="")=>{const node=doc.createElement(tag);node.className=cls;node.textContent=text;return node;};
 export function linkedNamePayload(record,mentions) {
@@ -19,10 +29,15 @@ export function linkedNamePayload(record,mentions) {
 }
 
 export function createQuickLookup(root,{context,storage=chrome.storage,packClient=createPackClient({storage}),load=async signal=>{
-  const response=await fetch(chrome.runtime.getURL("data/fish.json"),{signal});
+  const [response,vernRes]=await Promise.all([
+    fetch(chrome.runtime.getURL("data/fish.json"),{signal}),
+    fetch(chrome.runtime.getURL("data/vernacular.json"),{signal}).catch(()=>null),
+  ]);
   if(!response.ok)throw new Error("Unable to load the bundled taxonomy.");
-  const source=await response.json();signal.throwIfAborted();
-  return createLookupIndex(source);
+  const source=await response.json();
+  const vernaculars=vernRes?.ok?await vernRes.json().catch(()=>null):null;
+  signal.throwIfAborted();
+  return createLookupIndex(source,vernaculars);
 },alwaysOn=false}={}) {
   const doc=root.ownerDocument;
   const toggle=root.querySelector("#lookup-enabled"),body=root.querySelector("#lookup-body");
@@ -31,10 +46,79 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   const habitat=root.querySelector("#lookup-habitat"),rank=root.querySelector("#lookup-rank"),threatened=root.querySelector("#lookup-threatened");
   const groupBar=root.querySelector("#lookup-group"),cards=root.querySelector("#lookup-results");
   const more=root.querySelector("#lookup-more"),packResults=root.querySelector("#lookup-pack-results");
+  const savedToggle=root.querySelector("#lookup-saved-toggle"),savedPanel=root.querySelector("#lookup-saved-panel");
   let packIndex=emptyPackIndex(),packQuery="",packLimit=40;
   let enabled=false,index=null,indexPromise=null,loadController=null,generation=0,revision=0,timer=null,group=null,results=[];
   let mentions=new Map(),selected=-1,occurrences=new Map(),storageRevision=0;
   let searchState=null, previousRank="all", contextRevision=0;
+  let bookmarksMap={};
+  const storageApi=storage?.local?{storage}:null;
+  function syncSavedToggle(){
+    if(!savedToggle)return;
+    const count=Object.keys(bookmarksMap).length;
+    savedToggle.textContent=count?((globalThis.fthI18n?.t?.("Saved ({n})",{n:count}))??("Saved ("+count+")")):((globalThis.fthI18n?.t?.("Saved species"))??"Saved species");
+  }
+  function renderSavedPanel(){
+    if(!savedPanel||savedPanel.hidden)return;
+    savedPanel.replaceChildren();
+    const list=Object.values(bookmarksMap).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
+    if(!list.length){
+      savedPanel.append(make(doc,"p","notice","No saved species yet."));
+      return;
+    }
+    const bar=make(doc,"div","saved-toolbar");
+    action(bar,"Export CSV",()=>{
+      const csv=exportBookmarksCsv(bookmarksMap);
+      const url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));
+      const a=make(doc,"a");a.href=url;a.download="saved-fish-species.csv";a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
+    action(bar,"Clear all",async()=>{
+      bookmarksMap=await clearBookmarks(storageApi);
+      syncSavedToggle();renderSavedPanel();
+      if(results.length)render({rows:[],total:results.length,offset:0,limited:!more.hidden},false);
+    });
+    savedPanel.append(bar);
+    for(const item of list){
+      const row=make(doc,"div","saved-card");
+      const top=make(doc,"div","saved-head");
+      const title=make(doc,"strong","scientific",item.name);title.dataset.noI18n="";
+      top.append(title);
+      if(item.iucn)top.append(make(doc,"span","conservation-pill iucn-"+item.iucn,item.iucn));
+      action(top,"×",async()=>{
+        bookmarksMap=await removeBookmark(storageApi,item.key);
+        syncSavedToggle();renderSavedPanel();
+        for(const b of cards.querySelectorAll(".bookmark-btn"))if(b.dataset.bmKey===item.key){b.textContent="☆";b.setAttribute("aria-pressed","false");}
+      },"Remove","secondary bookmark-remove");
+      row.append(top);
+      const meta=[item.family,item.environment].filter(Boolean).join(" · ");
+      if(meta)row.append(make(doc,"p","lookup-note",meta));
+      const note=doc.createElement("input");
+      note.type="text";note.className="saved-note";note.maxLength=300;note.value=item.note||"";
+      note.placeholder=(globalThis.fthI18n?.t?.("Add a note…"))??"Add a note…";
+      note.addEventListener("change",async()=>{bookmarksMap=await updateBookmarkNote(storageApi,item.key,note.value);});
+      row.append(note);
+      if(item.col){
+        const link=make(doc,"a","taxon-reference","CoL ↗");
+        link.href=item.col;link.target="_blank";link.rel="noopener noreferrer";
+        row.append(link);
+      }
+      savedPanel.append(row);
+    }
+  }
+  async function refreshBookmarks(){
+    bookmarksMap=await loadBookmarks(storageApi);
+    syncSavedToggle();
+    renderSavedPanel();
+  }
+  if(savedToggle&&savedPanel){
+    savedToggle.addEventListener("click",()=>{
+      savedPanel.hidden=!savedPanel.hidden;
+      savedToggle.setAttribute("aria-expanded",String(!savedPanel.hidden));
+      if(!savedPanel.hidden)renderSavedPanel();
+    });
+    void refreshBookmarks();
+  }
   const say=(text,error=false)=>{status.textContent=text;status.classList.toggle("error",error);};
   const copy=async(record,format,mentions)=>{
     try{const payload=format==="plain"?{plain:record.accepted_name}:linkedNamePayload(packIndex.decorate(record),mentions);
@@ -83,7 +167,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(!group)previousRank=rank.value;
     group=record;input.value="";input.placeholder="Search species in "+record.name+"…";
     groupBar.replaceChildren(make(doc,"span","",record.name+" · species"));
-    action(groupBar,"Clear",()=>{group=null;groupBar.hidden=true;rank.value=previousRank;syncFilterLabel();input.placeholder="Search scientific names…";schedule(true);});
+    action(bar,"Clear",()=>{group=null;groupBar.hidden=true;rank.value=previousRank;syncFilterLabel();input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names…"))??"Search scientific or common names…";schedule(true);});
     groupBar.hidden=false;rank.value="species";syncFilterLabel();
     schedule(true);input.focus();
   }
@@ -116,7 +200,10 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(result.normalized)box.append(make(doc,"p","lookup-note","Matched with normalized spelling"));
     if(result.matchedName!==r.name){
       const label=result.kind==="reader_verified_combination"?"Reviewed combination: ":result.kind==="spelling_variant"?"Curated spelling: ":result.kind==="former_genus"?"Historical genus: ":result.kind==="accepted"?"Matched name: ":"Synonym: ";
-      box.append(make(doc,"p","lookup-note",label+result.matchedName));
+      const text=result.kind==="vernacular"?((globalThis.fthI18n?.t?.("Common name: {name}",{name:result.matchedName}))??("Common name: "+result.matchedName)):(label+result.matchedName);
+      const note=make(doc,"p","lookup-note",text);
+      if(result.kind==="vernacular")note.dataset.noI18n="";
+      box.append(note);
     }
     if(result.known)box.append(make(doc,"p","lookup-note","Indexed spelling: "+result.known));
     if(result.historical)box.append(make(doc,"p","lookup-note","Historical combination: "+result.historical));
@@ -135,6 +222,17 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       uncertain:Boolean(result.ambiguous||result.reviewReason||result.tier>=6)}];
     const refs=make(doc,"div","reference-group lookup-links");renderTaxonExternalLinks(refs,packIndex.decorate(r),evidence);if(refs.childElementCount)box.append(refs);
     const actions=make(doc,"div","lookup-actions");
+    if(r.rank==="species"&&storageApi){
+      const bmKey=bookmarkKeyFor(r), isSaved=Boolean(bookmarksMap[bmKey]);
+      const star=action(actions,isSaved?"★":"☆",async()=>{
+        const res=await toggleBookmark(storageApi,r);
+        bookmarksMap=res.bookmarks;
+        star.textContent=res.saved?"★":"☆";
+        star.setAttribute("aria-pressed",String(res.saved));
+        syncSavedToggle();renderSavedPanel();
+      },"Save species","secondary bookmark-btn");
+      star.dataset.bmKey=bmKey;star.setAttribute("aria-pressed",String(isSaved));
+    }
     action(actions,"Copy name",()=>copy(r,"plain"));
     if(r.external_links.some(link=>link.sourceKey==="col")){
       action(actions,"Copy linked name",event=>copy(r,event.shiftKey?"markdown":"rich",evidence),"Copy rich text; Shift-click for Markdown");
@@ -242,7 +340,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(enabled===value){toggle.checked=value;body.hidden=!value;return;}
     enabled=value;generation++;revision++;clearTimeout(timer);toggle.checked=value;body.hidden=!value;
     if(!value){
-      loadController?.abort();loadController=null;index=null;indexPromise=null;input.value="";group=null;groupBar.hidden=true;input.placeholder="Search scientific names…";
+      loadController?.abort();loadController=null;index=null;indexPromise=null;input.value="";group=null;groupBar.hidden=true;input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names…"))??"Search scientific or common names…";
       clearResults();mentions.clear();occurrences.clear();searchState=null;rank.value="all";habitat.value="all";threatened.checked=false;filters.hidden=true;filterToggle.setAttribute("aria-expanded","false");syncFilterLabel();return;
     }
     say("Type at least 3 characters to look up a scientific name.");
@@ -285,6 +383,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(area!=="local")return;
     if(changes[LOOKUP_SETTING]&&!alwaysOn){storageRevision++;void enable(changes[LOOKUP_SETTING].newValue!==false);}
     if(changes.taxonFilter)void refreshContext();
+    if(changes[BOOKMARKS_KEY]&&savedToggle)void refreshBookmarks();
   });
   void packClient.start(next=>{
     const had=packIndex.packs.length;

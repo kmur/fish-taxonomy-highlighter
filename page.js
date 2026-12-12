@@ -7,7 +7,7 @@
   globalThis.fthI18n?.onChange(()=>{for(const badge of document.querySelectorAll(badgeSelector))globalThis.fthI18n.apply(badge);});
   const excluded = "[data-fth-managed-badge],[data-fth-badge],[data-fth-preview],script,style,noscript,template,textarea,input,select,button,iframe,svg,canvas,nav,header,footer,[aria-hidden='true'],[hidden],[contenteditable]:not([contenteditable='false'])";
   const blockElements = "p,li,td,th,blockquote,dt,dd,figcaption,h1,h2,h3,h4,h5,h6,pre,div,section,article,main,body";
-  const categories = ["species", "alternative", "higher", "review", "focus"];
+  const categories = ["species", "alternative", "higher", "review", "focus", "jump"];
   const origin = location.protocol + "//" + location.hostname + "/*";
   let snapshot = {state: "idle", hits: [], records: {}, title: document.title};
   let published = snapshot;
@@ -331,6 +331,28 @@
     const anchor=unsafe.closest("a[href]")||unsafe;
     if(unsafeAncestor(anchor.parentElement,orientation))return {suppressed:true};
     return {after:anchor};
+  }
+
+  let jumpTimer;
+  function pulseOccurrence(key, range) {
+    clearTimeout(jumpTimer);
+    CSS.highlights.delete("fth-jump");
+    for (const active of document.querySelectorAll(badgeSelector + ".fth-pulse")) {
+      active.classList.remove("fth-pulse");
+    }
+    const badge = key ? badges.get(key) : null;
+    if (badge && !badge.hidden) {
+      badge.classList.remove("fth-pulse");
+      void badge.offsetWidth;
+      badge.classList.add("fth-pulse");
+    }
+    if (typeof Highlight === "function" && range?.startContainer?.isConnected && range?.endContainer?.isConnected) {
+      CSS.highlights.set("fth-jump", new Highlight(range));
+    }
+    jumpTimer = setTimeout(() => {
+      badge?.classList.remove("fth-pulse");
+      CSS.highlights.delete("fth-jump");
+    }, 1250);
   }
 
   function insertBadge(hit, range, placement=badgePlacement(range)) {
@@ -767,6 +789,7 @@
       if (rect) {
         window.scrollBy({top: rect.top - innerHeight / 2, behavior: "smooth"});
       }
+      pulseOccurrence(key, range);
       respond({ok: true});
     }
   });

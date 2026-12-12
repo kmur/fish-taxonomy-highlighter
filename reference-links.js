@@ -39,6 +39,16 @@ function buildTaxonExternalLinks(taxon) {
   if (accepted.rank?.toLowerCase() === "species" && iucnId && assessmentId) {
     add("IUCN", "https://www.iucnredlist.org/species/" + encode(iucnId) + "/" + encode(assessmentId), "iucn");
   }
+  if (Array.isArray(globalThis.fthExternalProviders)) {
+    for (const provider of globalThis.fthExternalProviders) {
+      try {
+        const out = typeof provider?.buildLink === "function" ? provider.buildLink(accepted, colId) : null;
+        if (out?.label && out?.url && /^https:\/\//i.test(out.url)) {
+          add(String(out.label), String(out.url), String(out.sourceKey || "external"));
+        }
+      } catch {}
+    }
+  }
   return links;
 }
 

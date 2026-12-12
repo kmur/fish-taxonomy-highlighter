@@ -9,9 +9,11 @@
   <label class="switch-row master-switch lookup-switch"><span><strong>Quick Lookup</strong><small>Search the local fish taxonomy</small></span><input type="checkbox" id="lookup-enabled" role="switch" aria-controls="lookup-body" aria-label="Enable Quick Lookup"></label>
   <div id="lookup-body" hidden>
     <div class="lookup-search-row">
-      <input id="lookup-input" type="search" placeholder="Search scientific names…" aria-label="Search scientific names" aria-describedby="lookup-status" autocomplete="off" spellcheck="false" maxlength="100">
+      <input id="lookup-input" type="search" placeholder="Search scientific or common names…" aria-label="Search scientific or common names" aria-describedby="lookup-status" autocomplete="off" spellcheck="false" maxlength="100">
       <button id="lookup-filter-toggle" type="button" aria-controls="lookup-filters" aria-expanded="false">Filter</button>
+      <button id="lookup-saved-toggle" type="button" aria-controls="lookup-saved-panel" aria-expanded="false">Saved</button>
     </div>
+    <div id="lookup-saved-panel" class="lookup-saved-panel" hidden></div>
     <div id="lookup-filters" class="lookup-filters" hidden>
       <label>Environment<select id="lookup-habitat"><option value="all">All fish</option><option value="freshwater">Freshwater</option><option value="brackish">Brackish</option><option value="marine">Marine</option></select></label>
       <label>Rank<select id="lookup-rank"><option value="all">All ranks</option><option value="species">Species only</option><option value="genus">Genus</option><option value="family">Family</option><option value="order">Order</option></select></label>

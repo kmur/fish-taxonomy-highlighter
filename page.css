@@ -62,3 +62,21 @@
 ::highlight(fth-u-higher) { text-decoration: underline dotted #765297 2px; background-color: #76529712; }
 ::highlight(fth-u-review) { text-decoration: underline dotted #c45a0a 2px; background-color: #c45a0a14; }
 [data-fth-managed-badge].fth-badge.fth-leading { margin: 0 .32em 0 0 !important; }
+::highlight(fth-jump) { background-color: #fde047; color: #1e293b; }
+@keyframes fth-badge-pulse {
+  0% { box-shadow: 0 0 0 0 #f59e0bcc !important; transform: scale(1) !important; }
+  35% { box-shadow: 0 0 0 6px #f59e0b80 !important; transform: scale(1.18) !important; }
+  75% { box-shadow: 0 0 0 10px #f59e0b00 !important; transform: scale(1.06) !important; }
+  100% { box-shadow: 0 0 0 0 #f59e0b00 !important; transform: scale(1) !important; }
+}
+[data-fth-managed-badge].fth-badge.fth-pulse {
+  outline: 2px solid #f59e0b !important;
+  outline-offset: 2px !important;
+  animation: fth-badge-pulse 1.1s ease-out !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-fth-managed-badge].fth-badge.fth-pulse {
+    animation: none !important;
+    outline: 3px solid #f59e0b !important;
+  }
+}

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "1.0.5",
+  "release": "1.1.0",
   "audit_complete": true,
   "limitations": [
     "Precautionary Emscripten/musl runtime notices retained for openjpeg.wasm and jbig2.wasm.",
@@ -9,7 +9,8 @@
     "v1.0.2 first-party PDF navigation and side-panel handoff only; v1.0.0 audited vendor artifacts and dataset remain byte-identical. Focused regression passed; native acceptance pending.",
     "v1.0.3 first-party PDF site-permission flow; no vendored dependency, data or manifest permission change. Focused regressions passed; actual Chrome grant persistence remains browser-controlled and native retest pending.",
     "v1.0.4 first-party persistent web-panel scanner recovery only; vendor files, data and permissions unchanged. Focused automated regressions passed; live Chrome acceptance pending.",
-    "v1.0.5 adds a first-party, explicitly enabled visible-sidebar auto-scan mode using existing optional host permissions; no new manifest permissions, vendor, or taxonomy data. Native acceptance pending."
+    "v1.0.5 adds a first-party, explicitly enabled visible-sidebar auto-scan mode using existing optional host permissions; no new manifest permissions, vendor, or taxonomy data. Native acceptance pending.",
+    "v1.1.0 adds first-party UI enhancements (single-site side-panel toggle, synonym headline arrows, dismissible onboarding tip, occurrence jump pulse, checklist copy, local per-document review decisions, local species bookmarks), external provider hook, and FishBase 2026-11-01 English vernacular names (data/vernacular.json, CC BY 4.0); vendored libraries, core taxonomy data/fish.json, and manifest permissions unchanged."
   ],
   "components": [
     {

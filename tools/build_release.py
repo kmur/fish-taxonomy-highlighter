@@ -16,6 +16,11 @@ def verify():
     payload = (ROOT / prov["index"]["path"]).read_bytes()
     assert hashlib.sha256(payload).hexdigest() == prov["index"]["sha256"]
     assert len(payload) == prov["index"]["byte_count"]
+    vern = prov.get("vernacular")
+    if vern:
+        v_bytes = (ROOT / vern["path"]).read_bytes()
+        assert hashlib.sha256(v_bytes).hexdigest() == vern["sha256"]
+        assert len(v_bytes) == vern["byte_count"]
     demo = prov["optional_demo_pack"]
     demo_bytes = (ROOT/demo["path"]).read_bytes()
     assert len(demo_bytes) == demo["byte_count"] and hashlib.sha256(demo_bytes).hexdigest() == demo["sha256"]
@@ -74,7 +79,7 @@ def package_files(production):
         if not p.is_file() or any(x.startswith(".") or x=="__pycache__" for x in rel.parts) or p.suffix in (".pyc",".zip"):
             continue
         # Never bundle an unreviewed user-imported data pack in either ZIP.
-        if rel.parts[0]=="data" and rel.as_posix() not in {"data/fish.json","data/source-creators.txt","data/reference-pack-demo.json","data/reference-pack-code-demo.json"}:
+        if rel.parts[0]=="data" and rel.as_posix() not in {"data/fish.json","data/vernacular.json","data/source-creators.txt","data/reference-pack-demo.json","data/reference-pack-code-demo.json"}:
             continue
         if production:
             if len(rel.parts)==1:

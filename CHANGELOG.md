@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-12-12 (common-name search, bookmarks, review actions & UX polish)
+
+- Quick Lookup adds offline English common-name search powered by FishBase ChecklistBank dataset 1010 (`2026-11-01`, CC BY 4.0) via `data/vernacular.json` (`6,852` entries across `5,360` fish species).
+- Local species bookmarks (`★`/`☆`) and editable personal notes in Quick Lookup and Side Panel cards, stored locally in `chrome.storage.local` with CSV export and clear controls (never touches Chrome browser bookmarks).
+- Per-document `Needs review` **Confirm** / **Dismiss** / **Undo** / **Restore dismissed** controls persisted locally per source URL/PDF (`fthReviewDecisions`), plus 1-click **Copy checklist** in the summary metrics strip.
+- Side Panel UX improvements: 1-click **Always scan this site** single-origin toggle (`panel-site-allow.mjs`), prominent `old name → accepted name` synonym mapping headlines on hover cards and Side Panel cards, dismissible first-run tip, and visual badge/text highlight pulse on **Show ‹ ›** / **Find in text** (`fth-pulse` / `::highlight(fth-jump)`).
+- Added opt-in external reference provider hook (`fthExternalProviders`) for clean future `BasinMap` integration without altering core Catalogue of Life link logic. No new manifest permissions.
+
 ## 1.0.5 — 2026-11-29 (sidebar browsing opt-in)
 
 - FTH-026: expose the persistent sidebar browsing switch directly above Matches. Explicitly request existing optional web access in the toggle gesture, persist the preference and recheck Chrome authority. Cross-site scanning initiates only from the visible panel. Replace the repetitive manual-grant error with friendly setup guidance. Added all nine locale translations. Preserve existing PDF behavior, explicit Off, paused sites, and global auto modes.

@@ -50,7 +50,7 @@ export function selectionLookupText(value) {
 
 // The raw bundled rows are retained only while lookup is open. Additional
 // crosswalks are attached to small result records on demand.
-export function createLookupIndex(source) {
+export function createLookupIndex(source, vernaculars = null) {
   const taxa=source.taxa;
   const fields=source.references?.fields||[];
   const refRows=new Map((source.references?.rows||[]).map(row=>[row[0],row]));
@@ -101,6 +101,9 @@ export function createLookupIndex(source) {
   for(const [written,accepted] of REVIEWED_COMBINATIONS){
     const ids=[...new Set(exactList(rawKey(accepted)).map(i=>entries[i].id).filter(id=>rowRank(id)==="species"&&!(rowFlags(id)&1)))];
     if(ids.length===1&&!exactNames.has(rawKey(written)))add(written,ids[0],"reader_verified_combination");
+  }
+  for(const pair of vernaculars?.names||[]){
+    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular");
   }
   acceptedIds.clear();historicalGenera.clear();
   const variantsOf=entry=>typeof entry.variants==="string"?[entry.variants]:entry.variants;
@@ -162,8 +165,9 @@ export function createLookupIndex(source) {
       const same=key===query;
       const full=key.startsWith(query);
       const abbreviated=wanted.length===2&&tokens.length===2&&wanted[0].length>=1&&tokens[0].startsWith(wanted[0])&&tokens[1].startsWith(wanted[1]);
+      const allTokens=wanted.length>=2&&wanted.every(w=>tokens.some(t=>t.startsWith(w)));
       const tokenMatch=wanted.length===1&&tokens.some(t=>t.startsWith(wanted[0]));
-      if(same||full||abbreviated||tokenMatch){
+      if(same||full||abbreviated||allTokens||tokenMatch){
         const tier=same?(accepted?1:2):full?(accepted?3:4):5;
         const literal=entry.lower.startsWith(q)||tokenized(entry.lower).some(t=>t.startsWith(q))||
           (wanted.length===2&&tokenized(entry.lower).length===2&&tokenized(entry.lower).every((t,i)=>t.startsWith(tokenized(q)[i]||"")));

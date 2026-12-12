@@ -1,7 +1,7 @@
 # Fish Taxonomy Highlighter — Issue log
 
 Companion to [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md) and [QA.md](QA.md).
-Updated 2026-11-29. Local development only; no Cloudflare configuration or public release is implied.
+Updated 2026-12-12. Local development / release prep (`v1.1.0`). Chrome Web Store `v1.0.0` published (`v1.0.5` submitted).
 
 Status meanings: **Open** = unresolved; **Fixed / regression tested** = code and automated tests pass, live verification separately noted; **Verified** = the specified native Chrome test passed.
 

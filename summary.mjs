@@ -7,6 +7,15 @@ import {IUCN_LABELS} from "./reference-filters.mjs";
 import {createGroupFilter} from "./group-filter.mjs";
 import {wireColLink} from "./col-links.mjs";
 import {referencePresentation,renderTaxonExternalLinks} from "./taxon-external-links.mjs";
+import {
+  normalizeDocumentKey,
+  reviewItemKey,
+  formatSpeciesChecklist,
+  loadDocumentDecisions,
+  saveDocumentDecision,
+  clearDocumentDecisions,
+} from "./review-decisions.mjs";
+import {BOOKMARKS_KEY, bookmarkKeyFor, loadBookmarks, toggleBookmark} from "./bookmarks.mjs";
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -58,6 +67,22 @@ export function createSummary(root, callbacks) {
   let current = {state: "idle", hits: [], records: {}};
   let currentFocus = null;
   let currentFilter = null;
+  let reviewDecisions = {};
+  let reviewDocKey = "";
+  let reviewLoadToken = 0;
+  let bookmarksMap = {};
+  if (globalThis.chrome?.storage?.local) {
+    void loadBookmarks(globalThis.chrome).then(bm => {
+      bookmarksMap = bm;
+      if (current.hits?.length) render(current, currentFocus);
+    });
+    globalThis.chrome.storage.onChanged?.addListener((changes, area) => {
+      if (area === "local" && changes[BOOKMARKS_KEY]) {
+        bookmarksMap = changes[BOOKMARKS_KEY].newValue || {};
+        if (current.hits?.length) render(current, currentFocus);
+      }
+    });
+  }
   let packIndex=emptyPackIndex(),packFilter=null,scopePack=null;
   // Highlight scope "AKA only": the list opens on the AKA pack pill.
   const akaPack=()=>packIndex.packs.find(p=>/^aka-kmi/.test(p.pack_id))?.pack_id||null;
@@ -225,6 +250,13 @@ export function createSummary(root, callbacks) {
     if (currentFocus === record.id) box.classList.add("active-card");
     const otherNames = [...entry.written].filter(written => written !== record.name);
     box.append(row);
+    if (otherNames.length) {
+      const map = make("div", "synonym-map");
+      map.dataset.noI18n = "";
+      const tag = record.rank === "species" || record.rank === "genus" ? "i" : "span";
+      map.append(make(tag, "synonym-old", otherNames.join(" · ")), make("span", "synonym-arrow", " → "), make(tag, "synonym-current", record.name));
+      box.append(map);
+    }
     // Mention count sits with the habitat and Red List pills.
     const traits = make("div", "reference-traits");
     traits.append(make("span", "counts", entry.hits.length + (entry.hits.length === 1 ? " mention" : " mentions")));
@@ -277,6 +309,19 @@ export function createSummary(root, callbacks) {
     }
     const links = make("div", "links");
     addLinks(links, record, packIndex,entry.hits);
+    if (record.rank === "species" && globalThis.chrome?.storage?.local) {
+      const bmKey = bookmarkKeyFor(record), isSaved = Boolean(bookmarksMap[bmKey]);
+      const star = action(isSaved ? "★" : "☆", async () => {
+        const res = await toggleBookmark(globalThis.chrome, record);
+        bookmarksMap = res.bookmarks;
+        star.textContent = res.saved ? "★" : "☆";
+        star.setAttribute("aria-pressed", String(res.saved));
+      }, "secondary bookmark-btn");
+      star.title = (globalThis.fthI18n?.t?.("Save species")) ?? "Save species";
+      star.setAttribute("aria-label", star.title);
+      star.setAttribute("aria-pressed", String(isSaved));
+      nav.append(star);
+    }
     const copy=copyMenu(links);if(copy)nav.append(copy);
     row.append(nav);
     box.append(links);
@@ -388,6 +433,20 @@ export function createSummary(root, callbacks) {
       expandedCards.clear();
       exportTools.open=false; // A new source should not inherit an open export drawer.
       previousTitle = current.sourceKey||current.title;
+      const nextDocKey = normalizeDocumentKey(current.sourceKey || current.title);
+      if (nextDocKey !== reviewDocKey) {
+        reviewDocKey = nextDocKey;
+        reviewDecisions = {};
+        const token = ++reviewLoadToken;
+        if (nextDocKey) {
+          void loadDocumentDecisions(globalThis.chrome, nextDocKey).then(loaded => {
+            if (token === reviewLoadToken && nextDocKey === reviewDocKey && Object.keys(loaded).length) {
+              reviewDecisions = loaded;
+              render(current, currentFocus);
+            }
+          });
+        }
+      }
       packFilter=scopePack&&packIndex.packs.some(p=>p.pack_id===scopePack)?scopePack:null;pinned=null;pinnedKeys=null;visibleKeys=new Set(current.visibleKeys||[]);pageNumber=1;occurrences.clear();
     }
     title.textContent = current.title || "";title.title=current.title||"";
@@ -425,10 +484,48 @@ export function createSummary(root, callbacks) {
     const displayedTree = buildTree(displayed.species);
     const fragment = document.createDocumentFragment();
     // One summary line: "100 Species · 127 Mentions · 58 Higher-rank · 2 Review".
+    const pendingReviewCount = summary.review.filter(hit => !reviewDecisions[reviewItemKey(hit)]).length;
     metrics.replaceChildren();
     [[tree.species, "Species"], [tree.mentions, "Mentions"],
-      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"], [summary.review.length, "Review"]]
+      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"], [pendingReviewCount, "Review"]]
       .forEach(([number, label], i) => {if (i) metrics.append(make("span", "sep", "·")); metrics.append(metric(number, label));});
+    const uniqueReviews = new Map();
+    for (const hit of displayed.review) {
+      const itemKey = reviewItemKey(hit);
+      if (!uniqueReviews.has(itemKey)) uniqueReviews.set(itemKey, {itemKey, hit, count: 0});
+      uniqueReviews.get(itemKey).count++;
+    }
+    const pendingReviews = [];
+    const confirmedReviews = [];
+    const dismissedReviews = [];
+    for (const group of uniqueReviews.values()) {
+      const dec = reviewDecisions[group.itemKey];
+      if (dec?.status === "confirmed" && current.records[dec.recordId]) {
+        confirmedReviews.push({...group, record: current.records[dec.recordId]});
+      } else if (dec?.status === "dismissed") {
+        dismissedReviews.push(group);
+      } else {
+        pendingReviews.push(group);
+      }
+    }
+    if (displayed.species.length || confirmedReviews.length) {
+      const copyBtn = action("Copy checklist", async event => {
+        const text = formatSpeciesChecklist(
+          displayed.species,
+          confirmedReviews.map(item => ({record: item.record, written: item.hit.written}))
+        );
+        if (!text) return;
+        const btn = event.target;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = (globalThis.fthI18n?.t?.("Copied")) ?? "Copied";
+        } catch {
+          btn.textContent = (globalThis.fthI18n?.t?.("Copy unavailable")) ?? "Copy unavailable";
+        }
+        setTimeout(() => { btn.textContent = (globalThis.fthI18n?.t?.("Copy checklist")) ?? "Copy checklist"; }, 1500);
+      }, "secondary metrics-copy");
+      metrics.append(copyBtn);
+    }
     metrics.hidden=state==="idle"||state==="error";
     if (currentFilter) {
       fragment.append(make("p", "filter-indicator", currentFilter.mode === "only"
@@ -533,21 +630,28 @@ export function createSummary(root, callbacks) {
         a.record.lineage.length - b.record.lineage.length || a.record.name.localeCompare(b.record.name))) nodes.append(card(entry));
       fragment.append(section("Higher-rank mentions", "Names mentioned independently of a species.", nodes));
     }
-    if (displayed.review.length) {
+    if (pendingReviews.length || confirmedReviews.length || dismissedReviews.length) {
+      const setDecision = async (itemKey, decision) => {
+        if (!decision) delete reviewDecisions[itemKey];
+        else reviewDecisions[itemKey] = decision;
+        render(current, currentFocus);
+        if (reviewDocKey) {
+          await saveDocumentDecision(globalThis.chrome, reviewDocKey, itemKey, decision).catch(() => {});
+        }
+      };
       const nodes = make("div", "tree");
-      const reviews = new Map();
-      for (const hit of displayed.review) {
-        const key = hit.written.replace(/\s+/g, " ") + "|" + hit.ids.join(",");
-        if (!reviews.has(key)) reviews.set(key, {hit, count: 0});
-        reviews.get(key).count++;
-      }
-      for (const {hit, count} of reviews.values()) {
+      for (const {itemKey, hit, count} of pendingReviews) {
         const box = make("div", "species-card review-card");
         const raw=make("strong", "", hit.written.replace(/\s+/g, " ") + " · " + count +
           (callbacks.pageViews && hit.page ? " · page " + hit.page : ""));raw.dataset.noI18n="";
         box.append(raw,make("div", "written", hit.form === "former-genus" ? "Former genus · possible current genera" : hit.review_reason || (hit.ids.length > 1 ? "Multiple possible taxa" : "Provisional or qualified name")));
         const links = make("div", "links");
-        links.append(action("Find in text", () => callbacks.jump(hit.key)));
+        const rowActions = make("div", "review-actions");
+        rowActions.append(
+          action("Find in text", () => callbacks.jump(hit.key)),
+          action("Dismiss", () => void setDecision(itemKey, {status: "dismissed"}), "secondary")
+        );
+        links.append(rowActions);
         const limited=id=>hit.form==="former-genus"&&/^roloffia$/i.test(hit.written.trim())&&current.records[id]?.name==="Epiplatys";
         for (const id of [...hit.ids].sort((a,b)=>Number(limited(a))-Number(limited(b)))) {
           const record = current.records[id];
@@ -555,10 +659,40 @@ export function createSummary(root, callbacks) {
           const candidateName=make("strong","",record.name);candidateName.dataset.noI18n="";candidate.append(candidateName);
           if(limited(id))candidate.append(make("span","written","Limited record"));
           addLinks(candidate, record,emptyPackIndex(),[hit]);
+          candidate.append(action("Confirm", () => void setDecision(itemKey, {status: "confirmed", recordId: id}), "secondary"));
           links.append(candidate);
         }
         box.append(links);
         nodes.append(box);
+      }
+      if (confirmedReviews.length) {
+        const confirmedBox = make("div", "review-confirmed");
+        confirmedBox.append(make("p", "section-note", "Confirmed in this document"));
+        for (const {itemKey, hit, record} of confirmedReviews) {
+          const box = make("div", "species-card review-card");
+          const row = make("div", "review-actions");
+          const titleEl = make("strong", "", record.name); titleEl.dataset.noI18n = "";
+          row.append(titleEl, action("Undo", () => void setDecision(itemKey, null), "secondary"));
+          const orig = make("div", "written", "Matched as " + hit.written.replace(/\s+/g, " "));
+          const links = make("div", "links");
+          links.append(action("Find in text", () => callbacks.jump(hit.key)));
+          addLinks(links, record, emptyPackIndex(), [hit]);
+          box.append(row, orig, links);
+          confirmedBox.append(box);
+        }
+        nodes.append(confirmedBox);
+      }
+      if (dismissedReviews.length) {
+        const restoreBtn = action(
+          ((globalThis.fthI18n?.t?.("Restore dismissed ({n})", {n: dismissedReviews.length})) ?? ("Restore dismissed (" + dismissedReviews.length + ")")),
+          async () => {
+            for (const item of dismissedReviews) delete reviewDecisions[item.itemKey];
+            render(current, currentFocus);
+            if (reviewDocKey) await clearDocumentDecisions(globalThis.chrome, reviewDocKey, "dismissed").catch(() => {});
+          },
+          "secondary review-restore"
+        );
+        nodes.append(restoreBtn);
       }
       fragment.append(section("Needs review", "These mentions are outside the confirmed species totals.", nodes));
     }

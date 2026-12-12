@@ -11,6 +11,7 @@
   <div class="panel-auto-scan" id="panel-auto-row" hidden>
     <label class="quick-switch"><input type="checkbox" id="switch-panel-auto" role="switch" aria-describedby="panel-auto-help"><span>Auto-scan while sidebar is open</span></label>
     <small id="panel-auto-help">Allow access to all websites once. New pages are scanned only while the sidebar is open.</small>
+    <div class="panel-site-allow" id="panel-site-row" hidden><button type="button" id="panel-allow-site" class="secondary" aria-pressed="false">Always scan this site</button><code id="panel-site-host" data-no-i18n></code></div>
   </div>
   <div class="segments panel-views" role="group" aria-label="Panel view">
     <button id="panel-matches" aria-pressed="true">Matches</button>
@@ -24,6 +25,10 @@
   </div>
   <p id="panel-status" class="notice" role="status" hidden></p>
   <p id="panel-crowded" class="crowded-note" hidden><span id="panel-crowded-text"></span> <button type="button" id="panel-show-badges" class="text-button">Show badges</button></p>
+</div>
+<div id="panel-welcome" class="welcome-tip" hidden>
+  <p>Use Scan this page once, Always scan this site for one domain, or Auto-scan while sidebar is open as you browse.</p>
+  <button type="button" id="panel-welcome-dismiss" class="secondary">Got it</button>
 </div>
 <main id="summary" class="summary"></main>
 <section id="pdf-panel-tools" class="pdf-panel-tools" hidden>

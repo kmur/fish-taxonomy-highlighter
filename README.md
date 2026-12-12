@@ -1,4 +1,11 @@
-# Fish Taxonomy Highlighter — v1.0.5
+# Fish Taxonomy Highlighter — v1.1.0
+
+## v1.1.0 — common-name search, local bookmarks, review actions & UX polish
+
+- **Common-name search:** Quick Lookup now indexes `6,852` FishBase English vernacular names (`5,360` species, CC BY 4.0, `data/vernacular.json`) alongside Catalogue of Life scientific names and synonyms.
+- **Local species bookmarks & notes:** Save species (`★`/`☆`) from Side Panel or Quick Lookup cards with editable personal notes, CSV export, and clear controls stored strictly in `chrome.storage.local`.
+- **Actionable per-document review & checklist:** Confirm or dismiss `Needs review` candidates locally per page/PDF (`fthReviewDecisions`), undo/restore at any time, and copy a deduplicated species checklist in one click.
+- **Side Panel & jump UX:** Added 1-click single-site **Always scan this site** opt-in, clear `old name → current name` synonym lines on cards, dismissible first-run tip, visual occurrence jump pulse, and an external provider hook for future distribution-map links.
 
 ## v1.0.5 — scan while the sidebar is open
 
@@ -15,6 +22,9 @@
 
 
 A Chrome browser extension for identifying scientific fish names in webpages and readable PDFs. Matches are summarized by order, family, genus and species using the Catalogue of Life taxonomic hierarchy.
+
+- **Chrome Web Store:** https://chromewebstore.google.com/detail/fish-taxonomy-highlighter/keeaclfhfkembbiknmfgieingaikolkk
+- **Privacy Policy:** https://kmur.github.io/fish-taxonomy-highlighter/PRIVACY.html
 
 ## v1.0.3 — one-click PDF opening and site access
 

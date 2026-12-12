@@ -1,6 +1,6 @@
 # Fish Taxonomy Highlighter — Development Roadmap
 
-Updated 2026-11-29. Current local hotfix: v1.0.5 (sidebar browsing opt-in); published source baseline v1.0.0. Native hotfix acceptance pending.
+Updated 2026-12-12. Current release candidate: v1.1.0 (common-name search, local bookmarks, per-document review decisions & UX polish); Chrome Web Store `v1.0.0` published (`v1.0.5` submitted).
 Status: **v0.11.0–v0.11.4.2 and v0.11.6–v0.11.7 implemented locally; 0.11.8–0.11.9.1 local release candidates prepared; first public standalone release remains the priority. Hosting and submission remain pending.** This document does not authorize public
 dataset redistribution, hosting changes, store submission, or publication.
 
