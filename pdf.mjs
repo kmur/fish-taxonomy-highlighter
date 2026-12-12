@@ -595,6 +595,7 @@ async function openPdf(sourceBytes, filename) {
   $("pages").replaceChildren();
   $("pdf-scroll").scrollTop=0;outlinePages=[];$("pdf-bookmarks").hidden=true;$("pdf-bookmark-list").replaceChildren();
   $("pdf-empty").hidden = true;
+  showPdfLoading("Opening PDF…", filename);
   $("export").disabled = true;
   data = {state: "scanning", hits: [], records: {}, title: filename};
   document.title = filename + " · Fish Taxonomy";
@@ -623,7 +624,7 @@ async function openPdf(sourceBytes, filename) {
       const page = await pdf.getPage(number);
       if (active !== token) return;
       const entry = addPage(page, number);
-      if(number===1){await ensureRendered(entry);if(active!==token)return;}
+      if(number===1){await ensureRendered(entry);if(active!==token)return;hidePdfLoading(false);}
       const content = await page.getTextContent();
       if (active !== token) return;
       const extracted=extractText(content,entry.viewport);
@@ -657,6 +658,7 @@ async function openPdf(sourceBytes, filename) {
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     if (active !== token) return;
+    hidePdfLoading(false);
     data.state = "ready";
     pdfReady=true;
     data.note = textCharacters ? "" : "This PDF has no readable text layer. Use an OCR-processed copy.";
@@ -673,6 +675,7 @@ async function openPdf(sourceBytes, filename) {
     }
     data.state = "error";
     data.error = error.message;
+    hidePdfLoading(true);
     updateSummary();
     showStatus("Unable to open or scan the PDF: " + error.message, true);
   }
@@ -729,14 +732,50 @@ async function rescanPdf() {
   }
 }
 
+function formatMb(size) {
+  return (size / 1048576).toFixed(1) + " MB";
+}
+function showPdfLoading(title, detail, progress = null) {
+  const tr = key => globalThis.fthI18n?.t?.(key) ?? key;
+  $("pdf-empty").hidden = true;
+  $("pdf-loading").hidden = false;
+  $("pdf-loading-title").textContent = tr(title);
+  const info = $("pdf-loading-detail");
+  if (detail && (detail === "Preparing document…" || detail === "Reading local PDF…")) {
+    delete info.dataset.noI18n;
+    info.textContent = tr(detail);
+  } else {
+    info.dataset.noI18n = "";
+    info.textContent = detail || "";
+  }
+  const bar = $("pdf-loading-progress");
+  if (progress && progress.total > 0) {
+    bar.max = progress.total;
+    bar.value = Math.min(progress.loaded, progress.total);
+  } else {
+    bar.removeAttribute("value");
+    bar.removeAttribute("max");
+  }
+}
+function hidePdfLoading(restoreEmptyIfNone = false) {
+  $("pdf-loading").hidden = true;
+  if (restoreEmptyIfNone && !pages.length) $("pdf-empty").hidden = false;
+}
+
 async function loadLocal(file) {
   if (!file) return;
   const request = ++openRequest;
   showStatus("Reading " + file.name + "…");
+  showPdfLoading("Opening PDF…", file.name);
   try {
     const contents = new Uint8Array(await file.arrayBuffer());
     if (request === openRequest) await openPdf(contents, file.name);
-  } catch (error) { showStatus(error.message, true); }
+  } catch (error) {
+    if (request === openRequest) {
+      hidePdfLoading(true);
+      showStatus(error.message, true);
+    }
+  }
 }
 
 const pdfAccess=createPdfAccessState(chrome);
@@ -753,16 +792,38 @@ async function loadWebPdf(raw, requestAccess=false) {
       showStatus(requestAccess?"Site access was declined. Open a local copy instead.":"Choose Open to grant access to this PDF site.",requestAccess);
       return;
     }
+    const filename=decodeURIComponent(url.pathname.split("/").pop()||"document.pdf");
     showStatus("Downloading PDF…");
+    showPdfLoading("Downloading PDF…",filename);
     const response=await fetch(url.href,{credentials:"omit",redirect:"error"});
     if(!response.ok)throw new Error("HTTP "+response.status);
-    const filename=decodeURIComponent(url.pathname.split("/").pop()||"document.pdf");
-    const contents=new Uint8Array(await response.arrayBuffer());
+    let contents;
+    if(response.body?.getReader){
+      const total=Number(response.headers.get("content-length"))||0;
+      const reader=response.body.getReader();
+      const chunks=[];
+      let loaded=0;
+      while(true){
+        const {done,value}=await reader.read();
+        if(request!==openRequest){await reader.cancel().catch(()=>{});return;}
+        if(done)break;
+        chunks.push(value);
+        loaded+=value.byteLength;
+        const sizeLabel=total>0?formatMb(loaded)+" / "+formatMb(total):formatMb(loaded);
+        showPdfLoading("Downloading PDF…",filename+" · "+sizeLabel,total>0?{loaded,total}:null);
+      }
+      contents=new Uint8Array(loaded);
+      let offset=0;
+      for(const chunk of chunks){contents.set(chunk,offset);offset+=chunk.byteLength;}
+    }else{
+      contents=new Uint8Array(await response.arrayBuffer());
+    }
     if(request!==openRequest)return;
     $("web-form").hidden=true;
     await openPdf(contents,filename);
   }catch(error){
     if(request!==openRequest)return;
+    hidePdfLoading(true);
     pdfAccess.invalidate();
     $("web-form").hidden=false;
     showStatus("Unable to open the URL: "+error.message+". You can download the PDF and open the local copy.",true);
@@ -1071,11 +1132,13 @@ const incoming=parameters.get("url");
 if(incoming){$("url").value=incoming;void loadWebPdf(incoming,false);}
 else if(parameters.get("local")){
   // A file chosen with Open local PDF in the side panel.
+  showPdfLoading("Opening PDF…","Reading local PDF…");
   void takeLocalPdf(parameters.get("local")).then(file=>{
     history.replaceState(null,"",location.pathname);
-    if(file){const request=++openRequest;showStatus("Reading "+file.name+"…");return openPdf(file.bytes instanceof Uint8Array?file.bytes:new Uint8Array(file.bytes),file.name).catch(error=>{if(request===openRequest)showStatus(error.message,true);});}
+    if(file){const request=++openRequest;showStatus("Reading "+file.name+"…");showPdfLoading("Opening PDF…",file.name);return openPdf(file.bytes instanceof Uint8Array?file.bytes:new Uint8Array(file.bytes),file.name).catch(error=>{if(request===openRequest){hidePdfLoading(true);showStatus(error.message,true);}});}
+    hidePdfLoading(true);
     showStatus("That file is no longer available. Choose Open local PDF.",true);
-  }).catch(error=>showStatus(error.message,true));
+  }).catch(error=>{hidePdfLoading(true);showStatus(error.message,true);});
 }
 else if(parameters.get("open")==="url"){$("web-form").hidden=false;$("url").focus();}
 

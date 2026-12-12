@@ -178,3 +178,69 @@ button.pdf-badge { border: 0; cursor: pointer; margin: 0; }
   #pdf-more .pdf-options-menu {left:auto;right:0}
   .ocr-more .ocr-actions {left:0;right:auto}
 }
+
+.pdf-loading-card { display: grid; gap: 10px; justify-items: center; }
+.pdf-loading-card[hidden] { display: none !important; }
+.pdf-loading-card h2, .pdf-loading-card p { margin: 0; }
+.pdf-loading-card progress { width: 100%; height: 8px; accent-color: var(--pdf-accent, #2463b4); border-radius: 99px; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pdf-bg: #0f172a; --pdf-drag-bg: #1e293b; --pdf-sidebar-bg: #111827; --pdf-surface: #182232; --pdf-surface-2: #1f2b3d;
+  --pdf-border: #2d3c52; --pdf-text: #e2e8f0; --pdf-muted: #94a3b8; --pdf-hover-bg: #26354d; --pdf-link: #93c5fd; --pdf-accent: #5a9ef2;
+  --pdf-status-bg: #17253b; --pdf-status-border: #2d3c52; --pdf-status-text: #dbeafe;
+  --pdf-err-bg: #362210; --pdf-err-border: #69441f; --pdf-err-text: #fde68a;
+  --pdf-drop-border: #334e73; --pdf-count-bg: #1e314d; --pdf-count-text: #bfdbfe;
+  --pdf-warn-bg: #2d230f; --pdf-warn-border: #69501d; --pdf-warn-text: #fde68a;
+  --pdf-render-notice-text: #cbd5e1; --pdf-render-warn-bg: #332510; --pdf-render-warn-border: #7c5619;
+  --pdf-preview-bg: #1e2d44; --pdf-preview-border: #334e73; --pdf-preview-text: #dbeafe;
+  --pdf-hover-border: #60a5fa; --pdf-hover-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --pdf-bg: #0f172a; --pdf-drag-bg: #1e293b; --pdf-sidebar-bg: #111827; --pdf-surface: #182232; --pdf-surface-2: #1f2b3d;
+    --pdf-border: #2d3c52; --pdf-text: #e2e8f0; --pdf-muted: #94a3b8; --pdf-hover-bg: #26354d; --pdf-link: #93c5fd; --pdf-accent: #5a9ef2;
+    --pdf-status-bg: #17253b; --pdf-status-border: #2d3c52; --pdf-status-text: #dbeafe;
+    --pdf-err-bg: #362210; --pdf-err-border: #69441f; --pdf-err-text: #fde68a;
+    --pdf-drop-border: #334e73; --pdf-count-bg: #1e314d; --pdf-count-text: #bfdbfe;
+    --pdf-warn-bg: #2d230f; --pdf-warn-border: #69501d; --pdf-warn-text: #fde68a;
+    --pdf-render-notice-text: #cbd5e1; --pdf-render-warn-bg: #332510; --pdf-render-warn-border: #7c5619;
+    --pdf-preview-bg: #1e2d44; --pdf-preview-border: #334e73; --pdf-preview-text: #dbeafe;
+    --pdf-hover-border: #60a5fa; --pdf-hover-text: #ffffff;
+  }
+}
+
+.pdf-viewer, .pdf-scroll { background: var(--pdf-bg, #d1dce7); }
+.pdf-viewer { color: var(--pdf-text, inherit); }
+.pdf-scroll.dragging { background: var(--pdf-drag-bg, #c3d9f6); }
+.pdf-sidebar { background: var(--pdf-sidebar-bg, #f8fafc); border-color: var(--pdf-border, #c2cfdf); color: var(--pdf-text, inherit); }
+.pdf-sidebar header h2 { color: var(--pdf-text, inherit); }
+.pdf-sidebar header button { color: var(--pdf-muted, #65788e); }
+.pdf-sidebar header button:hover { color: var(--pdf-text, inherit); background: var(--pdf-surface-2, #eef4fb); }
+#pdf-bookmarks { color: var(--pdf-muted, #526780); }
+#pdf-bookmark-list { background: var(--pdf-surface-2, #fff); color: var(--pdf-text, inherit); border-color: var(--pdf-border, var(--line)); }
+#web-form { background: var(--pdf-surface, #f8fafc); border-bottom-color: var(--pdf-border, var(--line)); color: var(--pdf-text, inherit); }
+#web-form input { background: var(--pdf-surface-2, #fff); color: var(--pdf-text, inherit); border-color: var(--pdf-border, var(--line)); }
+.pdf-status { background: var(--pdf-status-bg, #e8f0fb); border-bottom-color: var(--pdf-status-border, #c6d7ee); color: var(--pdf-status-text, inherit); }
+.pdf-status.error { background: var(--pdf-err-bg, #fff2de); border-bottom-color: var(--pdf-err-border, #c6d7ee); color: var(--pdf-err-text, inherit); }
+.drop-area { background: var(--pdf-surface, #f7f9fc); border-color: var(--pdf-drop-border, #a0b3ca); color: var(--pdf-text, inherit); }
+.pdf-number { color: var(--pdf-muted, #526780); }
+.page-count { background: var(--pdf-count-bg, #edf4fe); color: var(--pdf-count-text, #245895); }
+.pdf-crowded-note { background: var(--pdf-warn-bg, #fff7e0); border-color: var(--pdf-warn-border, #ecd28a); color: var(--pdf-warn-text, #526780); }
+.render-notice { background: var(--pdf-surface, #fff); color: var(--pdf-render-notice-text, #62758f); }
+.render-notice.render-warning { background: var(--pdf-render-warn-bg, #fff2de); border-color: var(--pdf-render-warn-border, #e4b971); color: var(--pdf-warn-text, inherit); }
+.pdf-options-menu { background: var(--pdf-surface, #fff); border-color: var(--pdf-border, #c7d5e7); color: var(--pdf-text, #192c42); }
+.pdf-options-menu .ocr-mode-label, .pdf-options-menu .ocr-mode-label select, .pdf-options-menu .pdf-code-switch { color: var(--pdf-text, #192c42); }
+.pdf-options-menu .ocr-mode-label select, .pdf-options-menu select { background: var(--pdf-surface-2, #f5f8fc); color: var(--pdf-text, #192c42); border-color: var(--pdf-border, #c7d5e7); }
+.pdf-options-menu button { background: var(--pdf-surface-2, #f4f7fa); color: var(--pdf-text, #192c42); border-color: var(--pdf-border, var(--line)); }
+.pdf-options-menu button:hover:not(:disabled) { background: var(--pdf-hover-bg, #e5edf7); color: var(--pdf-hover-text, #16324d); border-color: var(--pdf-hover-border, #94b4d6); }
+.pdf-options-menu .fth-header-nav a { color: var(--pdf-link, #235894); }
+.ocr-tools { background: var(--pdf-surface, #f4f8fd); border-bottom-color: var(--pdf-border, #b9cade); color: var(--pdf-text, inherit); }
+.ocr-tools input { background: var(--pdf-surface-2, #fff); color: var(--pdf-text, inherit); border-color: var(--pdf-border, #b8c9dc); }
+.ocr-tools p { color: var(--pdf-muted, #526780); }
+.ocr-more > summary, .ocr-more .ocr-actions { background: var(--pdf-surface-2, #fff); color: var(--pdf-text, inherit); border-color: var(--pdf-border, var(--line)); }
+.pdf-export-dialog { background: var(--pdf-surface, #fff); border-color: var(--pdf-border, #b9cbe0); color: var(--pdf-text, #192c42); }
+.pdf-export-preview { background: var(--pdf-preview-bg, #edf4fc); border-color: var(--pdf-preview-border, #c8d8eb); color: var(--pdf-preview-text, inherit); }
+#pdf-export-form select, .pdf-export-range input { background: var(--pdf-surface-2, #fff); color: var(--pdf-text, inherit); border-color: var(--pdf-border, var(--line)); }
+#export-advanced { border-color: var(--pdf-border, var(--line)); }

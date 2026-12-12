@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Murch
     given-names: Ken
-version: 1.1.0
+version: 1.1.1
 date-released: 2026-12-12
 license: MIT
 repository-code: "https://github.com/kmur/fish-taxonomy-highlighter"

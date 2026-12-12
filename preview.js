@@ -1,40 +1,79 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 11) return;
-  globalThis.fthPreviewVersion = 11;
+  if (globalThis.fthPreviewVersion === 12) return;
+  globalThis.fthPreviewVersion = 12;
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
-      font-family: system-ui, sans-serif !important; pointer-events: auto; }
+      font-family: system-ui, sans-serif !important; pointer-events: auto;
+      --bg: #ffffff; --text: #14243a; --border: #9fb4cc; --shadow: #00000040;
+      --rank: #245895; --syn: #334155; --syn-old: #92400e; --syn-arrow: #2463b4; --syn-cur: #14243a;
+      --muted: #45586e; --line: #d7e1ec; --link: #1b58a5;
+      --ref-bg: #eef4fb; --ref-border: #b9cce2; --ref-text: #1f4f8a;
+      --trait-bg: #f1f5fa; --trait-border: #c3d1e1; --trait-text: #14243a;
+      --threat-bg: #fbe6e9; --threat-border: #d99aa4; --threat-text: #7a1f2c;
+      --aka-bg: #e4f4ea; --aka-border: #9fd0b2; --aka-text: #145c36;
+      --copy-text: #2f4a68; --copy-border: #a8bbd1; --split-line: #d7e1ec;
+      --bm-bg: #f8fafc; --bm-border: #cbd5e1; --bm-text: #475569;
+      --bm-on-bg: #fefce8; --bm-on-border: #eab308; --bm-on-text: #b45309; }
+    :host([data-theme="dark"]) {
+      --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
+      --rank: #a6cbff; --syn: #dbeafe; --syn-old: #fde68a; --syn-arrow: #93c5fd; --syn-cur: #f4f8ff;
+      --muted: #c5d4e9; --line: #405777; --link: #a9d1ff;
+      --ref-bg: #283e5c; --ref-border: #496586; --ref-text: #c4dfff;
+      --trait-bg: #243b55; --trait-border: #516a89; --trait-text: #f4f8ff;
+      --threat-bg: #6d2934; --threat-border: #b96b77; --threat-text: #f4f8ff;
+      --aka-bg: #244b38; --aka-border: #4b8461; --aka-text: #d7fce3;
+      --copy-text: #dbe8f7; --copy-border: #496586; --split-line: #40577740;
+      --bm-bg: #243b55; --bm-border: #496586; --bm-text: #cbd5e1;
+      --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047; }
+    @media (prefers-color-scheme: dark) {
+      :host(:not([data-theme="light"])) {
+        --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
+        --rank: #a6cbff; --syn: #dbeafe; --syn-old: #fde68a; --syn-arrow: #93c5fd; --syn-cur: #f4f8ff;
+        --muted: #c5d4e9; --line: #405777; --link: #a9d1ff;
+        --ref-bg: #283e5c; --ref-border: #496586; --ref-text: #c4dfff;
+        --trait-bg: #243b55; --trait-border: #516a89; --trait-text: #f4f8ff;
+        --threat-bg: #6d2934; --threat-border: #b96b77; --threat-text: #f4f8ff;
+        --aka-bg: #244b38; --aka-border: #4b8461; --aka-text: #d7fce3;
+        --copy-text: #dbe8f7; --copy-border: #496586; --split-line: #40577740;
+        --bm-bg: #243b55; --bm-border: #496586; --bm-text: #cbd5e1;
+        --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047; }
+    }
     :host([hidden]) { display: none !important; }
     .card { box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 20px));
-      max-height: min(440px, calc(100vh - 20px)); overflow: auto; padding: 11px 13px; color: #f4f8ff;
-      background: #162741; border: 1px solid #3a5578; border-radius: 9px; 
-      font: 12px/1.4 system-ui, sans-serif; box-shadow: 0 7px 24px #14243f60; }
-    .rank { color: #a6cbff; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+      max-height: min(440px, calc(100vh - 20px)); overflow: auto; padding: 11px 13px; color: var(--text);
+      background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
+      font: 12px/1.4 system-ui, sans-serif; box-shadow: 0 7px 24px var(--shadow); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .rank { color: var(--rank); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .bookmark-btn { appearance: none; background: var(--bm-bg); color: var(--bm-text); border: 1px solid var(--bm-border);
+      border-radius: 5px; font: inherit; font-size: 12px; line-height: 1.1; padding: 2px 6px; cursor: pointer; flex: 0 0 auto; }
+    .bookmark-btn[aria-pressed="true"] { background: var(--bm-on-bg); border-color: var(--bm-on-border); color: var(--bm-on-text); }
     .name { font-size: 14px; font-weight: 650; margin: 3px 0 4px; overflow-wrap: anywhere; }
-    .synonym-map { margin: 2px 0 4px; font-size: 12px; color: #dbeafe; overflow-wrap: anywhere; }
-    .synonym-map .synonym-old { color: #fde68a; }
-    .synonym-map .synonym-arrow { color: #93c5fd; font-weight: 700; }
-    .synonym-map .synonym-current { color: #f4f8ff; font-weight: 650; }
-    .written, .lineage { color: #c5d4e9; margin-top: 3px; overflow-wrap: anywhere; }
-    .links { display: grid; gap: 5px; margin-top: 8px; padding-top: 7px; border-top: 1px solid #405777; }
-    a { color: #a9d1ff; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+    .synonym-map { margin: 2px 0 4px; font-size: 12px; color: var(--syn); overflow-wrap: anywhere; }
+    .synonym-map .synonym-old { color: var(--syn-old); }
+    .synonym-map .synonym-arrow { color: var(--syn-arrow); font-weight: 700; }
+    .synonym-map .synonym-current { color: var(--syn-cur); font-weight: 650; }
+    .written, .lineage { color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+    .links { display: grid; gap: 5px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
+    a { color: var(--link); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
     a:hover, a:focus-visible { text-decoration: underline; }
     [aria-busy="true"] { opacity: .6; }
     .reference-pills { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
-    .reference { display: inline-block; padding: 4px 8px; background: #283e5c; border: 1px solid #496586;
-      border-radius: 6px; color: #c4dfff; font: 600 12px/1.4 system-ui,sans-serif; cursor: pointer; }
+    .reference { display: inline-block; padding: 4px 8px; background: var(--ref-bg); border: 1px solid var(--ref-border);
+      border-radius: 6px; color: var(--ref-text); font: 600 12px/1.4 system-ui,sans-serif; cursor: pointer; }
     .trait-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-    .trait { border: 1px solid #516a89; border-radius: 5px; font-size: 11px; padding: 2px 5px; background: #243b55; }
-    .trait.threatened { background: #6d2934; border-color: #b96b77; }
-    .primary { background: #2463b4; border-color: #497fcd; color: white; }
+    .trait { border: 1px solid var(--trait-border); border-radius: 5px; font-size: 11px; padding: 2px 5px;
+      background: var(--trait-bg); color: var(--trait-text); }
+    .trait.threatened { background: var(--threat-bg); border-color: var(--threat-border); color: var(--threat-text); }
+    .primary { background: #2463b4; border-color: #2463b4; color: white; }
     .primary[data-source-key^="pack:"] { border-color:#f5b841; }
-    .reference.aka-reference {background:#244b38;border-color:#4b8461;color:#d7fce3;}
-    .reference.aka-reference.primary {background:#187647;border-color:#53b67b;color:#fff;}
-    .reference.copy-link {background:transparent;border-style:dashed;color:#dbe8f7;}
+    .reference.aka-reference {background:var(--aka-bg);border-color:var(--aka-border);color:var(--aka-text);}
+    .reference.aka-reference.primary {background:#187647;border-color:#187647;color:#fff;}
+    .reference.copy-link {background:transparent;border-style:dashed;color:var(--copy-text);border-color:var(--copy-border);}
     .card.split-card {max-height:min(360px,calc(100vh - 20px));}
     .split-links {gap:3px;margin-top:5px;padding-top:5px;}
-    .split-candidate {display:grid;gap:2px;padding:3px 0;border-bottom:1px solid #40577740;}
+    .split-candidate {display:grid;gap:2px;padding:3px 0;border-bottom:1px solid var(--split-line);}
     .split-candidate .candidate-name {font-weight:650;margin:0;font-size:12px;}
     .split-candidate .reference-pills {gap:3px;}
     .split-candidate .reference {font-size:11px;padding:1px 5px;}
@@ -43,26 +82,6 @@
     /* Invisible strip over the gap between badge and card: moving towards
        a link in the card does not close it. */
     .bridge { position: absolute; left: 0; right: 0; height: 14px; }
-    /* Strong contrast both ways: a dark card on light screens, a light card
-       when the computer is in dark mode. */
-    @media (prefers-color-scheme: dark) {
-      .card { color: #14243a; background: #ffffff; border-color: #9fb4cc; box-shadow: 0 7px 24px #00000080; }
-      .rank { color: #245895; }
-      .synonym-map { color: #334155; }
-      .synonym-map .synonym-old { color: #92400e; }
-      .synonym-map .synonym-arrow { color: #2463b4; }
-      .synonym-map .synonym-current { color: #14243a; }
-      .written, .lineage { color: #45586e; }
-      .links { border-top-color: #d7e1ec; }
-      a { color: #1b58a5; }
-      .reference { background: #eef4fb; border-color: #b9cce2; color: #1f4f8a; }
-      .trait { background: #f1f5fa; border-color: #c3d1e1; }
-      .trait.threatened { background: #fbe6e9; border-color: #d99aa4; color: #7a1f2c; }
-      .primary { background: #2463b4; border-color: #2463b4; color: #fff; }
-      .reference.aka-reference { background: #e4f4ea; border-color: #9fd0b2; color: #145c36; }
-      .reference.aka-reference.primary { background: #187647; border-color: #187647; color: #fff; }
-      .reference.copy-link { color: #2f4a68; border-color: #a8bbd1; }
-    }
   `;
 
   function element(tag, className, value) {
@@ -193,6 +212,37 @@
     const bridge = element("div", "bridge");
     shadow.append(bridge, card);
     globalThis.fthI18n?.observe(shadow);
+    let bookmarksMap = {};
+    const bookmarkKey = rec => {
+      if (!rec) return "";
+      const col = typeof rec.col_id === "string" ? rec.col_id.trim() : "";
+      if (col) return "col:" + col;
+      const nm = String(rec.accepted_name || rec.name || "").trim();
+      return nm ? "name:" + nm.toLowerCase() : "";
+    };
+    const applyTheme = v => {
+      if (v === "light" || v === "dark") host.dataset.theme = v;
+      else delete host.dataset.theme;
+    };
+    try {
+      const storage = globalThis.chrome?.storage;
+      if (storage?.local) {
+        void storage.local.get(["uiTheme", "fthBookmarks"]).then(res => {
+          applyTheme(res?.uiTheme);
+          if (res?.fthBookmarks && typeof res.fthBookmarks === "object" && !Array.isArray(res.fthBookmarks)) {
+            bookmarksMap = {...res.fthBookmarks};
+          }
+        }).catch(() => {});
+        storage.onChanged?.addListener((changes, area) => {
+          if (area !== "local") return;
+          if (changes.uiTheme) applyTheme(changes.uiTheme.newValue);
+          if (changes.fthBookmarks) {
+            const nv = changes.fthBookmarks.newValue;
+            bookmarksMap = nv && typeof nv === "object" && !Array.isArray(nv) ? {...nv} : {};
+          }
+        });
+      }
+    } catch {}
     // Mount before scanning, outside the observed document body.
     document.documentElement.append(host);
     let active = null;
@@ -233,7 +283,53 @@
           element("div", "written", hit.form === "former-genus" ? "Possible current genera" : hit.review_reason || "Possible taxonomic match" + (candidates.length > 1 ? "es" : "")));
         if (hit.code) fragment.append(element("div", "written", "Code " + hit.code + " matches more than one species. Choose one below."));
       } else {
-        fragment.append(element("div", "rank", first.provider_only ? "AKA record" : "Accepted " + first.rank),
+        const head = element("div", "card-head");
+        head.append(element("div", "rank", first.provider_only ? "AKA record" : "Accepted " + first.rank));
+        if (first.rank === "species" && globalThis.chrome?.storage?.local) {
+          const bmKey = bookmarkKey(first);
+          if (bmKey) {
+            const isSaved = Boolean(bookmarksMap[bmKey]);
+            const star = element("button", "bookmark-btn", isSaved ? "★" : "☆");
+            star.type = "button";
+            star.setAttribute("aria-pressed", String(isSaved));
+            star.title = globalThis.fthI18n?.t?.("Save species") || "Save species";
+            star.setAttribute("aria-label", star.title);
+            star.addEventListener("click", async () => {
+              const all = {...bookmarksMap};
+              let saved = false;
+              if (all[bmKey]) {
+                delete all[bmKey];
+              } else {
+                const family = Array.isArray(first.lineage) ? first.lineage.find(n => n.rank === "family")?.name || "" : first.family || "";
+                const colUrl = first.col || (first.col_id ? "https://www.catalogueoflife.org/data/taxon/" + encodeURIComponent(first.col_id) : "");
+                all[bmKey] = {
+                  key: bmKey,
+                  name: String(first.accepted_name || first.name || "").trim(),
+                  rank: first.rank || "species",
+                  col_id: first.col_id || "",
+                  col: colUrl,
+                  family,
+                  iucn: first.iucn_category || "",
+                  environment: first.environment_text || "",
+                  note: "",
+                  savedAt: Date.now()
+                };
+                const keys = Object.keys(all);
+                if (keys.length > 500) {
+                  keys.sort((a, b) => (all[b]?.savedAt || 0) - (all[a]?.savedAt || 0));
+                  for (const stale of keys.slice(500)) delete all[stale];
+                }
+                saved = true;
+              }
+              bookmarksMap = all;
+              star.textContent = saved ? "★" : "☆";
+              star.setAttribute("aria-pressed", String(saved));
+              await chrome.storage.local.set({fthBookmarks: all}).catch(() => {});
+            });
+            head.append(star);
+          }
+        }
+        fragment.append(head,
           element(first.rank === "species" || first.rank === "genus" ? "i" : "div", "name", first.name + (first.extinct ? " †" : "")));
         const writtenClean = hit.written.replace(/\s+/g, " ").trim();
         if (!first.provider_only && writtenClean && writtenClean !== first.name) {

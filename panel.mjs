@@ -12,13 +12,15 @@ import {panelTabKind,canScanPanelTab,paintPanelActions,createPanelScanFlow} from
 import {createWebPanelResume} from "./panel-web-resume.mjs";
 import {PANEL_AUTO_SCAN,panelAutoScanEnabled,setPanelAutoScanFromClick} from "./panel-auto-scan.mjs";
 import {siteHostForUrl,isSiteAutoEnabled,toggleSiteAutoFromClick} from "./panel-site-allow.mjs";
+import {normalizeDisplay} from "./taxonomy.mjs";
 const WELCOME_DISMISSED="fthWelcomeDismissed";
 const $=id=>document.getElementById(id);
 let activeUrl="",view="matches",controlsKey="",activeWindow,readerMode=false;
 let activeTab,tabKind="none",documentGeneration=0,activeLoading=false;
 let pdfStatusBusy=false,pdfOpening=false,statusText="";
 let panelAutoOn=false,panelAutoBusy=false,autoRevision=0;
-let siteAutoOn=false,siteAutoBusy=false,siteRevision=0,welcomeDismissed=true;
+let siteAutoOn=false,siteAutoBusy=false,siteRevision=0,welcomeDismissed=true,currentPageState="idle";
+let display=normalizeDisplay();
 const pdfAccess=createPdfAccessState(chrome);
 const frame=$("panel-control-frame");
 function showStatus(message,error=false){
@@ -32,7 +34,8 @@ function showStatus(message,error=false){
 function paintPanelAuto(){
   const row=$("panel-auto-row"),input=$("switch-panel-auto");
   row.hidden=!canScanPanelTab(tabKind);
-  row.dataset.enabled=String(panelAutoOn);
+  row.dataset.enabled=String(panelAutoOn||siteAutoOn);
+  row.dataset.compact=String(currentPageState==="ready");
   input.checked=panelAutoOn;input.disabled=panelAutoBusy;
   const host=siteHostForUrl(activeUrl),siteRow=$("panel-site-row"),siteBtn=$("panel-allow-site");
   if(siteRow&&siteBtn){
@@ -40,6 +43,7 @@ function paintPanelAuto(){
     $("panel-site-host").textContent=host;
     const key=siteAutoOn?"Auto-scanning this site":"Always scan this site";
     siteBtn.textContent=(globalThis.fthI18n?.t?.(key))??key;
+    siteBtn.title=host||"";
     siteBtn.setAttribute("aria-pressed",String(siteAutoOn));
     siteBtn.disabled=siteAutoBusy;
   }
@@ -58,6 +62,26 @@ async function readPanelAuto(){
   if(rev!==autoRevision)return;
   panelAutoOn=enabled;paintPanelAuto();
 }
+function paintUnderline(){
+  const row=$("switch-underline-row"),input=$("switch-underline");
+  if(!row||!input)return;
+  row.hidden=!canScanPanelTab(tabKind);
+  input.checked=display.linkStyle==="underline";
+  input.disabled=!canScanPanelTab(tabKind);
+}
+function paintScanButton(scanned){
+  const scanBtn=$("panel-scan");
+  if(!scanBtn)return;
+  scanBtn.classList.toggle("primary",!scanned);
+  scanBtn.classList.toggle("secondary",scanned);
+  const key=scanned?"Rescan":"Scan this page";
+  scanBtn.textContent=(globalThis.fthI18n?.t?.(key))??key;
+}
+globalThis.fthI18n?.onChange?.(()=>paintScanButton(currentPageState==="ready"));
+$("switch-underline")?.addEventListener("change",()=>{
+  display={...display,linkStyle:$("switch-underline").checked?"underline":"badge"};
+  void chrome.storage.local.set({displaySettings:display}).catch(()=>{});
+});
 $("panel-allow-site")?.addEventListener("click",async()=>{
   const want=!siteAutoOn,url=activeUrl,tabId=activeTab;
   siteAutoBusy=true;paintPanelAuto();
@@ -203,6 +227,7 @@ async function selectionHandoff(){
 }
 chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==="session"&&changes["fth-selection-lookup:"+activeTab]?.newValue)void selectionHandoff();
+  if(area==="local"&&changes.displaySettings){display=normalizeDisplay(changes.displaySettings.newValue);paintUnderline();}
   if(area==="local"&&(changes[PANEL_AUTO_SCAN]||changes.autoSites||changes.pausedSites)){
     void Promise.all([readPanelAuto(),readSiteAuto()]).then(()=>{webResume.invalidate();resetProbe();return refresh();});
   }
@@ -271,17 +296,19 @@ async function refresh() {
   // Update availability before the async message/signature check. An absent
   // tab URL or content script must never make the toggle disappear on a
   // potentially scannable webpage.
-  quick.setAvailable(canScanPanelTab(tabKind));paintPanelAuto();
+  quick.setAvailable(canScanPanelTab(tabKind));paintPanelAuto();paintUnderline();
   if(changed)void readSiteAuto();
-  if(changed){if(navigated)showStatus("");lastSignature="";summary.render({state:"idle",hits:[],records:{},sourceKey:(activeUrl||String(activeTab))+"|pending"});refreshControls();}
+  if(changed){if(navigated)showStatus("");lastSignature="";currentPageState="idle";paintPanelAuto();paintScanButton(false);summary.render({state:"idle",hits:[],records:{},sourceKey:(activeUrl||String(activeTab))+"|pending"});refreshControls();}
   if(readerMode){
     resetProbe();
+    currentPageState="idle";paintPanelAuto();
     $("panel-crowded").hidden=true;
     if(changed||readerChanged)paintPdfPanel(document,null);
     void refreshPdfTools();void selectionHandoff();return;
   }
   if(isPdf){
     resetProbe();
+    currentPageState="idle";paintPanelAuto();
     void pdfAccess.check(activeUrl);
     quick.setHighlight(null);$("panel-crowded").hidden=true;
     // A known native PDF cannot produce webpage matches. Replace the stale
@@ -305,6 +332,8 @@ async function refresh() {
       generation===documentGeneration&&!activeLoading&&!document.hidden&&!scanFlow.busy);
   }
   if(result?.state&&result.state!=="idle"&&statusText.startsWith("Scan unavailable."))showStatus("");
+  currentPageState=result?.state||"idle";paintPanelAuto();
+  paintScanButton(currentPageState==="ready");
   const signature = JSON.stringify([activeTab,tab?.url,result?.title, result?.state, result?.progress,
     result?.error, result?.focus, result?.hits]);
   if (signature === lastSignature){void selectionHandoff();return;}
@@ -338,7 +367,7 @@ chrome.tabs.onUpdated.addListener((id,info)=>{
   const newLoad=info.status==="loading"&&!activeLoading;
   const knownUrlChanged=Boolean(info.url&&activeUrl&&info.url!==activeUrl&&!activeLoading);
   if(newLoad||knownUrlChanged){
-    documentGeneration++;scanFlow.invalidate();webResume.invalidate();showStatus("");lastSignature="";quick.setHighlight(null);
+    documentGeneration++;scanFlow.invalidate();webResume.invalidate();showStatus("");lastSignature="";currentPageState="idle";paintPanelAuto();paintScanButton(false);quick.setHighlight(null);
     summary.render({state:"idle",hits:[],records:{},sourceKey:String(id)+"|loading|"+documentGeneration});
   }
   if(info.status==="loading")activeLoading=true;
@@ -360,7 +389,10 @@ async function refreshViewport(){
 window.addEventListener("pagehide",()=>{resetProbe();summary.dispose?.();},{once:true});
 setInterval(refreshViewport,450);
 setInterval(refreshPdfTools,900);
-welcomeDismissed=Boolean((await chrome.storage.local.get(WELCOME_DISMISSED).catch(()=>({})))[WELCOME_DISMISSED]);
+const storedStartup=await chrome.storage.local.get([WELCOME_DISMISSED,"displaySettings"]).catch(()=>({}));
+welcomeDismissed=Boolean(storedStartup[WELCOME_DISMISSED]);
+display=normalizeDisplay(storedStartup.displaySettings);
+paintUnderline();
 await Promise.all([readPanelAuto(),readSiteAuto()]);
 await refresh();
 

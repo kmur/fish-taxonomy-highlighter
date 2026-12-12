@@ -20,16 +20,18 @@ window.addEventListener("pagehide",()=>packManager.dispose(),{once:true});
 $("version").textContent="Version "+chrome.runtime.getManifest().version;
 function sync(settings){
  $("settings-toolbar-mode").value=normalizeToolbarMode(settings[TOOLBAR_MODE]);
+ if($("settings-theme"))$("settings-theme").value=["system","light","dark"].includes(settings.uiTheme)?settings.uiTheme:"system";
  const m=normalizeMatching(settings.matchingSettings);
  $("settings-quotes").checked=m.quotes;$("settings-context").checked=m.context;$("settings-lookup").checked=settings[LOOKUP_SETTING]!==false;
 }
-const keys=["matchingSettings",LOOKUP_SETTING,TOOLBAR_MODE];
+const keys=["matchingSettings",LOOKUP_SETTING,TOOLBAR_MODE,"uiTheme"];
 chrome.storage.local.get(keys).then(sync);
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&keys.some(k=>changes[k]))chrome.storage.local.get(keys).then(sync);});
 for(const [id,key] of [["settings-quotes","quotes"],["settings-context","context"]])$(id).addEventListener("change",async()=>{
  const stored=await chrome.storage.local.get("matchingSettings");await chrome.storage.local.set({matchingSettings:{...normalizeMatching(stored.matchingSettings),[key]:$(id).checked}});
 });
 $("settings-toolbar-mode").addEventListener("change",()=>chrome.storage.local.set({[TOOLBAR_MODE]:$("settings-toolbar-mode").value}));
+$("settings-theme")?.addEventListener("change",()=>chrome.storage.local.set({uiTheme:$("settings-theme").value}));
 $("settings-lookup").addEventListener("change",()=>chrome.storage.local.set({[LOOKUP_SETTING]:$("settings-lookup").checked}));
 const help=await fetchLocal("src/i18n/help-sections.json").then(r=>r.json());
 for(const s of help){

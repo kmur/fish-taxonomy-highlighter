@@ -955,5 +955,14 @@
   "No saved species yet.": "尚無已收藏物種。",
   "Clear all": "全部清除",
   "Export CSV": "匯出 CSV",
-  "Remove": "移除"
+  "Remove": "移除",
+  "Theme": "外觀主題",
+  "Appearance": "介面外觀",
+  "System default": "跟隨系統",
+  "Light": "淺色",
+  "Dark": "深色",
+  "Preparing document…": "正在準備文件…",
+  "Reading local PDF…": "正在讀取本機 PDF…",
+  "PDF loading progress": "PDF 載入進度",
+  "Rescan": "重新掃描"
 }

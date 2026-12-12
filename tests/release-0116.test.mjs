@@ -71,11 +71,13 @@ test("settings page: one language picker, matching anchor, red Remove pack, samp
   assert.doesNotMatch(s,/data-fth-language-nav/);assert.match(s,/<h2 id="matching">/);assert.doesNotMatch(s,/Install the unpacked extension/);
   const pm=read("pack-manager.mjs");assert.match(pm,/"pack-remove"/);assert.match(pm,/"pack-confirm-remove danger"/);assert.match(pm,/Testing and samples/);
 });
-test("hover card: short opening delay, bridge over the gap, light card in dark mode",()=>{
+test("hover card: short opening delay, bridge over the gap, theme-aware dark mode and bookmark button",()=>{
   const p=read("preview.js");
   assert.match(p,/setTimeout\(\(\) => show\(badge, hit, typeof records === "function" \? records\(\) : records\), 260\)/);
   assert.match(p,/\.bridge \{ position: absolute/);
-  assert.match(p,/@media \(prefers-color-scheme: dark\) \{\n      \.card \{ color: #14243a; background: #ffffff/);
+  assert.match(p,/:host\(\[data-theme="dark"\]\)/);
+  assert.match(p,/@media \(prefers-color-scheme: dark\)/);
+  assert.match(p,/\.bookmark-btn/);
 });
 
 test("taxon filter: one searchable Taxonomic group box with suggestions; Emphasize | Show only",{skip:!JSDOM},async()=>{

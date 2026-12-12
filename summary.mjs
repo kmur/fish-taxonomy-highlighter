@@ -71,6 +71,20 @@ export function createSummary(root, callbacks) {
   let reviewDocKey = "";
   let reviewLoadToken = 0;
   let bookmarksMap = {};
+  const vernacularById = new Map();
+  if (typeof globalThis.chrome?.runtime?.getURL === "function" && typeof globalThis.fetch === "function") {
+    void fetch(globalThis.chrome.runtime.getURL("data/vernacular.json"))
+      .then(r => (r?.ok ? r.json() : null))
+      .then(data => {
+        for (const pair of data?.names || []) {
+          if (Array.isArray(pair) && typeof pair[0] === "number" && typeof pair[1] === "string" && !vernacularById.has(pair[0])) {
+            vernacularById.set(pair[0], pair[1]);
+          }
+        }
+        if (vernacularById.size && current.hits?.length) render(current, currentFocus);
+      })
+      .catch(() => {});
+  }
   if (globalThis.chrome?.storage?.local) {
     void loadBookmarks(globalThis.chrome).then(bm => {
       bookmarksMap = bm;
@@ -90,8 +104,19 @@ export function createSummary(root, callbacks) {
   const web=Boolean(callbacks.webViews), interactive=callbacks.pageViews||web;
   let view = callbacks.pageViews ? "page" : web?"alpha":"taxonomy";
   let webSort="appearance",visibleKeys=new Set(),pinnedKeys=null;
+  const WEB_SCOPE_KEY = "fthWebScope";
   let query = "";
-  let scope=callbacks.pageViews?"current":"document", pageNumber=1,pinned=null;
+  let scope=callbacks.pageViews?"current":"document", scopeManual=false, pageNumber=1,pinned=null;
+  if (web && globalThis.chrome?.storage?.local) {
+    void globalThis.chrome.storage.local.get(WEB_SCOPE_KEY).then(stored => {
+      const saved = stored?.[WEB_SCOPE_KEY];
+      if (!scopeManual && (saved === "document" || saved === "visible") && saved !== scope) {
+        scope = saved;
+        callbacks.scopeChanged?.(scope);
+        if (current.state === "ready") render(current, currentFocus);
+      }
+    }).catch(() => {});
+  }
   const occurrences=new Map();
   const status = make("div", "status");
   status.setAttribute("role", "status");
@@ -123,7 +148,7 @@ export function createSummary(root, callbacks) {
   const reviewLabel=make("label","setting-check");reviewLabel.append(includeReview,document.createTextNode(" Include review in CSV"));
   if(web){
     for(const [key,label] of [["document","This webpage"],["visible","Visible section"],["taxonomy","Taxonomy"],["review","Review"]]){
-      const button=action(label,()=>{scope=key;view=key==="taxonomy"?"taxonomy":"alpha";pinnedKeys=null;render(current,currentFocus);callbacks.scopeChanged?.(key);});button.dataset.scope=key;scopes.append(button);
+      const button=action(label,()=>{scopeManual=true;scope=key;view=key==="taxonomy"?"taxonomy":"alpha";pinnedKeys=null;if(key==="document"||key==="visible")void globalThis.chrome?.storage?.local?.set?.({[WEB_SCOPE_KEY]:key})?.catch?.(()=>{});render(current,currentFocus);callbacks.scopeChanged?.(key);});button.dataset.scope=key;scopes.append(button);
     }
     const webPin=action("Pin section",()=>{pinnedKeys=pinnedKeys?null:new Set(visibleKeys);render(current,currentFocus);});
     webPin.dataset.webPin="true";pageControls.replaceChildren(pageLabel,webPin);
@@ -231,8 +256,12 @@ export function createSummary(root, callbacks) {
     render(current, id);
   }
 
-  function metric(number, label) {
-    const box = make("span", "metric-item");
+  function metric(number, label, onClick = null) {
+    const box = onClick ? make("button", "metric-item metric-button") : make("span", "metric-item");
+    if (onClick) {
+      box.type = "button";
+      box.addEventListener("click", onClick);
+    }
     box.append(make("strong", "", number.toLocaleString()), " ", make("span", "", label));
     return box;
   }
@@ -247,6 +276,14 @@ export function createSummary(root, callbacks) {
     row.className = "match-row";
     if(!interactive||record.rank!=="species")row.append(rank);
     row.append(name);
+    if (record.rank === "species") {
+      const common = vernacularById.get(record.id);
+      if (common) {
+        const cn = make("span", "card-common-name", common);
+        cn.dataset.noI18n = "";
+        row.append(cn);
+      }
+    }
     if (currentFocus === record.id) box.classList.add("active-card");
     const otherNames = [...entry.written].filter(written => written !== record.name);
     box.append(row);
@@ -274,9 +311,9 @@ export function createSummary(root, callbacks) {
         category.setAttribute("aria-label",category.title);traits.append(category);
       }
     }
-    if (otherNames.length) box.append(make("div", "written",
-      (entry.hits.some(hit => hit.alias_status === "historical_superseded") ? "Historical synonym / as written: " : "As written: ") + [...entry.written].join(" · ")));
     const detail=interactive?make("div","card-detail-body"):box;
+    if (otherNames.length) detail.append(make("div", "written",
+      (entry.hits.some(hit => hit.alias_status === "historical_superseded") ? "Historical synonym / as written: " : "As written: ") + [...entry.written].join(" · ")));
     if(interactive){
       const lineage=(record.lineage||[]).filter(n=>["order","family","genus"].includes(n.rank)).map(n=>n.name);
       if(lineage.length){const trail=make("div","written",lineage.join(" › "));trail.dataset.noI18n="";detail.append(trail);}
@@ -457,7 +494,13 @@ export function createSummary(root, callbacks) {
         ? "Scan a webpage or open a readable PDF to begin." :
         current.note || (!current.hits.length ? "No fish names found in the readable text." : "");
     status.classList.toggle("error", state === "error");
+    status.classList.toggle("empty-state", state === "idle");
     status.hidden = !status.textContent;
+    const emptyIdle = state === "idle" || state === "error";
+    viewControls.hidden = emptyIdle;
+    filterRow.hidden = emptyIdle;
+    filterOptions.hidden = emptyIdle;
+    exportTools.hidden = emptyIdle;
     const scrollHost=interactive?scrollArea:root.parentElement;
     const scroll = scrollHost?.scrollTop || 0;
     if(callbacks.pageViews){
@@ -486,9 +529,14 @@ export function createSummary(root, callbacks) {
     // One summary line: "100 Species · 127 Mentions · 58 Higher-rank · 2 Review".
     const pendingReviewCount = summary.review.filter(hit => !reviewDecisions[reviewItemKey(hit)]).length;
     metrics.replaceChildren();
+    const openReview = interactive && pendingReviewCount > 0 ? () => {
+      scope = "review";
+      if (web) { view = "alpha"; pinnedKeys = null; callbacks.scopeChanged?.("review"); }
+      render(current, currentFocus);
+    } : null;
     [[tree.species, "Species"], [tree.mentions, "Mentions"],
-      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"], [pendingReviewCount, "Review"]]
-      .forEach(([number, label], i) => {if (i) metrics.append(make("span", "sep", "·")); metrics.append(metric(number, label));});
+      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"], [pendingReviewCount, "Review", openReview]]
+      .forEach(([number, label, onClick], i) => {if (i) metrics.append(make("span", "sep", "·")); metrics.append(metric(number, label, onClick));});
     const uniqueReviews = new Map();
     for (const hit of displayed.review) {
       const itemKey = reviewItemKey(hit);
@@ -595,7 +643,7 @@ export function createSummary(root, callbacks) {
         const list=make("div","page-match-list");for(const entry of sorted(entries))list.append(card(entry));
         if(list.children.length)fragment.append(section(name,"",list));
       }
-      if(!allHits.length)fragment.append(make("p","empty",scope==="visible"?"No matches in this visible section. Scroll to another section.":"No matches on this webpage."));
+      if(!allHits.length&&state!=="idle"&&state!=="error")fragment.append(make("p","empty",scope==="visible"?"No matches in this visible section. Scroll to another section.":"No matches on this webpage."));
     } else if (scope==="current"||scope==="document"&&view==="page") {
       const pages = new Map();
       for (const hit of matchingHits) {
@@ -645,24 +693,24 @@ export function createSummary(root, callbacks) {
         const raw=make("strong", "", hit.written.replace(/\s+/g, " ") + " · " + count +
           (callbacks.pageViews && hit.page ? " · page " + hit.page : ""));raw.dataset.noI18n="";
         box.append(raw,make("div", "written", hit.form === "former-genus" ? "Former genus · possible current genera" : hit.review_reason || (hit.ids.length > 1 ? "Multiple possible taxa" : "Provisional or qualified name")));
-        const links = make("div", "links");
-        const rowActions = make("div", "review-actions");
+        const rowActions = make("div", "review-card-actions");
         rowActions.append(
           action("Find in text", () => callbacks.jump(hit.key)),
           action("Dismiss", () => void setDecision(itemKey, {status: "dismissed"}), "secondary")
         );
-        links.append(rowActions);
+        const candidatesBox = make("div", "review-candidates");
         const limited=id=>hit.form==="former-genus"&&/^roloffia$/i.test(hit.written.trim())&&current.records[id]?.name==="Epiplatys";
         for (const id of [...hit.ids].sort((a,b)=>Number(limited(a))-Number(limited(b)))) {
           const record = current.records[id];
-          const candidate = make("div", "links");
+          const candidate = make("div", "links review-candidate");
           const candidateName=make("strong","",record.name);candidateName.dataset.noI18n="";candidate.append(candidateName);
           if(limited(id))candidate.append(make("span","written","Limited record"));
           addLinks(candidate, record,emptyPackIndex(),[hit]);
           candidate.append(action("Confirm", () => void setDecision(itemKey, {status: "confirmed", recordId: id}), "secondary"));
-          links.append(candidate);
+          candidatesBox.append(candidate);
         }
-        box.append(links);
+        box.append(rowActions);
+        if (candidatesBox.childElementCount) box.append(candidatesBox);
         nodes.append(box);
       }
       if (confirmedReviews.length) {

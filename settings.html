@@ -1,11 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fish Taxonomy Highlighter</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="settings.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
 <body class="settings-page">
-<header class="brand settings-brand"><img src="icons/48.png" alt="" width="44" height="44"><div><h1>Fish Taxonomy Highlighter</h1><p id="version">Version 1.0.5</p></div></header>
+<header class="brand settings-brand"><img src="icons/48.png" alt="" width="44" height="44"><div><h1>Fish Taxonomy Highlighter</h1><p id="version">Version 1.1.1</p></div></header>
 <main>
 <nav class="settings-tabs segments" aria-label="Settings"><button data-tab="settings" aria-pressed="true">Settings</button><button data-tab="help" aria-pressed="false">Help</button><button data-tab="about" aria-pressed="false">About / Data &amp; Licenses</button></nav>
 <section id="settings" class="settings-section">
 <h2>Language</h2><div id="settings-language"></div>
+<h2>Theme</h2>
+<label for="settings-theme">Appearance</label>
+<select id="settings-theme"><option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option></select>
 <h2>Toolbar click</h2>
 <label for="settings-toolbar-mode">Open when clicking the extension icon</label>
 <select id="settings-toolbar-mode"><option value="panel">Side panel (default)</option><option value="popup">Compact popup</option></select>

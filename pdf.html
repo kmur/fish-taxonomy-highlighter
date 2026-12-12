@@ -57,6 +57,7 @@
 <div class="pdf-layout">
   <main class="pdf-scroll" id="pdf-scroll">
     <div id="pdf-empty" class="drop-area"><h2>Open a readable PDF</h2><p>Choose a local PDF or drop it here to find and summarize scientific fish names.</p><button id="empty-open" class="primary">Choose PDF</button></div>
+    <div id="pdf-loading" class="drop-area pdf-loading-card" role="status" aria-live="polite" hidden><h2 id="pdf-loading-title">Opening PDF…</h2><p id="pdf-loading-detail">Preparing document…</p><progress id="pdf-loading-progress" aria-label="PDF loading progress"></progress></div>
     <div id="pages"></div>
   </main>
   <aside class="pdf-sidebar" id="pdf-sidebar">

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 — 2026-12-12 (UI/UX & dark-mode polish)
+
+- **Dark-mode parity & Theme selector:** Added a persistent **Theme → Appearance** setting (`System default`, `Light`, `Dark`) synced across the Side Panel, popup, PDF reader, Settings, Web Export chrome, and in-page hover popovers (`ui.css`, `pdf.css`, `settings.css`, `web-export.css`, `preview.js`).
+- **Streamlined Side Panel workflow:** Collapsed the `Auto-scan` box cleanly once scanned, added a quick `Underline` toggle beside `Highlighting`, switched `Scan this page` to `Rescan` when already scanned, remembered `This webpage` vs `Visible section`, surfaced English common names on species cards, and moved redundant `As written:` lines under `Details`.
+- **PDF loading progress & Review improvements:** Replaced the `"Choose PDF"` placeholder with an animated loading/download progress card (`#pdf-loading`) while large web or local PDFs open, made the `Review` metric pill clickable to jump straight to `Review`, and aligned `Review` card action/candidate rows cleanly.
+- **Hover popover bookmarks:** Added a direct `☆`/`★` bookmark button to in-page species hover popovers.
+
 ## 1.1.0 — 2026-12-12 (common-name search, bookmarks, review actions & UX polish)
 
 - Quick Lookup adds offline English common-name search powered by FishBase ChecklistBank dataset 1010 (`2026-11-01`, CC BY 4.0) via `data/vernacular.json` (`6,852` entries across `5,360` fish species).
