@@ -52,7 +52,7 @@
   {
     "heading": "BasinMap biogeography",
     "paragraphs": [
-      "BasinMap biogeography is off by default. Enable it in Settings to show GBIF record counts, HydroBASINS river-basin counts, single-basin indicators, invasive watch-list links, sensitive-species badges, and BasinMap links on covered freshwater fishes across Matches, Quick Lookup, and hover popovers.",
+      "BasinMap biogeography is enabled by default using a bundled offline snapshot. It shows GBIF record counts, HydroBASINS river-basin counts, single-basin indicators, invasive watch-list links, sensitive-species badges, and BasinMap links on covered freshwater fishes across Matches, Quick Lookup, and hover popovers (turn it off anytime in Settings).",
       "A bundled snapshot works offline with no network requests. Optional daily sync (or Sync now) requests host access limited to data.basinmap.org to refresh the static coverage index without sending pages or species you read. Use Map on BasinMap in the summary bar to plot all covered species on one map, or include BasinMap columns in CSV exports."
     ]
   },

@@ -10,7 +10,7 @@ Hover over a badge or focus it with the keyboard for accepted names, synonyms, c
 
 Quick Lookup searches both scientific names and FishBase English common names completely offline, with System/Light/Dark appearance themes and a 5-step interactive Side Panel Quick tour.
 
-Optional BasinMap biogeography (off by default in Settings) displays GBIF occurrence counts, HydroBASINS river-basin counts, single-basin and watch-list badges, and one-click multi-species BasinMap links from a bundled snapshot (plus optional daily sync limited to data.basinmap.org without sending pages or species read).
+BasinMap biogeography is enabled by default using a bundled offline snapshot to display GBIF occurrence counts, HydroBASINS river-basin counts, single-basin and watch-list badges, and one-click multi-species BasinMap links (toggleable in Settings). Optional daily sync stays off by default and reads only data.basinmap.org without sending pages or species read.
 
 Open a readable local PDF or a permitted web PDF. The viewer scans its existing text layer and renders nearby pages. Use Current page, Entire document or Review in the sidebar. For large PDFs use automatic large-document mode and retry an affected page if necessary.
 

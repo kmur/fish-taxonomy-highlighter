@@ -19,10 +19,10 @@
 <input type="checkbox" id="settings-lookup" hidden>
 <p class="notice">Matching options apply to webpages and PDFs.</p>
 <h2>BasinMap biogeography</h2>
-<label class="setting-check"><input type="checkbox" id="settings-basinmap"> Show BasinMap coverage, river basin counts, and range badges</label>
-<label class="setting-check"><input type="checkbox" id="settings-basinmap-sync" disabled> Sync updated coverage daily from data.basinmap.org</label>
-<div class="actions"><button id="settings-basinmap-now" type="button" hidden>Sync now</button></div>
-<p class="notice" id="settings-basinmap-status">Off by default. Uses a bundled snapshot first; daily sync only reads data.basinmap.org and never sends species or pages you read.</p>
+<label class="setting-check"><input type="checkbox" id="settings-basinmap" checked> Show BasinMap coverage, river basin counts, and range badges</label>
+<label class="setting-check"><input type="checkbox" id="settings-basinmap-sync"> Sync updated coverage daily from data.basinmap.org</label>
+<div class="actions"><button id="settings-basinmap-now" type="button">Sync now</button></div>
+<p class="notice" id="settings-basinmap-status">Uses a bundled offline snapshot by default; optional daily sync only reads data.basinmap.org and never sends species or pages you read.</p>
 <h2>Optional data packs</h2><div id="reference-packs-settings"></div>
 </section>
 <section id="help" class="settings-section" hidden>

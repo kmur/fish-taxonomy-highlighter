@@ -969,9 +969,9 @@
   "Show BasinMap coverage, river basin counts, and range badges": "顯示 BasinMap 涵蓋範圍、流域數量與分布徽章",
   "Sync updated coverage daily from data.basinmap.org": "每日從 data.basinmap.org 同步更新涵蓋資料",
   "Sync now": "立即同步",
-  "Off by default. Uses a bundled snapshot first; daily sync only reads data.basinmap.org and never sends species or pages you read.": "預設關閉。優先使用內建快照；每日同步僅讀取 data.basinmap.org，絕不會傳送您閱讀的物種或網頁。",
+  "Uses a bundled offline snapshot by default; optional daily sync only reads data.basinmap.org and never sends species or pages you read.": "預設使用內建離線快照；選用的每日同步僅讀取 data.basinmap.org，絕不會傳送您閱讀的物種或網頁。",
   "BasinMap active · {date} · {maps} freshwater groups mapped ({species} species)": "BasinMap 已啟用 · {date} · 已收錄 {maps} 個淡水類群（{species} 種）",
-  "Off by default. Bundled snapshot: {date} · {species} species across {maps} groups.": "預設關閉。內建快照：{date} · 共 {maps} 個類群 {species} 種。",
+  "Disabled. Bundled snapshot ready: {date} · {species} species across {maps} groups.": "已停用。內建快照就緒：{date} · 共 {maps} 個類群 {species} 種。",
   "Permission for data.basinmap.org was not granted.": "未授予存取 data.basinmap.org 的權限。",
   "Could not reach data.basinmap.org; using bundled snapshot.": "無法連線至 data.basinmap.org；改用內建快照。",
   "1 basin (GBIF)": "1 個流域 (GBIF)",
@@ -999,9 +999,9 @@
   "Quick Lookup and saved species": "快速查詢與已儲存物種",
   "Search scientific or English common names offline, filter by habitat or Red List status, and save species with ★ and personal notes.": "離線搜尋學名或英文俗名，依棲地或紅皮書等級篩選，並用 ★ 與個人筆記儲存物種。",
   "Optional BasinMap biogeography": "選用 BasinMap 生物地理分布",
-  "Open Settings from this menu to opt into BasinMap coverage for GBIF record and river-basin counts, watch-list badges, and one-click multi-species maps.": "由此選單開啟「設定」以啟用 BasinMap，檢視 GBIF 紀錄數與流域數、入侵警示徽章與一鍵多物種地圖。",
+  "View GBIF record and river-basin counts, watch-list badges, and one-click multi-species maps. Open Settings from this menu to toggle it off or turn on optional daily sync.": "檢視 GBIF 紀錄數與流域數、入侵警示徽章與一鍵多物種地圖。可由此選單開啟「設定」關閉此功能或開啟選用每日同步。",
   "Controls, theme and exports": "控制、主題與匯出",
   "Adjust display options, light/dark theme, language, and optional packs in Controls, or open Export… in Matches for CSV, linked HTML, and PDFs.": "在「控制」調整顯示選項、淺色／深色主題、語言與選用資料包，或在「比對結果」開啟「匯出…」產生 CSV、HTML 或 PDF。",
-  "BasinMap biogeography is off by default. Enable it in Settings to show GBIF record counts, HydroBASINS river-basin counts, single-basin indicators, invasive watch-list links, sensitive-species badges, and BasinMap links on covered freshwater fishes across Matches, Quick Lookup, and hover popovers.": "BasinMap 生物地理分布預設關閉。在「設定」啟用後，可在「比對結果」、快速查詢與懸浮卡片中顯示已收錄淡水魚類的 GBIF 紀錄數、HydroBASINS 流域數、單一流域提示、入侵監測連結、敏感物種徽章與 BasinMap 連結。",
+  "BasinMap biogeography is enabled by default using a bundled offline snapshot. It shows GBIF record counts, HydroBASINS river-basin counts, single-basin indicators, invasive watch-list links, sensitive-species badges, and BasinMap links on covered freshwater fishes across Matches, Quick Lookup, and hover popovers (turn it off anytime in Settings).": "BasinMap 生物地理分布預設使用內建離線快照啟用，可在「比對結果」、快速查詢與懸浮卡片中顯示已收錄淡水魚類的 GBIF 紀錄數、HydroBASINS 流域數、單一流域提示、入侵監測連結、敏感物種徽章與 BasinMap 連結（可隨時在「設定」中關閉）。",
   "A bundled snapshot works offline with no network requests. Optional daily sync (or Sync now) requests host access limited to data.basinmap.org to refresh the static coverage index without sending pages or species you read. Use Map on BasinMap in the summary bar to plot all covered species on one map, or include BasinMap columns in CSV exports.": "內建快照可離線運作而不發出網路請求。選用的每日同步（或「立即同步」）僅請求存取 data.basinmap.org 更新靜態涵蓋索引，絕不傳送您閱讀的網頁或物種。在摘要列點擊「在 BasinMap 上檢視」可將所有已收錄物種繪於同一地圖，或在匯出 CSV 時納入 BasinMap 欄位。"
 }

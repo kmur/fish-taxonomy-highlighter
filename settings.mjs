@@ -39,7 +39,7 @@ chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&keys.so
 async function syncBasinMapUi(settings){
  const enabledEl=$("settings-basinmap"),syncEl=$("settings-basinmap-sync"),nowBtn=$("settings-basinmap-now"),statusEl=$("settings-basinmap-status");
  if(!enabledEl||!syncEl||!statusEl)return;
- const enabled=settings[BASINMAP_ENABLED_KEY]===true,syncEnabled=settings[BASINMAP_SYNC_KEY]===true;
+ const enabled=settings[BASINMAP_ENABLED_KEY]!==false,syncEnabled=settings[BASINMAP_SYNC_KEY]===true;
  enabledEl.checked=enabled;syncEl.checked=syncEnabled;syncEl.disabled=!enabled;
  if(nowBtn)nowBtn.hidden=!enabled;
  try{
@@ -52,7 +52,7 @@ async function syncBasinMapUi(settings){
    statusEl.textContent=i.t("BasinMap active · {date} · {maps} freshwater groups mapped ({species} species)")
     .replace("{date}",date||"2026-12-13").replace("{maps}",String(mapsCount)).replace("{species}",speciesCount.toLocaleString());
   }else if(doc){
-   statusEl.textContent=i.t("Off by default. Bundled snapshot: {date} · {species} species across {maps} groups.")
+   statusEl.textContent=i.t("Disabled. Bundled snapshot ready: {date} · {species} species across {maps} groups.")
     .replace("{date}",date||"2026-12-13").replace("{species}",speciesCount.toLocaleString()).replace("{maps}",String(mapsCount));
   }
  }catch{}

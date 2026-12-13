@@ -359,7 +359,7 @@
       BASINMAP_CACHE_KEY,
       BASINMAP_LAST_TRY_KEY,
     ]);
-    const enabled = stored?.[BASINMAP_ENABLED_KEY] === true;
+    const enabled = stored?.[BASINMAP_ENABLED_KEY] !== false;
     const syncEnabled = stored?.[BASINMAP_SYNC_KEY] === true;
     const lastAttempt = Number(stored?.[BASINMAP_LAST_TRY_KEY]) || 0;
     if (!enabled) {

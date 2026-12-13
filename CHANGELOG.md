@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.2.0 — 2026-12-13 (Opt-in BasinMap biogeography, multi-species bridge & citations)
+## 1.2.0 — 2026-12-13 (BasinMap biogeography, multi-species bridge, Quick tour & citations)
 
-- **Opt-in BasinMap biogeography (`settings.html`, `basinmap-bridge.js`, `data/basinmap-species.json`):** Added an off-by-default **Settings → BasinMap biogeography** option backed by a bundled snapshot (`3,349` species across `5` CoL XR maps from `https://data.basinmap.org/releases/species-maps.json`), plus optional daily sync using the existing `optional_host_permissions` (`https://data.basinmap.org/*`) without adding required manifest permissions.
+- **BasinMap biogeography (`settings.html`, `basinmap-bridge.js`, `data/basinmap-species.json`):** Enabled by default using a bundled offline snapshot (`3,349` species across `5` CoL XR maps from `https://data.basinmap.org/releases/species-maps.json`, toggleable in **Settings**), plus opt-in daily sync using the existing `optional_host_permissions` (`https://data.basinmap.org/*`) without adding required manifest permissions.
 - **Range summaries, watch-list & conservation badges:** When enabled, species cards across the Side Panel, Quick Lookup (`lookup-ui.mjs`), and in-page Hover Popover (`preview.js`) show `BasinMap ↗` links, GBIF record and level-6 river basin counts, and `1 basin (GBIF)`, `Invasive watch ↗`, and `Sensitive` badges.
 - **Multi-species map bridge & CSV coverage:** Added **Map N on BasinMap ↗** in the Side Panel metrics strip (paired with multi-species `?species=K1,K2,...` URL support on `basinmap.org`) and BasinMap URL/record/basin/flag columns in CSV exports (`document-export.mjs`).
 - **One-click citations & provenance strip:** Added **Copy citation** (clean Catalogue of Life 2026-10-16 XR DOI & taxon URL citation) in Side Panel cards, Hover Popovers, and Quick Lookup results, plus the active BasinMap group coverage summary in the Provenance Footer.

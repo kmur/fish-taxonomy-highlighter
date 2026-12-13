@@ -230,7 +230,7 @@
     "species_count": 3349,
     "source": "BasinMap (https://basinmap.org) CoL XR species maps index derived from GBIF occurrences and HydroBASINS Level 6",
     "retrieved_at": "2026-12-13T02:31:55Z",
-    "enabled_by_default": false
+    "enabled_by_default": true
   },
   "audit_evidence": "AUDIT_EVIDENCE.json"
 }

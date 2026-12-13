@@ -22,8 +22,8 @@ export const TOUR_STEPS = [
   {
     id: "basinmap",
     target: ".overflow-menu",
-    title: "Optional BasinMap biogeography",
-    body: "Open Settings from this menu to opt into BasinMap coverage for GBIF record and river-basin counts, watch-list badges, and one-click multi-species maps.",
+    title: "BasinMap biogeography",
+    body: "View GBIF record and river-basin counts, watch-list badges, and one-click multi-species maps. Open Settings from this menu to toggle it off or turn on optional daily sync.",
   },
   {
     id: "controls",

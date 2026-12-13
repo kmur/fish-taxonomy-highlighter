@@ -133,53 +133,71 @@ test("BasinMap external provider is opt-in and only attaches when enabled", asyn
   }
 });
 
-test("loadBasinMapState defaults to disabled and syncBasinMapSnapshot requires optional origin permission", async () => {
+test("loadBasinMapState defaults to enabled with bundled snapshot, respects false toggle, and requires optional permission to sync", async () => {
   const store = {};
-  const fakeChrome = {
-    runtime: { getURL: (p) => "chrome-extension://test/" + p },
-    permissions: { contains: async ({ origins }) => origins[0] === BASINMAP_ORIGIN && allowPerm },
-    storage: {
-      local: {
-        get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((k) => [k, store[k]])),
-        set: async (vals) => Object.assign(store, vals),
+  const bundledDoc = loadJson("data/basinmap-species.json");
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("data/basinmap-species.json")) {
+      return { ok: true, json: async () => bundledDoc };
+    }
+    throw new Error("Unexpected network fetch: " + url);
+  };
+  try {
+    const fakeChrome = {
+      runtime: { getURL: (p) => "chrome-extension://test/" + p },
+      permissions: { contains: async ({ origins }) => origins[0] === BASINMAP_ORIGIN && allowPerm },
+      storage: {
+        local: {
+          get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((k) => [k, store[k]])),
+          set: async (vals) => Object.assign(store, vals),
+        },
       },
-    },
-  };
+    };
 
-  let allowPerm = false;
-  const initState = await loadBasinMapState(fakeChrome);
-  assert.equal(initState.enabled, false);
-  assert.equal(initState.doc, null);
+    let allowPerm = false;
+    const initState = await loadBasinMapState(fakeChrome);
+    assert.equal(initState.enabled, true);
+    assert.equal(initState.source, "bundled");
+    assert.equal(lookupBasinMapSpecies(initState.doc, "FL4M").records, 38);
 
-  let fetchCalls = 0;
-  const denied = await syncBasinMapSnapshot(fakeChrome, {
-    fetchFn: async () => {
-      fetchCalls += 1;
-      throw new Error("Should not fetch without permission");
-    },
-  });
-  assert.deepEqual(denied, { ok: false, error: "permission-denied" });
-  assert.equal(fetchCalls, 0);
+    store[BASINMAP_ENABLED_KEY] = false;
+    const disabledState = await loadBasinMapState(fakeChrome);
+    assert.equal(disabledState.enabled, false);
+    assert.equal(disabledState.doc, null);
 
-  allowPerm = true;
-  const syncedDoc = {
-    schema: "basinmap-species-maps/1",
-    generated_at: "2026-12-13T12:00:00Z",
-    maps: [{ id: "default", title: "Killifish" }],
-    species: { FL4M: ["Aphyosemion australe", [[0, 42, 11]]] },
-  };
-  const synced = await syncBasinMapSnapshot(fakeChrome, {
-    fetchFn: async () => ({ ok: true, status: 200, json: async () => syncedDoc }),
-  });
-  assert.equal(synced.ok, true);
-  assert.ok(store[BASINMAP_CACHE_KEY]);
+    let fetchCalls = 0;
+    const denied = await syncBasinMapSnapshot(fakeChrome, {
+      fetchFn: async () => {
+        fetchCalls += 1;
+        throw new Error("Should not fetch without permission");
+      },
+    });
+    assert.deepEqual(denied, { ok: false, error: "permission-denied" });
+    assert.equal(fetchCalls, 0);
 
-  store[BASINMAP_ENABLED_KEY] = true;
-  store[BASINMAP_SYNC_KEY] = true;
-  const activeState = await loadBasinMapState(fakeChrome);
-  assert.equal(activeState.enabled, true);
-  assert.equal(activeState.source, "synced");
-  assert.equal(lookupBasinMapSpecies(activeState.doc, "FL4M").records, 42);
+    allowPerm = true;
+    const syncedDoc = {
+      schema: "basinmap-species-maps/1",
+      generated_at: "2026-12-13T12:00:00Z",
+      maps: [{ id: "default", title: "Killifish" }],
+      species: { FL4M: ["Aphyosemion australe", [[0, 42, 11]]] },
+    };
+    const synced = await syncBasinMapSnapshot(fakeChrome, {
+      fetchFn: async () => ({ ok: true, status: 200, json: async () => syncedDoc }),
+    });
+    assert.equal(synced.ok, true);
+    assert.ok(store[BASINMAP_CACHE_KEY]);
+
+    store[BASINMAP_ENABLED_KEY] = true;
+    store[BASINMAP_SYNC_KEY] = true;
+    const activeState = await loadBasinMapState(fakeChrome);
+    assert.equal(activeState.enabled, true);
+    assert.equal(activeState.source, "synced");
+    assert.equal(lookupBasinMapSpecies(activeState.doc, "FL4M").records, 42);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
 });
 
 test("buildMultiSpeciesMapUrl chooses optimal dataset and deduplicates keys", () => {
