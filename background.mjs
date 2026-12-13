@@ -429,7 +429,8 @@ async function recoverAutomaticPage(tabId){
   return queue(async () => {
     await finishPendingGlobal();
     const settings = await autoSettings();
-    const tab = await chrome.tabs.get(tabId);
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) return;
     if(webPdfUrl(tab.url)) {await maybeAutoOpenPdf(tabId,tab.url);return;}
     if (tab.status!=="loading"&&shouldAuto(settings, pageOrigin(tab.url))) await startPage(tabId, "auto", true).catch(() => {});
   });
