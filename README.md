@@ -1,4 +1,15 @@
-# Fish Taxonomy Highlighter — v1.1.0
+# Fish Taxonomy Highlighter — v1.2.0
+
+## v1.2.0 — BasinMap biogeography, multi-species bridge, Quick tour & citations
+
+- **BasinMap biogeography (enabled by default, offline-first):** Uses a bundled snapshot (`data/basinmap-species.json`, `3,349` species across `5` CoL XR maps from `https://data.basinmap.org/releases/species-maps.json`, toggleable in **Settings**) to display `BasinMap ↗` links, GBIF occurrence & HydroBASINS river-basin counts, `1 basin (GBIF)`, `Invasive watch ↗`, `Sensitive`, and secondary `Also in {map} ↗` pills across Side Panel cards, Quick Lookup, and in-page Hover Popovers, plus covered genus and family `BasinMap ↗` links. Optional daily sync (off by default) reads only `https://data.basinmap.org/*` via `optional_host_permissions` without sending pages or species read.
+- **Multi-species map bridge, Saved Species & CSV coverage:** Added **Map N on BasinMap ↗** in the Side Panel metrics bar (with automatic multi-map `&ov=` overlays), **Map saved on BasinMap ↗** in Quick Lookup's **Saved species** panel, and BasinMap URL/record/basin/flag columns in CSV exports.
+- **Click-to-load mini-preview, embeds & citations:** Added a click-to-load inline **Preview map** (`?embed=1`, `referrerpolicy="no-referrer"`, zero requests unless clicked), **Copy BasinMap embed** (`<iframe>`), one-click Catalogue of Life XR **Copy citation**, and the **BasinMap coverage · All maps & DOIs ↗** provenance footer link.
+- **Interactive Quick Tour & Help guide:** Added a 5-step Side Panel **Quick tour** (`⋮ → Quick tour` and **Take a tour** in the welcome banner) and a **BasinMap biogeography** section in **Settings → Help** (`1,013` localized keys across 9 locales).
+
+## v1.1.1 — UI/UX polish, dark mode & PDF loading progress
+
+- Added **Theme → Appearance** (`System default`, `Light`, `Dark`) synced across the Side Panel, popup, PDF reader, Settings, Web Export chrome, and in-page hover popovers; streamlined the post-scan Side Panel (`Underline` switch, `Rescan` button, remembered scope, English common names on cards), added an animated PDF loading progress card (`#pdf-loading`), and added direct bookmarks in hover popovers.
 
 ## v1.1.0 — common-name search, local bookmarks, review actions & UX polish
 
