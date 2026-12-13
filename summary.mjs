@@ -108,7 +108,7 @@ export function createSummary(root, callbacks) {
       }
     });
   }
-  let packIndex=emptyPackIndex(),packFilter=null,scopePack=null,basinMapFilter="all";
+  let packIndex=emptyPackIndex(),packFilter=null,scopePack=null,basinMapFilter="all",lastMultiMapUrl="";
   let basinMapState = { enabled: false, doc: null, syncedAt: null, source: "disabled" };
   installBasinMapExternalProvider(() => basinMapState);
   if (globalThis.chrome?.storage?.local) {
@@ -222,6 +222,19 @@ export function createSummary(root, callbacks) {
   }
   bmSelect.addEventListener("change",()=>{basinMapFilter=bmSelect.value;render(current,currentFocus);});
   filterRow.append(bmSelect);
+  const activeFiltersBar=make("div","active-filters-bar");
+  activeFiltersBar.hidden=true;
+  const clearFiltersBtn=action("Clear filters",()=>clearFilters(),"secondary clear-filters-btn");
+  activeFiltersBar.append(clearFiltersBtn);
+  function clearFilters(){
+    query="";
+    const searchEl=filterRow.querySelector(".match-search");
+    if(searchEl)searchEl.value="";
+    basinMapFilter="all";
+    bmSelect.value="all";
+    packFilter=null;
+    render(current,currentFocus);
+  }
   if(typeof IntersectionObserver==="function"){
     new IntersectionObserver(([entry])=>filterRow.classList.toggle("stuck",!entry.isIntersecting&&entry.boundingClientRect.top<0)).observe(filterSentinel);
   }
@@ -271,10 +284,14 @@ export function createSummary(root, callbacks) {
     const capture=make("div","export-capture-actions");
     if(webExport)capture.append(webExport);
     if(pdfExport)capture.append(pdfExport);
-    exportTools.querySelector(".export-controls").prepend(capture);
+    if(capture.childElementCount){
+      const captureGroup=make("div","export-group export-group-capture");
+      captureGroup.append(make("span","export-group-title","Full page"),capture);
+      exportTools.querySelector(".export-controls").prepend(captureGroup);
+    }
   }
   const summaryContent=[title,status,metrics,viewControls,filterSentinel,...(filterRow.childElementCount?[filterRow]:[]),
-    filterOptions,body,...(callbacks.footer?[callbacks.footer]:[])];
+    activeFiltersBar,filterOptions,body,...(callbacks.footer?[callbacks.footer]:[])];
   // Keep the export disclosure outside the match scroller. Focusing/opening
   // a sticky element inside a long scroll area could jump to its natural
   // location at the end of the list in Chrome.
@@ -393,7 +410,7 @@ export function createSummary(root, callbacks) {
         star.textContent = res.saved ? "★" : "☆";
         star.setAttribute("aria-pressed", String(res.saved));
       }, "secondary bookmark-btn");
-      star.title = (globalThis.fthI18n?.t?.("Save species")) ?? "Save species";
+      star.title = (globalThis.fthI18n?.t?.("Save species locally with notes")) ?? "Save species locally with notes";
       star.setAttribute("aria-label", star.title);
       star.setAttribute("aria-pressed", String(isSaved));
       nav.append(star);
@@ -421,7 +438,8 @@ export function createSummary(root, callbacks) {
     const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
     if(!anchors.length&&!citation&&!embedHtml)return null;
     const menu=make("details","copy-menu"),summary=make("summary","","⧉");
-    summary.title="Copy links";summary.setAttribute("aria-label","Copy links");
+    const copyHint=(globalThis.fthI18n?.t?.("Copy link, citation & BasinMap embed"))??"Copy link, citation & BasinMap embed";
+    summary.title=copyHint;summary.setAttribute("aria-label",copyHint);
     const items=make("div","copy-items");
     const copy=(label,text)=>{const b=action(label,async event=>{
       try{await navigator.clipboard.writeText(text());event.target.textContent="Copied";}catch{event.target.textContent="Copy unavailable";}
@@ -563,6 +581,8 @@ export function createSummary(root, callbacks) {
     if(pdfExport)pdfExport.disabled=state!=="ready"||!current.total;
     bmSelect.hidden=!(basinMapState.enabled&&basinMapState.doc);
     if(bmSelect.hidden&&basinMapFilter!=="all"){basinMapFilter="all";bmSelect.value="all";}
+    filterRow.classList.toggle("has-basinmap",!bmSelect.hidden);
+    activeFiltersBar.hidden=emptyIdle||!(query||basinMapFilter!=="all"||packFilter);
     updatePackControls();
     const allHits = scopedHits();
     const visibleHits = baseVisibleHits().filter(packAllowed);
@@ -575,15 +595,37 @@ export function createSummary(root, callbacks) {
     const fragment = document.createDocumentFragment();
     // One summary line: "100 Species · 127 Mentions · 58 Higher-rank · 2 Review".
     const pendingReviewCount = summary.review.filter(hit => !reviewDecisions[reviewItemKey(hit)]).length;
+    const mappedCount = interactive && basinMapState.enabled && basinMapState.doc
+      ? summary.species.filter(entry => matchesBasinMapFilter(basinMapState.doc, entry.record, "mapped")).length
+      : 0;
     metrics.replaceChildren();
     const openReview = interactive && pendingReviewCount > 0 ? () => {
       scope = "review";
       if (web) { view = "alpha"; pinnedKeys = null; callbacks.scopeChanged?.("review"); }
       render(current, currentFocus);
     } : null;
-    [[tree.species, "Species"], [tree.mentions, "Mentions"],
-      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"], [pendingReviewCount, "Review", openReview]]
-      .forEach(([number, label, onClick], i) => {if (i) metrics.append(make("span", "sep", "·")); metrics.append(metric(number, label, onClick));});
+    const toggleMapped = mappedCount > 0 ? () => {
+      basinMapFilter = basinMapFilter === "mapped" ? "all" : "mapped";
+      bmSelect.value = basinMapFilter;
+      render(current, currentFocus);
+    } : null;
+    const metricEntries = [
+      [tree.species, "Species"],
+      [tree.mentions, "Mentions"],
+      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"],
+    ];
+    if (mappedCount > 0) metricEntries.push([mappedCount, "on BasinMap", toggleMapped, "basinmap"]);
+    metricEntries.push([pendingReviewCount, "Review", openReview, "review"]);
+    metricEntries.forEach(([number, label, onClick, kind], i) => {
+      if (i) metrics.append(make("span", "sep", "·"));
+      const item = metric(number, label, onClick);
+      if (kind === "basinmap" && onClick) {
+        item.classList.add("metric-basinmap");
+        item.setAttribute("aria-pressed", String(basinMapFilter === "mapped"));
+        item.title = (globalThis.fthI18n?.t?.("Filter to species mapped on BasinMap")) ?? "Filter to species mapped on BasinMap";
+      }
+      metrics.append(item);
+    });
     const uniqueReviews = new Map();
     for (const hit of displayed.review) {
       const itemKey = reviewItemKey(hit);
@@ -603,7 +645,9 @@ export function createSummary(root, callbacks) {
         pendingReviews.push(group);
       }
     }
+    lastMultiMapUrl = "";
     if (displayed.species.length || confirmedReviews.length) {
+      const metricsActions = make("div", "metrics-actions");
       const copyBtn = action("Copy checklist", async event => {
         const text = formatSpeciesChecklist(
           displayed.species,
@@ -619,7 +663,7 @@ export function createSummary(root, callbacks) {
         }
         setTimeout(() => { btn.textContent = (globalThis.fthI18n?.t?.("Copy checklist")) ?? "Copy checklist"; }, 1500);
       }, "secondary metrics-copy");
-      metrics.append(copyBtn);
+      metricsActions.append(copyBtn);
       if (basinMapState.enabled && basinMapState.doc) {
         const colKeys = [
           ...displayed.species.map(entry => entry.record?.col_id),
@@ -627,6 +671,7 @@ export function createSummary(root, callbacks) {
         ].filter(Boolean);
         const multi = buildMultiSpeciesMapUrl(basinMapState.doc, colKeys);
         if (multi) {
+          lastMultiMapUrl = multi.url;
           const mapAll = link(
             multi.count === 1
               ? ((globalThis.fthI18n?.t?.("Map on BasinMap ↗")) ?? "Map on BasinMap ↗")
@@ -637,10 +682,13 @@ export function createSummary(root, callbacks) {
           if (multi.count > 1) mapAll.dataset.noI18n = "";
           if (multi.totalCovered > multi.count) {
             mapAll.title = ((globalThis.fthI18n?.t?.("Opens first {n} covered species on BasinMap")) ?? "Opens first {n} covered species on BasinMap").replace("{n}", String(multi.count));
+          } else {
+            mapAll.title = (globalThis.fthI18n?.t?.("Plot covered species together on basinmap.org")) ?? "Plot covered species together on basinmap.org";
           }
-          metrics.append(mapAll);
+          metricsActions.append(mapAll);
         }
       }
+      metrics.append(metricsActions);
     }
     metrics.hidden=state==="idle"||state==="error";
     if (currentFilter) {
@@ -652,14 +700,14 @@ export function createSummary(root, callbacks) {
       }
     }
     if (tree.species || summary.higher.length || interactive&&displayed.review.length) {
-      const actions = make("div", "actions");
-      actions.append(action(callbacks.pageViews?"Copy list":"Copy species list", async event => {
+      const copyActions = make("div", "actions export-group-buttons");
+      copyActions.append(action(callbacks.pageViews?"Copy list":"Copy species list", async event => {
         try {
           await navigator.clipboard.writeText(displayed.species.map(entry => entry.record.name).sort().join("\n"));
           event.target.textContent = "Copied";
         } catch { event.target.textContent = "Copy unavailable"; }
-      }), action("Download CSV", () => downloadCsv(exportCsv(),csvName())));
-      if(displayed.species.length)actions.append(action("Copy publication list",async event=>{
+      }));
+      if(displayed.species.length)copyActions.append(action("Copy publication list",async event=>{
         try{
           const list=displayed.species.map(entry=>entry.record).sort((a,b)=>a.name.localeCompare(b.name));
           const plain=list.map(r=>r.name+(r.authorship?" "+r.authorship:"")).join("\n");
@@ -667,7 +715,7 @@ export function createSummary(root, callbacks) {
           await researchExport.copyPayload({plain,html},"rich");event.target.textContent="Copied";
         }catch{event.target.textContent="Copy unavailable";}
       }));
-      if(displayed.species.length&&packIndex.packs.length)actions.append(action("Copy auction list",async event=>{
+      if(displayed.species.length&&packIndex.packs.length)copyActions.append(action("Copy auction list",async event=>{
         try{
           const names=displayed.species.flatMap(entry=>{
             const r=entry.record,decorated=packIndex.decorate(r);
@@ -681,14 +729,25 @@ export function createSummary(root, callbacks) {
           await navigator.clipboard.writeText([...new Set(names)].sort().join("\n"));event.target.textContent="Copied";
         }catch{event.target.textContent="Copy unavailable";}
       }));
-      if(interactive)actions.append(action("Copy CSV",async event=>{
+      if(interactive)copyActions.append(action("Copy CSV",async event=>{
         try{await navigator.clipboard.writeText(exportCsv());event.target.textContent="Copied";}
         catch{event.target.textContent="Copy unavailable";}
       }));
-      if(displayed.species.length)actions.append(action("BasinMap localities CSV",()=>downloadCsv(
+      const copyGroup = make("div", "export-group");
+      copyGroup.append(make("span", "export-group-title", "Quick copy"), copyActions);
+
+      const fileActions = make("div", "actions export-group-buttons");
+      fileActions.append(action("Download CSV", () => downloadCsv(exportCsv(),csvName())));
+      if(displayed.species.length)fileActions.append(action("BasinMap localities CSV",()=>downloadCsv(
         basinMapLocalitiesCsv(searchedHits(),current.records,{title:current.title}),
         documentExportFilename(current.title,"csv",{kind:"basinmap-localities"})
       )));
+      const fileGroup = make("div", "export-group");
+      fileGroup.append(make("span", "export-group-title", "Files & BasinMap"), fileActions);
+      if(displayed.species.length)fileGroup.append(make("small", "export-group-hint", "Template for plotting localities on basinmap.org"));
+
+      const actions = make("div");
+      actions.append(copyGroup, fileGroup);
       exportQuick.replaceChildren(...actions.childNodes);
     } else exportQuick.replaceChildren();
     if (currentFocus !== null && current.records[currentFocus]) {
@@ -819,6 +878,7 @@ export function createSummary(root, callbacks) {
     if(callbacks.pageViews&&scope==="current"&&!allHits.length)fragment.append(make("p","empty",current.state==="scanning"?"Page references are not yet available.":"No taxonomic references on this page."));
     if(packFilter&&!visibleHits.length)fragment.append(make("p","empty","No confirmed matches in this reference pack."));
     if (query && visibleHits.length && !matchingHits.length) fragment.append(make("p", "empty", "No matches for this search."));
+    if (!query && basinMapFilter !== "all" && visibleHits.length && !matchingHits.length) fragment.append(make("p", "empty", "No matches for this BasinMap filter."));
     if(legend)fragment.append(legend);
     body.replaceChildren(fragment);
     if (scrollHost) scrollHost.scrollTop = scroll;
@@ -835,5 +895,28 @@ export function createSummary(root, callbacks) {
     packFilter=aka&&scopePack!=="pending"?scopePack:null;
     render(current,currentFocus);
   }
-  return {render,setScope,dispose(){packClient.dispose();},setVisible(keys){const next=new Set(keys||[]);if(next.size===visibleKeys.size&&[...next].every(k=>visibleKeys.has(k)))return;visibleKeys=next;if(web&&scope==="visible"&&!pinnedKeys)render(current,currentFocus);},needsViewport(){return web&&scope==="visible"&&!pinnedKeys;},resetPage(){pageNumber=1;pinned=null;occurrences.clear();},setPage(number){if(number===pageNumber)return;pageNumber=number;if(callbacks.pageViews&&scope==="current"&&pinned===null)render(current,currentFocus);}};
+  return {
+    render,
+    setScope,
+    setBasinMapFilter(value){
+      const next = ["all", "mapped", "invasive"].includes(value) ? value : "all";
+      basinMapFilter = next;
+      bmSelect.value = next;
+      render(current, currentFocus);
+    },
+    clearFilters,
+    openExport(){
+      if (!exportTools.hidden) {
+        exportTools.open = true;
+        exportTools.scrollIntoView?.({ block: "nearest" });
+      }
+    },
+    getBasinMapInfo(){
+      return {
+        enabled: Boolean(basinMapState.enabled && basinMapState.doc),
+        filter: basinMapFilter,
+        multiUrl: lastMultiMapUrl,
+      };
+    },
+    dispose(){packClient.dispose();},setVisible(keys){const next=new Set(keys||[]);if(next.size===visibleKeys.size&&[...next].every(k=>visibleKeys.has(k)))return;visibleKeys=next;if(web&&scope==="visible"&&!pinnedKeys)render(current,currentFocus);},needsViewport(){return web&&scope==="visible"&&!pinnedKeys;},resetPage(){pageNumber=1;pinned=null;occurrences.clear();},setPage(number){if(number===pageNumber)return;pageNumber=number;if(callbacks.pageViews&&scope==="current"&&pinned===null)render(current,currentFocus);}};
 }

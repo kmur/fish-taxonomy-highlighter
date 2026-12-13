@@ -21,9 +21,9 @@ export const TOUR_STEPS = [
   },
   {
     id: "basinmap",
-    target: ".overflow-menu",
-    title: "BasinMap biogeography",
-    body: "View GBIF record and river-basin counts, watch-list badges, and one-click multi-species maps. Open Settings from this menu to toggle it off or turn on optional daily sync.",
+    target: ".panel-header-nav",
+    title: "BasinMap, previews and Quick Actions",
+    body: "Click the on BasinMap summary pill or use Preview map inside cards for inline maps. Press Ctrl+K (or ⌕) anytime for Quick Actions, or ? to replay this tour.",
   },
   {
     id: "controls",

@@ -107,6 +107,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       if(savedMulti){
         const mapSaved=make(doc,"a","taxon-reference basinmap-map-all",(globalThis.fthI18n?.t?.("Map saved on BasinMap ↗"))??"Map saved on BasinMap ↗");
         mapSaved.href=savedMulti.url;mapSaved.target="_blank";mapSaved.rel="noopener noreferrer";
+        mapSaved.title=(globalThis.fthI18n?.t?.("Plot covered species together on basinmap.org"))??"Plot covered species together on basinmap.org";
         bar.append(mapSaved);
       }
     }
@@ -266,7 +267,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
         star.textContent=res.saved?"★":"☆";
         star.setAttribute("aria-pressed",String(res.saved));
         syncSavedToggle();renderSavedPanel();
-      },"Save species","secondary bookmark-btn");
+      },"Save species locally with notes","secondary bookmark-btn");
       star.dataset.bmKey=bmKey;star.setAttribute("aria-pressed",String(isSaved));
     }
     action(actions,"Copy name",()=>copy(r,"plain"));

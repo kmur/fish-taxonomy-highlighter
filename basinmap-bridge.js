@@ -406,6 +406,7 @@
       btn.className = "bm-preview-btn";
       btn.setAttribute("aria-expanded", "false");
       btn.textContent = t("Preview map");
+      btn.title = t("Load interactive BasinMap inside this card");
       btn.addEventListener("click", () => {
         if (miniWrap) {
           miniWrap.remove();

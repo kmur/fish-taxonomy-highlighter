@@ -14,13 +14,16 @@ import {PANEL_AUTO_SCAN,panelAutoScanEnabled,setPanelAutoScanFromClick} from "./
 import {siteHostForUrl,isSiteAutoEnabled,toggleSiteAutoFromClick} from "./panel-site-allow.mjs";
 import {normalizeDisplay} from "./taxonomy.mjs";
 import {createPanelTour} from "./tour.mjs";
+import {createCommandPalette} from "./command-palette.mjs";
 const WELCOME_DISMISSED="fthWelcomeDismissed";
+const WHATS_NEW_DISMISSED="fthWhatsNewDismissedVersion";
+const appVersion=chrome.runtime.getManifest?.().version||"1.2.0";
 const $=id=>document.getElementById(id);
 let activeUrl="",view="matches",controlsKey="",activeWindow,readerMode=false;
 let activeTab,tabKind="none",documentGeneration=0,activeLoading=false;
 let pdfStatusBusy=false,pdfOpening=false,statusText="";
 let panelAutoOn=false,panelAutoBusy=false,autoRevision=0;
-let siteAutoOn=false,siteAutoBusy=false,siteRevision=0,welcomeDismissed=true,currentPageState="idle";
+let siteAutoOn=false,siteAutoBusy=false,siteRevision=0,welcomeDismissed=true,whatsNewDismissedVersion="",currentPageState="idle";
 let display=normalizeDisplay();
 const pdfAccess=createPdfAccessState(chrome);
 const tour=createPanelTour();
@@ -50,7 +53,12 @@ function paintPanelAuto(){
     siteBtn.disabled=siteAutoBusy;
   }
   const welcome=$("panel-welcome");
-  if(welcome)welcome.hidden=welcomeDismissed||view!=="matches"||panelAutoOn||siteAutoOn||readerMode||!canScanPanelTab(tabKind);
+  const showWelcome=!welcomeDismissed&&view==="matches"&&!panelAutoOn&&!siteAutoOn&&!readerMode&&canScanPanelTab(tabKind);
+  if(welcome)welcome.hidden=!showWelcome;
+  const whatsNew=$("panel-whats-new");
+  if(whatsNew){
+    whatsNew.hidden=whatsNewDismissedVersion===appVersion||showWelcome||view!=="matches"||readerMode||!canScanPanelTab(tabKind);
+  }
 }
 async function readSiteAuto(){
   const rev=++siteRevision,url=activeUrl;
@@ -79,7 +87,19 @@ function paintScanButton(scanned){
   const key=scanned?"Rescan":"Scan this page";
   scanBtn.textContent=(globalThis.fthI18n?.t?.(key))??key;
 }
-globalThis.fthI18n?.onChange?.(()=>paintScanButton(currentPageState==="ready"));
+function paintWhatsNewTitle(){
+  const titleEl=$("panel-whats-new-title");
+  if(!titleEl)return;
+  const tpl=(globalThis.fthI18n?.t?.("What's new in v{version}"))??"What's new in v{version}";
+  titleEl.textContent=tpl.replace("{version}",appVersion);
+  titleEl.dataset.noI18n="";
+}
+function dismissWhatsNew(){
+  whatsNewDismissedVersion=appVersion;
+  paintPanelAuto();
+  void chrome.storage.local.set({[WHATS_NEW_DISMISSED]:appVersion}).catch(()=>{});
+}
+globalThis.fthI18n?.onChange?.(()=>{paintScanButton(currentPageState==="ready");paintWhatsNewTitle();});
 $("switch-underline")?.addEventListener("change",()=>{
   display={...display,linkStyle:$("switch-underline").checked?"underline":"badge"};
   void chrome.storage.local.set({displaySettings:display}).catch(()=>{});
@@ -108,6 +128,29 @@ $("panel-welcome-tour")?.addEventListener("click",()=>{
 });
 $("panel-tour-open")?.addEventListener("click",event=>{
   event.currentTarget?.closest?.("details")?.removeAttribute("open");
+  tour.start();
+});
+$("panel-help-tour")?.addEventListener("click",()=>{
+  dismissWhatsNew();
+  tour.start();
+});
+$("panel-whats-new-dismiss")?.addEventListener("click",dismissWhatsNew);
+$("wn-basinmap")?.addEventListener("click",()=>{
+  dismissWhatsNew();
+  showView("matches");
+  summary.setBasinMapFilter?.("mapped");
+});
+$("wn-lookup")?.addEventListener("click",()=>{
+  dismissWhatsNew();
+  showView("lookup");
+});
+$("wn-export")?.addEventListener("click",()=>{
+  dismissWhatsNew();
+  showView("matches");
+  summary.openExport?.();
+});
+$("wn-tour")?.addEventListener("click",()=>{
+  dismissWhatsNew();
   tour.start();
 });
 $("switch-panel-auto").addEventListener("change",async()=>{
@@ -400,12 +443,165 @@ async function refreshViewport(){
 window.addEventListener("pagehide",()=>{resetProbe();summary.dispose?.();},{once:true});
 setInterval(refreshViewport,450);
 setInterval(refreshPdfTools,900);
-const storedStartup=await chrome.storage.local.get([WELCOME_DISMISSED,"displaySettings"]).catch(()=>({}));
+const storedStartup=await chrome.storage.local.get([WELCOME_DISMISSED,WHATS_NEW_DISMISSED,"displaySettings"]).catch(()=>({}));
 welcomeDismissed=Boolean(storedStartup[WELCOME_DISMISSED]);
+whatsNewDismissedVersion=String(storedStartup[WHATS_NEW_DISMISSED]||"");
 display=normalizeDisplay(storedStartup.displaySettings);
+paintWhatsNewTitle();
 paintUnderline();
 await Promise.all([readPanelAuto(),readSiteAuto()]);
 await refresh();
+
+const palette=createCommandPalette({
+  getActions:()=>{
+    const bm=summary.getBasinMapInfo?.()||{enabled:false,filter:"all",multiUrl:""};
+    const isDark=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
+    return [
+      {
+        id:"scan-page",
+        category:"Matches",
+        title:"Scan this page",
+        description:"Scan and highlight fish taxonomy names on the active tab",
+        keywords:"scan highlight refresh rescan",
+        hidden:!canScanPanelTab(tabKind)||readerMode,
+        run:()=>{showView("matches");void scanFlow.scan();},
+      },
+      {
+        id:"bm-mapped",
+        category:"BasinMap",
+        title:"Filter to Mapped on BasinMap",
+        description:"Show only species with GBIF & HydroBASINS range maps",
+        keywords:"basinmap filter mapped range geography river",
+        hidden:!bm.enabled,
+        run:()=>{showView("matches");summary.setBasinMapFilter?.("mapped");},
+      },
+      {
+        id:"bm-invasive",
+        category:"BasinMap",
+        title:"Filter to Invasive watch only",
+        description:"Show species tracked on BasinMap invasive watch lists",
+        keywords:"basinmap invasive watch alien introduced",
+        hidden:!bm.enabled,
+        run:()=>{showView("matches");summary.setBasinMapFilter?.("invasive");},
+      },
+      {
+        id:"clear-filters",
+        category:"Matches",
+        title:"Show all matches (clear filters)",
+        description:"Reset search text, BasinMap filter, and pack filter",
+        keywords:"reset clear filter all matches",
+        run:()=>{showView("matches");summary.clearFilters?.();},
+      },
+      {
+        id:"bm-map-all",
+        category:"BasinMap",
+        title:"Map covered species on BasinMap ↗",
+        description:"Plot displayed covered species together on basinmap.org",
+        keywords:"basinmap multi species plot map open",
+        hidden:!bm.multiUrl,
+        run:()=>{if(bm.multiUrl)void chrome.tabs.create({url:bm.multiUrl});},
+      },
+      {
+        id:"open-export",
+        category:"Export",
+        title:"Open Export & BasinMap localities CSV",
+        description:"Open Export drawer for lists, CSV, localities template, and HTML",
+        keywords:"export csv localities download copy publication",
+        hidden:currentPageState!=="ready",
+        run:()=>{showView("matches");summary.openExport?.();},
+      },
+      {
+        id:"open-local-pdf",
+        category:"PDF",
+        title:"Open local PDF…",
+        description:"Open a PDF saved on this computer in the offline PDF reader",
+        keywords:"pdf local file reader",
+        run:()=>$("panel-file")?.click(),
+      },
+      {
+        id:"view-lookup",
+        category:"Lookup",
+        title:"Quick Lookup & Saved species",
+        description:"Search taxonomy offline, filter habitats, and view ★ saved notes",
+        keywords:"lookup search common name saved bookmarks stars",
+        run:()=>showView("lookup"),
+      },
+      {
+        id:"view-controls",
+        category:"Controls",
+        title:"Open Controls tab",
+        description:"Configure link styles, highlight density, packs, and PDF options",
+        keywords:"controls settings options packs underline",
+        run:()=>showView("controls"),
+      },
+      {
+        id:"toggle-theme",
+        category:"View",
+        title:isDark?"Switch to light theme":"Switch to dark theme",
+        description:"Toggle Side Panel light/dark appearance",
+        keywords:"dark light theme appearance color mode",
+        run:async()=>{
+          const next=isDark?"light":"dark";
+          document.documentElement.dataset.theme=next;
+          await chrome.storage.local.set({uiTheme:next}).catch(()=>{});
+        },
+      },
+      {
+        id:"start-tour",
+        category:"Help",
+        title:"Start Quick tour",
+        description:"Step through main tools and shortcuts in the Side Panel",
+        keywords:"tour guide help onboarding",
+        run:()=>{dismissWhatsNew();tour.start();},
+      },
+      {
+        id:"settings-basinmap",
+        category:"Settings",
+        title:"BasinMap settings & daily sync",
+        description:"Configure BasinMap toggle, optional daily sync, or Sync now",
+        keywords:"settings basinmap sync",
+        run:()=>chrome.tabs.create({url:chrome.runtime.getURL("settings.html#basinmap")}),
+      },
+      {
+        id:"bm-catalog",
+        category:"BasinMap",
+        title:"All BasinMap maps & DOIs ↗",
+        description:"Browse available freshwater fish maps and dataset citations",
+        keywords:"basinmap dois catalog maps datasets",
+        run:()=>chrome.tabs.create({url:"https://basinmap.org/?report=maps"}),
+      },
+      {
+        id:"bm-alerts",
+        category:"BasinMap",
+        title:"BasinMap new-record alerts ↗",
+        description:"Open the BasinMap Atom feed for new distribution records",
+        keywords:"basinmap alerts atom feed updates",
+        run:()=>chrome.tabs.create({url:"https://data.basinmap.org/releases/alerts.atom"}),
+      },
+      {
+        id:"open-help",
+        category:"Help",
+        title:"Open Help & documentation",
+        description:"Read detailed feature guides, shortcuts, and privacy info",
+        keywords:"help documentation guide shortcuts privacy",
+        run:()=>chrome.tabs.create({url:chrome.runtime.getURL("settings.html#help")}),
+      },
+    ];
+  },
+});
+$("panel-cmd-open")?.addEventListener("click",()=>{dismissWhatsNew();palette.toggle();});
+$("panel-cmd-menu")?.addEventListener("click",event=>{
+  event.currentTarget?.closest?.("details")?.removeAttribute("open");
+  dismissWhatsNew();
+  palette.open();
+});
+document.addEventListener("keydown",event=>{
+  if((event.metaKey||event.ctrlKey)&&!event.altKey&&String(event.key).toLowerCase()==="k"){
+    event.preventDefault();
+    dismissWhatsNew();
+    palette.toggle();
+  }
+});
 
 const provenance=mountProvenanceFooter(document.querySelector("footer"));
 window.addEventListener("pagehide",()=>provenance?.dispose(),{once:true});

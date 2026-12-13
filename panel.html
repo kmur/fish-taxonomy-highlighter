@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Taxonomy matches</title><link rel="stylesheet" href="ui.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
 <body class="panel">
-<header class="brand"><img src="icons/48.png" alt="" width="29" height="29"><div><h1>Taxonomy matches</h1><p>All fish lineages</p></div><nav class="fth-header-nav panel-header-nav" data-fth-language-nav><details class="overflow-menu"><summary aria-label="More">⋮</summary><div class="overflow-items"><button type="button" id="panel-tour-open" class="overflow-btn">Quick tour</button><a href="settings.html" target="_blank">Settings</a><a href="settings.html#help" target="_blank">Help</a><a href="settings.html#about" target="_blank">About</a></div></details></nav></header>
+<header class="brand"><img src="icons/48.png" alt="" width="29" height="29"><div><h1>Taxonomy matches</h1><p>All fish lineages</p></div><nav class="fth-header-nav panel-header-nav" data-fth-language-nav><button type="button" id="panel-cmd-open" class="header-icon-btn" title="Quick actions (Ctrl+K)" aria-label="Quick actions">⌕</button><button type="button" id="panel-help-tour" class="header-icon-btn" title="Quick tour" aria-label="Quick tour">?</button><details class="overflow-menu"><summary aria-label="More">⋮</summary><div class="overflow-items"><button type="button" id="panel-cmd-menu" class="overflow-btn">Quick actions…</button><button type="button" id="panel-tour-open" class="overflow-btn">Quick tour</button><a href="settings.html" target="_blank">Settings</a><a href="settings.html#help" target="_blank">Help</a><a href="settings.html#about" target="_blank">About</a></div></details></nav></header>
 <div class="panel-toolbar">
   <div class="quick-switches" role="group" aria-label="Quick switches">
     <label class="quick-switch"><input type="checkbox" id="switch-highlight" role="switch"><span>Highlighting</span></label>
@@ -31,6 +31,19 @@
   <p>Use Scan this page once, Always scan this site for one domain, or Auto-scan while sidebar is open as you browse.</p>
   <div class="welcome-actions"><button type="button" id="panel-welcome-tour" class="secondary">Take a tour</button><button type="button" id="panel-welcome-dismiss" class="secondary">Got it</button></div>
 </div>
+<section id="panel-whats-new" class="whats-new-card" aria-label="What's new" hidden>
+  <div class="whats-new-head">
+    <strong id="panel-whats-new-title">What's new</strong>
+    <button type="button" id="panel-whats-new-dismiss" class="whats-new-close" aria-label="Dismiss">×</button>
+  </div>
+  <p class="whats-new-summary">BasinMap biogeography, inline map previews, citations, and Quick Actions (Ctrl+K).</p>
+  <div class="whats-new-actions">
+    <button type="button" id="wn-basinmap" class="secondary">Filter to BasinMap</button>
+    <button type="button" id="wn-lookup" class="secondary">Quick Lookup</button>
+    <button type="button" id="wn-export" class="secondary">Export tools</button>
+    <button type="button" id="wn-tour" class="secondary">Take a tour</button>
+  </div>
+</section>
 <main id="summary" class="summary"></main>
 <section id="pdf-panel-tools" class="pdf-panel-tools" hidden>
   <div class="settings-card pdf-reader-card">
