@@ -1,0 +1,223 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import vm from "node:vm";
+
+import "../reference-links.js";
+import { documentCsv } from "../document-export.mjs";
+import {
+  BASINMAP_ENABLED_KEY,
+  BASINMAP_SYNC_KEY,
+  BASINMAP_CACHE_KEY,
+  BASINMAP_ORIGIN,
+  lookupBasinMapSpecies,
+  buildMultiSpeciesMapUrl,
+  formatBasinMapSummary,
+  formatTaxonCitation,
+  loadBasinMapState,
+  syncBasinMapSnapshot,
+  installBasinMapExternalProvider,
+} from "../basinmap-bridge.mjs";
+
+function loadJson(rel) {
+  return JSON.parse(readFileSync(new URL("../" + rel, import.meta.url), "utf8"));
+}
+
+test("bundled BasinMap snapshot matches DATA_SOURCES.json and expected species schema", () => {
+  const sources = loadJson("DATA_SOURCES.json");
+  const bytes = readFileSync(new URL("../" + sources.basinmap.path, import.meta.url));
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  assert.equal(sha, sources.basinmap.sha256);
+  assert.equal(bytes.length, sources.basinmap.byte_count);
+
+  const doc = JSON.parse(bytes.toString("utf8"));
+  assert.equal(doc.schema, "basinmap-species-maps/1");
+  assert.ok(doc.maps.length >= 5);
+
+  const fl4m = lookupBasinMapSpecies(doc, "FL4M");
+  assert.ok(fl4m);
+  assert.equal(fl4m.name, "Aphyosemion australe");
+  assert.ok(fl4m.records > 0 && fl4m.basins > 1);
+  assert.equal(fl4m.singleBasin, false);
+  assert.equal(fl4m.primaryUrl, "https://basinmap.org/?species=FL4M");
+
+  const carp = lookupBasinMapSpecies(doc, "33HRJ");
+  assert.ok(carp);
+  assert.equal(carp.invasiveWatch, true);
+  assert.equal(carp.invasiveUrl, "https://basinmap.org/?dataset=invasive-watch&report=species&species=33HRJ");
+});
+
+test("lookupBasinMapSpecies handles single-basin, sensitive flags, and non-default maps", () => {
+  const doc = {
+    schema: "basinmap-species-maps/1",
+    generated_at: "2026-12-13T00:00:00Z",
+    maps: [
+      { id: "cichlidae", title: "Cichlids" },
+      { id: "default", title: "Killifish" },
+      { id: "invasive-watch", title: "Invasive watch" },
+    ],
+    species: {
+      RARE1: ["Rare cichlid", [[0, 12, 1]], { sensitive: 1, iucn: "CR" }],
+      INV2: ["Nile tilapia", [[0, 5000, 120], [2, 5000, 120]]],
+    },
+  };
+
+  const rare = lookupBasinMapSpecies(doc, "RARE1");
+  assert.equal(rare.singleBasin, true);
+  assert.equal(rare.sensitive, true);
+  assert.equal(rare.iucn, "CR");
+  assert.equal(rare.invasiveWatch, false);
+  assert.equal(rare.primaryUrl, "https://basinmap.org/?dataset=cichlidae&species=RARE1");
+
+  const inv = lookupBasinMapSpecies(doc, "INV2");
+  assert.equal(inv.invasiveWatch, true);
+  assert.equal(inv.invasiveUrl, "https://basinmap.org/?dataset=invasive-watch&report=species&species=INV2");
+  assert.equal(lookupBasinMapSpecies(doc, "MISSING"), null);
+});
+
+test("formatBasinMapSummary handles singular, plural, zero records, and i18n translation", () => {
+  assert.equal(formatBasinMapSummary({ records: 0, basins: 0 }), "BasinMap checklist · 0 GBIF records");
+  assert.equal(formatBasinMapSummary({ records: 1, basins: 1 }), "1 GBIF record · 1 basin");
+  assert.equal(formatBasinMapSummary({ records: 1, basins: 4 }), "1 GBIF record · 4 basins");
+  assert.equal(formatBasinMapSummary({ records: 19, basins: 1 }), "19 GBIF records · 1 basin");
+  assert.equal(formatBasinMapSummary({ records: 38, basins: 10 }), "38 GBIF records · 10 basins");
+  assert.equal(
+    formatBasinMapSummary({ records: 5, basins: 1 }, (k) => k.replace("GBIF records", "REG").replace("basin", "BAS")),
+    "5 REG · 1 BAS"
+  );
+});
+
+test("formatTaxonCitation builds CoL XR citation with clean fallback when authorship is absent", () => {
+  assert.equal(
+    formatTaxonCitation({ name: "Aphyosemion australe", col_id: "FL4M", col: "https://www.catalogueoflife.org/data/taxon/FL4M" }),
+    "Aphyosemion australe — Catalogue of Life 2026-10-16 XR (https://doi.org/10.48580/dgzlf) (https://www.catalogueoflife.org/data/taxon/FL4M)"
+  );
+  assert.equal(
+    formatTaxonCitation({ accepted_name: "Aphyosemion australe", authorship: "(Rachow, 1921)", col_id: "FL4M" }),
+    "Aphyosemion australe (Rachow, 1921) — Catalogue of Life 2026-10-16 XR (https://doi.org/10.48580/dgzlf) (https://www.catalogueoflife.org/data/taxon/FL4M)"
+  );
+  assert.equal(formatTaxonCitation({}), "");
+});
+
+test("BasinMap external provider is opt-in and only attaches when enabled", async () => {
+  const prevProviders = globalThis.fthExternalProviders;
+  try {
+    let state = { enabled: false, doc: loadJson("data/basinmap-species.json") };
+    installBasinMapExternalProvider(() => state);
+
+    const record = {
+      id: 1,
+      rank: "species",
+      name: "Aphyosemion australe",
+      col_id: "FL4M",
+      col: "https://www.catalogueoflife.org/data/taxon/FL4M",
+    };
+
+    const offLinks = globalThis.fthBuildTaxonExternalLinks(record);
+    assert.equal(offLinks.some((l) => l.sourceKey === "basinmap"), false);
+
+    state = { enabled: true, doc: state.doc };
+    const onLinks = globalThis.fthBuildTaxonExternalLinks(record);
+    const bmLink = onLinks.find((l) => l.sourceKey === "basinmap");
+    assert.deepEqual(bmLink, {
+      label: "BasinMap",
+      url: "https://basinmap.org/?species=FL4M",
+      sourceKey: "basinmap",
+    });
+
+    const marineLinks = globalThis.fthBuildTaxonExternalLinks({ ...record, col_id: "UNKNOWN" });
+    assert.equal(marineLinks.some((l) => l.sourceKey === "basinmap"), false);
+  } finally {
+    globalThis.fthExternalProviders = prevProviders;
+  }
+});
+
+test("loadBasinMapState defaults to disabled and syncBasinMapSnapshot requires optional origin permission", async () => {
+  const store = {};
+  const fakeChrome = {
+    runtime: { getURL: (p) => "chrome-extension://test/" + p },
+    permissions: { contains: async ({ origins }) => origins[0] === BASINMAP_ORIGIN && allowPerm },
+    storage: {
+      local: {
+        get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((k) => [k, store[k]])),
+        set: async (vals) => Object.assign(store, vals),
+      },
+    },
+  };
+
+  let allowPerm = false;
+  const initState = await loadBasinMapState(fakeChrome);
+  assert.equal(initState.enabled, false);
+  assert.equal(initState.doc, null);
+
+  let fetchCalls = 0;
+  const denied = await syncBasinMapSnapshot(fakeChrome, {
+    fetchFn: async () => {
+      fetchCalls += 1;
+      throw new Error("Should not fetch without permission");
+    },
+  });
+  assert.deepEqual(denied, { ok: false, error: "permission-denied" });
+  assert.equal(fetchCalls, 0);
+
+  allowPerm = true;
+  const syncedDoc = {
+    schema: "basinmap-species-maps/1",
+    generated_at: "2026-12-13T12:00:00Z",
+    maps: [{ id: "default", title: "Killifish" }],
+    species: { FL4M: ["Aphyosemion australe", [[0, 42, 11]]] },
+  };
+  const synced = await syncBasinMapSnapshot(fakeChrome, {
+    fetchFn: async () => ({ ok: true, status: 200, json: async () => syncedDoc }),
+  });
+  assert.equal(synced.ok, true);
+  assert.ok(store[BASINMAP_CACHE_KEY]);
+
+  store[BASINMAP_ENABLED_KEY] = true;
+  store[BASINMAP_SYNC_KEY] = true;
+  const activeState = await loadBasinMapState(fakeChrome);
+  assert.equal(activeState.enabled, true);
+  assert.equal(activeState.source, "synced");
+  assert.equal(lookupBasinMapSpecies(activeState.doc, "FL4M").records, 42);
+});
+
+test("buildMultiSpeciesMapUrl chooses optimal dataset and deduplicates keys", () => {
+  const doc = loadJson("data/basinmap-species.json");
+  assert.equal(buildMultiSpeciesMapUrl(doc, ["UNKNOWN"]), null);
+
+  const one = buildMultiSpeciesMapUrl(doc, ["FL4M", "UNKNOWN", "FL4M"]);
+  assert.equal(one.count, 1);
+  assert.equal(one.url, "https://basinmap.org/?species=FL4M");
+
+  const multi = buildMultiSpeciesMapUrl(doc, ["FL4M", "D559C", "33HRJ", "FL4M"]);
+  assert.equal(multi.count, 3);
+  assert.equal(multi.datasetId, "default");
+  assert.equal(multi.url, "https://basinmap.org/?species=FL4M,D559C,33HRJ");
+});
+
+test("documentCsv appends BasinMap columns when basinMapDoc is supplied", () => {
+  const doc = loadJson("data/basinmap-species.json");
+  const records = {
+    1: {
+      id: 1,
+      rank: "species",
+      name: "Aphyosemion australe",
+      accepted_name: "Aphyosemion australe",
+      col_id: "FL4M",
+      col: "https://www.catalogueoflife.org/data/taxon/FL4M",
+      lineage: [],
+      external_links: [],
+    },
+  };
+  const hits = [{ ids: [1], written: "Aphyosemion australe", form: "accepted", uncertain: false, key: "h1" }];
+
+  const withoutBm = documentCsv(hits, records, { title: "Test" });
+  assert.equal(withoutBm.includes("BasinMap URL"), false);
+
+  const withBm = documentCsv(hits, records, { title: "Test", basinMapDoc: doc });
+  const lines = withBm.trim().split("\r\n");
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /,"BasinMap URL","BasinMap GBIF records","BasinMap basins \(L6\)","BasinMap flags"$/);
+  assert.match(lines[1], /,"https:\/\/basinmap\.org\/\?species=FL4M","38","10",""/);
+});

@@ -1,5 +1,6 @@
 import {buildTaxonExternalLinks,referencePresentation} from "./taxon-external-links.mjs";
 import {CITATION} from "./taxonomy.mjs";
+import {lookupBasinMapSpecies} from "./basinmap-bridge.mjs";
 
 export function exportBasename(title=""){
   return String(title||"document").replace(/\.pdf$/i,"").replace(/(?:-taxonomy-(?:linked|research))+$/i,"")
@@ -19,7 +20,7 @@ export function matchExplanation(hit,record){
 }
 const safeCsv=value=>{let s=String(value??"");if(/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
 const collect=(hits,fn)=>[...new Set(hits.map(fn).filter(Boolean))].join(" | ");
-export function documentCsv(hits,records,{title="",mentions=false,includeReview=false,includeReferences=true,packIndex=null}={}){
+export function documentCsv(hits,records,{title="",mentions=false,includeReview=false,includeReferences=true,packIndex=null,basinMapDoc=null}={}){
   const groups=new Map();
   for(const hit of hits){
     if(hit.uncertain&&!includeReview)continue;
@@ -30,6 +31,8 @@ export function documentCsv(hits,records,{title="",mentions=false,includeReview=
   const headers=["Document","PDF pages","Name as written","Inferred scientific name","Accepted scientific name","Rank","Order","Family","Genus","Mentions","Match status","Matching explanations","Environment","IUCN category","Catalogue of Life URL","GBIF URL","FishBase URL","iNaturalist URL","IUCN URL","CoL ID","IUCN assessment ID","Candidate names (review)","Taxonomy source"];
   const withPacks=Boolean(packIndex?.packs?.length);
   if(withPacks)headers.push("Reference pack names","Reference pack versions","Reference pack species names","Reference pack record IDs","Reference pack URLs","Reference pack attribution","Reference pack mapping notes","Primary reference provider","Primary reference URL","Reference pack IDs");
+  const withBasinMap=Boolean(basinMapDoc);
+  if(withBasinMap)headers.push("BasinMap URL","BasinMap GBIF records","BasinMap basins (L6)","BasinMap flags");
   const rows=[headers];
   for(const group of groups.values()){
     const first=group[0],review=first.uncertain,r=review?null:records[first.ids[0]];
@@ -48,6 +51,11 @@ export function documentCsv(hits,records,{title="",mentions=false,includeReview=
       row.push(refs.map(v=>review?"Unconfirmed code candidate":v.shared_col?"Shared CoL ID; multiple provider records":"Confirmed crosswalk").join(" | "));
       const primary=!review&&r?referencePresentation(packIndex.decorate(r),"preferred",group).primary:null;
       row.push(primary?.label||"",includeReferences?primary?.url||"":"",refs.map(v=>v.pack_id).join(" | "));
+    }
+    if(withBasinMap){
+      const bmInfo=!review&&r?lookupBasinMapSpecies(basinMapDoc,r.col_id):null;
+      const bmFlags=bmInfo?[bmInfo.singleBasin?"1 basin (GBIF)":"",bmInfo.invasiveWatch?"Invasive watch":"",bmInfo.sensitive?"Sensitive":""].filter(Boolean).join("; "):"";
+      row.push(bmInfo&&includeReferences?bmInfo.primaryUrl:"",bmInfo?bmInfo.records:"",bmInfo?bmInfo.basins:"",bmFlags);
     }
     rows.push(row);
   }

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fish Taxonomy Highlighter</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="settings.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
 <body class="settings-page">
-<header class="brand settings-brand"><img src="icons/48.png" alt="" width="44" height="44"><div><h1>Fish Taxonomy Highlighter</h1><p id="version">Version 1.1.1</p></div></header>
+<header class="brand settings-brand"><img src="icons/48.png" alt="" width="44" height="44"><div><h1>Fish Taxonomy Highlighter</h1><p id="version">Version 1.2.0</p></div></header>
 <main>
 <nav class="settings-tabs segments" aria-label="Settings"><button data-tab="settings" aria-pressed="true">Settings</button><button data-tab="help" aria-pressed="false">Help</button><button data-tab="about" aria-pressed="false">About / Data &amp; Licenses</button></nav>
 <section id="settings" class="settings-section">
@@ -18,6 +18,11 @@
 <label class="setting-check"><input type="checkbox" id="settings-context"> Match species listed after a genus</label>
 <input type="checkbox" id="settings-lookup" hidden>
 <p class="notice">Matching options apply to webpages and PDFs.</p>
+<h2>BasinMap biogeography</h2>
+<label class="setting-check"><input type="checkbox" id="settings-basinmap"> Show BasinMap coverage, river basin counts, and range badges</label>
+<label class="setting-check"><input type="checkbox" id="settings-basinmap-sync" disabled> Sync updated coverage daily from data.basinmap.org</label>
+<div class="actions"><button id="settings-basinmap-now" type="button" hidden>Sync now</button></div>
+<p class="notice" id="settings-basinmap-status">Off by default. Uses a bundled snapshot first; daily sync only reads data.basinmap.org and never sends species or pages you read.</p>
 <h2>Optional data packs</h2><div id="reference-packs-settings"></div>
 </section>
 <section id="help" class="settings-section" hidden>

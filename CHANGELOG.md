@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 — 2026-12-13 (Opt-in BasinMap biogeography, multi-species bridge & citations)
+
+- **Opt-in BasinMap biogeography (`settings.html`, `basinmap-bridge.js`, `data/basinmap-species.json`):** Added an off-by-default **Settings → BasinMap biogeography** option backed by a bundled snapshot (`3,349` species across `5` CoL XR maps from `https://data.basinmap.org/releases/species-maps.json`), plus optional daily sync using the existing `optional_host_permissions` (`https://data.basinmap.org/*`) without adding required manifest permissions.
+- **Range summaries, watch-list & conservation badges:** When enabled, species cards across the Side Panel, Quick Lookup (`lookup-ui.mjs`), and in-page Hover Popover (`preview.js`) show `BasinMap ↗` links, GBIF record and level-6 river basin counts, and `1 basin (GBIF)`, `Invasive watch ↗`, and `Sensitive` badges.
+- **Multi-species map bridge & CSV coverage:** Added **Map N on BasinMap ↗** in the Side Panel metrics strip (paired with multi-species `?species=K1,K2,...` URL support on `basinmap.org`) and BasinMap URL/record/basin/flag columns in CSV exports (`document-export.mjs`).
+- **One-click citations & provenance strip:** Added **Copy citation** (clean Catalogue of Life 2026-10-16 XR DOI & taxon URL citation) in Side Panel cards, Hover Popovers, and Quick Lookup results, plus the active BasinMap group coverage summary in the Provenance Footer.
+
 ## 1.1.1 — 2026-12-12 (UI/UX & dark-mode polish)
 
 - **Dark-mode parity & Theme selector:** Added a persistent **Theme → Appearance** setting (`System default`, `Light`, `Dark`) synced across the Side Panel, popup, PDF reader, Settings, Web Export chrome, and in-page hover popovers (`ui.css`, `pdf.css`, `settings.css`, `web-export.css`, `preview.js`).

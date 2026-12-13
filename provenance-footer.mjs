@@ -1,9 +1,10 @@
 import {getPackStore,loadCorePackRelease,PRIMARY_PROVIDER} from "./reference-packs.mjs";
 import {PACK_CHANGE,matchesPackRelease} from "./pack-schema.mjs";
+import {BASINMAP_ENABLED_KEY,BASINMAP_CACHE_KEY,loadBasinMapState} from "./basinmap-bridge.mjs";
 export function mountProvenanceFooter(root){
   if(!root)return null;
   const doc=root.ownerDocument,block=doc.createElement("div");block.className="provenance-footer";root.append(block);
-  let serial=0,active=[];
+  let serial=0,active=[],basinMap=null;
   function render(){
     block.replaceChildren();
     const version=chrome.runtime.getManifest().version;
@@ -12,10 +13,24 @@ export function mountProvenanceFooter(root){
     for(const pack of active){
       const p=doc.createElement("p");p.dataset.noI18n="";p.textContent=pack.title+" · "+pack.version;p.title=pack.license+" · "+pack.attribution;block.append(p);
     }
+    if(basinMap?.enabled&&basinMap?.doc){
+      const bmDate=(basinMap.syncedAt||basinMap.doc.generated_at||"").slice(0,10)||"2026-12-13";
+      const mapsCount=Array.isArray(basinMap.doc.maps)?basinMap.doc.maps.length:0;
+      const bmLine=doc.createElement("p");
+      bmLine.dataset.noI18n="";
+      bmLine.textContent=(globalThis.fthI18n?.t("BasinMap coverage · {date} · {maps} groups mapped")||"BasinMap coverage · {date} · {maps} groups mapped")
+        .replace("{date}",bmDate).replace("{maps}",String(mapsCount));
+      block.append(bmLine);
+    }
     const copy=doc.createElement("button");copy.type="button";copy.textContent="Copy citation";
     copy.addEventListener("click",async()=>{
       try{
-        await navigator.clipboard.writeText(["Fish Taxonomy Highlighter v"+version,"Catalogue of Life · 2026-10-16 XR · CC BY 4.0 · https://doi.org/10.48580/dgzlf","FishBase · 2026-11-01 · https://doi.org/10.48580/d37v","IUCN Red List 2026-1 · https://doi.org/10.15468/0qnb58","iNaturalist taxonomy · 2026-11-01 · https://www.inaturalist.org/pages/developers",...active.map(p=>p.title+" · "+p.version+" · "+p.license+" · "+p.attribution)].join("\n"));
+        const lines=["Fish Taxonomy Highlighter v"+version,"Catalogue of Life · 2026-10-16 XR · CC BY 4.0 · https://doi.org/10.48580/dgzlf","FishBase · 2026-11-01 · https://doi.org/10.48580/d37v","IUCN Red List 2026-1 · https://doi.org/10.15468/0qnb58","iNaturalist taxonomy · 2026-11-01 · https://www.inaturalist.org/pages/developers",...active.map(p=>p.title+" · "+p.version+" · "+p.license+" · "+p.attribution)];
+        if(basinMap?.enabled&&basinMap?.doc){
+          const bmDate=(basinMap.syncedAt||basinMap.doc.generated_at||"").slice(0,10)||"2026-12-13";
+          lines.push("BasinMap · "+bmDate+" · https://basinmap.org");
+        }
+        await navigator.clipboard.writeText(lines.join("\n"));
         copy.textContent="Copied";
       }catch{copy.textContent="Copy unavailable";}
     });block.append(copy);globalThis.fthI18n?.apply(block);
@@ -25,11 +40,12 @@ export function mountProvenanceFooter(root){
     try{
       const store=getPackStore(),entries=store.available?(await store.list()).filter(p=>p.enabled):[];
       const release=entries.length?await loadCorePackRelease():null;
-      if(token!==serial)return;active=entries.filter(p=>matchesPackRelease(p,release));
-    }catch{if(token!==serial)return;active=[];}
+      const bm=await loadBasinMapState(globalThis.chrome).catch(()=>null);
+      if(token!==serial)return;active=entries.filter(p=>matchesPackRelease(p,release));basinMap=bm;
+    }catch{if(token!==serial)return;active=[];basinMap=null;}
     render();
   }
-  const changed=(changes,area)=>{if(area==="local"&&(changes[PACK_CHANGE]||changes[PRIMARY_PROVIDER])){active=[];render();void refresh();}};
+  const changed=(changes,area)=>{if(area==="local"&&(changes[PACK_CHANGE]||changes[PRIMARY_PROVIDER]||changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_CACHE_KEY])){active=[];basinMap=null;render();void refresh();}};
   chrome.storage.onChanged.addListener(changed);
   const off=globalThis.fthI18n?.onChange(render);
   render();void refresh();

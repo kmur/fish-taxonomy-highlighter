@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 12) return;
-  globalThis.fthPreviewVersion = 12;
+  if (globalThis.fthPreviewVersion === 13) return;
+  globalThis.fthPreviewVersion = 13;
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -14,7 +14,10 @@
       --aka-bg: #e4f4ea; --aka-border: #9fd0b2; --aka-text: #145c36;
       --copy-text: #2f4a68; --copy-border: #a8bbd1; --split-line: #d7e1ec;
       --bm-bg: #f8fafc; --bm-border: #cbd5e1; --bm-text: #475569;
-      --bm-on-bg: #fefce8; --bm-on-border: #eab308; --bm-on-text: #b45309; }
+      --bm-on-bg: #fefce8; --bm-on-border: #eab308; --bm-on-text: #b45309;
+      --bmap-narrow-bg: #eff6ff; --bmap-narrow-border: #bfdbfe; --bmap-narrow-text: #1d4ed8;
+      --bmap-inv-bg: #fff7ed; --bmap-inv-border: #fdba74; --bmap-inv-text: #9a3412;
+      --bmap-sens-bg: #fef2f2; --bmap-sens-border: #fecaca; --bmap-sens-text: #991b1b; }
     :host([data-theme="dark"]) {
       --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
       --rank: #a6cbff; --syn: #dbeafe; --syn-old: #fde68a; --syn-arrow: #93c5fd; --syn-cur: #f4f8ff;
@@ -25,7 +28,10 @@
       --aka-bg: #244b38; --aka-border: #4b8461; --aka-text: #d7fce3;
       --copy-text: #dbe8f7; --copy-border: #496586; --split-line: #40577740;
       --bm-bg: #243b55; --bm-border: #496586; --bm-text: #cbd5e1;
-      --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047; }
+      --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047;
+      --bmap-narrow-bg: #1e3a5f; --bmap-narrow-border: #3b82f6; --bmap-narrow-text: #bfdbfe;
+      --bmap-inv-bg: #43220d; --bmap-inv-border: #c2410c; --bmap-inv-text: #fed7aa;
+      --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3; }
     @media (prefers-color-scheme: dark) {
       :host(:not([data-theme="light"])) {
         --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
@@ -37,7 +43,10 @@
         --aka-bg: #244b38; --aka-border: #4b8461; --aka-text: #d7fce3;
         --copy-text: #dbe8f7; --copy-border: #496586; --split-line: #40577740;
         --bm-bg: #243b55; --bm-border: #496586; --bm-text: #cbd5e1;
-        --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047; }
+        --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047;
+        --bmap-narrow-bg: #1e3a5f; --bmap-narrow-border: #3b82f6; --bmap-narrow-text: #bfdbfe;
+        --bmap-inv-bg: #43220d; --bmap-inv-border: #c2410c; --bmap-inv-text: #fed7aa;
+        --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3; }
     }
     :host([hidden]) { display: none !important; }
     .card { box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 20px));
@@ -66,6 +75,12 @@
     .trait { border: 1px solid var(--trait-border); border-radius: 5px; font-size: 11px; padding: 2px 5px;
       background: var(--trait-bg); color: var(--trait-text); }
     .trait.threatened { background: var(--threat-bg); border-color: var(--threat-border); color: var(--threat-text); }
+    .basinmap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+    .basinmap-summary { font-variant-numeric: tabular-nums; }
+    .bm-pill { display: inline-block; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--trait-border); font-size: 10.5px; font-weight: 600; text-decoration: none; }
+    .bm-pill-narrow { background: var(--bmap-narrow-bg); border-color: var(--bmap-narrow-border); color: var(--bmap-narrow-text); }
+    .bm-pill-invasive { background: var(--bmap-inv-bg); border-color: var(--bmap-inv-border); color: var(--bmap-inv-text); }
+    .bm-pill-sensitive { background: var(--bmap-sens-bg); border-color: var(--bmap-sens-border); color: var(--bmap-sens-text); }
     .primary { background: #2463b4; border-color: #2463b4; color: white; }
     .primary[data-source-key^="pack:"] { border-color:#f5b841; }
     .reference.aka-reference {background:var(--aka-bg);border-color:var(--aka-border);color:var(--aka-text);}
@@ -194,6 +209,25 @@
         });
         group.append(all);
       }
+      const bmApi=globalThis.fthBasinMap;
+      const citationText=bmApi?.formatTaxonCitation
+        ? bmApi.formatTaxonCitation(record)
+        : (()=>{
+            const nm=String(record?.accepted_name||record?.name||"").trim();
+            if(!nm)return "";
+            const colUrl=String(record?.col||(record?.col_id?"https://www.catalogueoflife.org/data/taxon/"+encodeURIComponent(record.col_id):"")).trim();
+            const base=nm+" — Catalogue of Life 2026-10-16 XR (https://doi.org/10.48580/dgzlf)";
+            return colUrl?base+" ("+colUrl+")":base;
+          })();
+      if(citationText){
+        const cite=element("button","reference copy-link","Copy citation");cite.type="button";
+        cite.addEventListener("click",async()=>{
+          try{await navigator.clipboard.writeText(citationText);cite.textContent=globalThis.fthI18n?.t?.("Copied")||"Copied";}
+          catch{cite.textContent=globalThis.fthI18n?.t?.("Copy failed")||"Copy failed";}
+          setTimeout(()=>{cite.textContent=globalThis.fthI18n?.t?.("Copy citation")||"Copy citation";},1500);
+        });
+        group.append(cite);
+      }
     }
     return group;
   }
@@ -213,6 +247,28 @@
     shadow.append(bridge, card);
     globalThis.fthI18n?.observe(shadow);
     let bookmarksMap = {};
+    const bmApi = globalThis.fthBasinMap;
+    let basinMapState = { enabled: false, doc: null, syncedAt: null, source: "disabled" };
+    bmApi?.installBasinMapExternalProvider?.(() => basinMapState);
+    const refreshBasinMapState = () => {
+      try {
+        if (!globalThis.chrome?.runtime?.sendMessage) return;
+        const res = globalThis.chrome.runtime.sendMessage({ type: "fth-basinmap-state" });
+        if (res?.then) {
+          void res.then((ans) => {
+            if (ans && typeof ans === "object" && !ans.error) {
+              basinMapState = {
+                enabled: ans.enabled === true,
+                doc: ans.doc || null,
+                syncedAt: ans.syncedAt || null,
+                source: ans.source || "disabled",
+              };
+            }
+          }).catch(() => {});
+        }
+      } catch {}
+    };
+    refreshBasinMapState();
     const bookmarkKey = rec => {
       if (!rec) return "";
       const col = typeof rec.col_id === "string" ? rec.col_id.trim() : "";
@@ -240,6 +296,7 @@
             const nv = changes.fthBookmarks.newValue;
             bookmarksMap = nv && typeof nv === "object" && !Array.isArray(nv) ? {...nv} : {};
           }
+          if (changes.fthBasinMapEnabled || changes.fthBasinMapCache) refreshBasinMapState();
         });
       }
     } catch {}
@@ -367,6 +424,25 @@
           traits.append(category);
         }
         if (traits.childElementCount) fragment.append(traits);
+      }
+      if (!hit.uncertain && first.rank === "species" && basinMapState.enabled && basinMapState.doc && bmApi?.lookupBasinMapSpecies) {
+        const bmInfo = bmApi.lookupBasinMapSpecies(basinMapState.doc, first.col_id);
+        if (bmInfo) {
+          const bmRow = element("div", "basinmap-row");
+          const bmSum = element("span", "basinmap-summary", bmApi.formatBasinMapSummary(bmInfo, k => globalThis.fthI18n?.t?.(k) || k));
+          bmSum.dataset.noI18n = "";
+          bmRow.append(bmSum);
+          if (bmInfo.singleBasin) bmRow.append(element("span", "bm-pill bm-pill-narrow", "1 basin (GBIF)"));
+          if (bmInfo.invasiveWatch && bmInfo.invasiveUrl) {
+            const inv = element("a", "bm-pill bm-pill-invasive", "Invasive watch ↗");
+            inv.href = bmInfo.invasiveUrl;
+            inv.target = "_blank";
+            inv.rel = "noopener noreferrer";
+            bmRow.append(inv);
+          }
+          if (bmInfo.sensitive) bmRow.append(element("span", "bm-pill bm-pill-sensitive", "Sensitive"));
+          fragment.append(bmRow);
+        }
       }
       const links = element("div", split?"links split-links":"links");
       for (const candidate of candidates) {

@@ -2,6 +2,15 @@ import {mountPackManager} from "./pack-manager.mjs";
 import {normalizeMatching} from "./matching-options.mjs";
 import {TOOLBAR_MODE,normalizeToolbarMode} from "./toolbar-mode.mjs";
 import {LOOKUP_SETTING} from "./quick-lookup.mjs";
+import {
+ BASINMAP_ENABLED_KEY,
+ BASINMAP_SYNC_KEY,
+ BASINMAP_CACHE_KEY,
+ BASINMAP_ORIGIN,
+ loadBasinMapState,
+ loadBundledSnapshot,
+ syncBasinMapSnapshot,
+} from "./basinmap-bridge.mjs";
 const $=id=>document.getElementById(id), i=globalThis.fthI18n;
 const make=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
 const raw=(tag,text)=>{const el=make(tag,text);el.dataset.noI18n="";return el;};
@@ -24,9 +33,54 @@ function sync(settings){
  const m=normalizeMatching(settings.matchingSettings);
  $("settings-quotes").checked=m.quotes;$("settings-context").checked=m.context;$("settings-lookup").checked=settings[LOOKUP_SETTING]!==false;
 }
-const keys=["matchingSettings",LOOKUP_SETTING,TOOLBAR_MODE,"uiTheme"];
-chrome.storage.local.get(keys).then(sync);
-chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&keys.some(k=>changes[k]))chrome.storage.local.get(keys).then(sync);});
+const keys=["matchingSettings",LOOKUP_SETTING,TOOLBAR_MODE,"uiTheme",BASINMAP_ENABLED_KEY,BASINMAP_SYNC_KEY,BASINMAP_CACHE_KEY];
+chrome.storage.local.get(keys).then(async settings=>{sync(settings);await syncBasinMapUi(settings);});
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&keys.some(k=>changes[k]))chrome.storage.local.get(keys).then(async settings=>{sync(settings);await syncBasinMapUi(settings);});});
+async function syncBasinMapUi(settings){
+ const enabledEl=$("settings-basinmap"),syncEl=$("settings-basinmap-sync"),nowBtn=$("settings-basinmap-now"),statusEl=$("settings-basinmap-status");
+ if(!enabledEl||!syncEl||!statusEl)return;
+ const enabled=settings[BASINMAP_ENABLED_KEY]===true,syncEnabled=settings[BASINMAP_SYNC_KEY]===true;
+ enabledEl.checked=enabled;syncEl.checked=syncEnabled;syncEl.disabled=!enabled;
+ if(nowBtn)nowBtn.hidden=!enabled;
+ try{
+  const state=enabled?await loadBasinMapState(chrome):{enabled:false,doc:await loadBundledSnapshot(chrome),syncedAt:null,source:"bundled"};
+  const doc=state?.doc;
+  const date=(state?.syncedAt||doc?.generated_at||"").slice(0,10);
+  const mapsCount=Array.isArray(doc?.maps)?doc.maps.length:0;
+  const speciesCount=doc?.species?Object.keys(doc.species).length:0;
+  if(enabled&&doc){
+   statusEl.textContent=i.t("BasinMap active · {date} · {maps} freshwater groups mapped ({species} species)")
+    .replace("{date}",date||"2026-12-13").replace("{maps}",String(mapsCount)).replace("{species}",speciesCount.toLocaleString());
+  }else if(doc){
+   statusEl.textContent=i.t("Off by default. Bundled snapshot: {date} · {species} species across {maps} groups.")
+    .replace("{date}",date||"2026-12-13").replace("{species}",speciesCount.toLocaleString()).replace("{maps}",String(mapsCount));
+  }
+ }catch{}
+}
+$("settings-basinmap")?.addEventListener("change",async()=>{
+ await chrome.storage.local.set({[BASINMAP_ENABLED_KEY]:$("settings-basinmap").checked});
+});
+$("settings-basinmap-sync")?.addEventListener("change",async()=>{
+ const el=$("settings-basinmap-sync"),statusEl=$("settings-basinmap-status");
+ if(!el.checked){await chrome.storage.local.set({[BASINMAP_SYNC_KEY]:false});return;}
+ const granted=await chrome.permissions.request({origins:[BASINMAP_ORIGIN]}).catch(()=>false);
+ if(!granted){el.checked=false;await chrome.storage.local.set({[BASINMAP_SYNC_KEY]:false});if(statusEl)statusEl.textContent=i.t("Permission for data.basinmap.org was not granted.");return;}
+ await chrome.storage.local.set({[BASINMAP_SYNC_KEY]:true});
+ try{await syncBasinMapSnapshot(chrome);}catch{if(statusEl)statusEl.textContent=i.t("Could not reach data.basinmap.org; using bundled snapshot.");}
+});
+$("settings-basinmap-now")?.addEventListener("click",async()=>{
+ const btn=$("settings-basinmap-now"),statusEl=$("settings-basinmap-status");
+ btn.disabled=true;
+ try{
+  const granted=await chrome.permissions.request({origins:[BASINMAP_ORIGIN]}).catch(()=>false);
+  if(!granted){if(statusEl)statusEl.textContent=i.t("Permission for data.basinmap.org was not granted.");return;}
+  const res=await syncBasinMapSnapshot(chrome);
+  if(res?.ok)await syncBasinMapUi(await chrome.storage.local.get(keys));
+  else if(statusEl)statusEl.textContent=i.t("Could not reach data.basinmap.org; using bundled snapshot.");
+ }catch{
+  if(statusEl)statusEl.textContent=i.t("Could not reach data.basinmap.org; using bundled snapshot.");
+ }finally{btn.disabled=false;}
+});
 for(const [id,key] of [["settings-quotes","quotes"],["settings-context","context"]])$(id).addEventListener("change",async()=>{
  const stored=await chrome.storage.local.get("matchingSettings");await chrome.storage.local.set({matchingSettings:{...normalizeMatching(stored.matchingSettings),[key]:$(id).checked}});
 });

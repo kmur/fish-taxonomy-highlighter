@@ -16,6 +16,16 @@ import {
   clearDocumentDecisions,
 } from "./review-decisions.mjs";
 import {BOOKMARKS_KEY, bookmarkKeyFor, loadBookmarks, toggleBookmark} from "./bookmarks.mjs";
+import {
+  BASINMAP_ENABLED_KEY,
+  BASINMAP_CACHE_KEY,
+  lookupBasinMapSpecies,
+  buildMultiSpeciesMapUrl,
+  formatBasinMapSummary,
+  formatTaxonCitation,
+  loadBasinMapState,
+  installBasinMapExternalProvider,
+} from "./basinmap-bridge.mjs";
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -98,6 +108,22 @@ export function createSummary(root, callbacks) {
     });
   }
   let packIndex=emptyPackIndex(),packFilter=null,scopePack=null;
+  let basinMapState = { enabled: false, doc: null, syncedAt: null, source: "disabled" };
+  installBasinMapExternalProvider(() => basinMapState);
+  if (globalThis.chrome?.storage?.local) {
+    void loadBasinMapState(globalThis.chrome).then(bm => {
+      basinMapState = bm;
+      if (current.hits?.length) render(current, currentFocus);
+    }).catch(() => {});
+    globalThis.chrome.storage.onChanged?.addListener((changes, area) => {
+      if (area === "local" && (changes[BASINMAP_ENABLED_KEY] || changes[BASINMAP_CACHE_KEY])) {
+        void loadBasinMapState(globalThis.chrome).then(bm => {
+          basinMapState = bm;
+          if (current.hits?.length) render(current, currentFocus);
+        }).catch(() => {});
+      }
+    });
+  }
   // Highlight scope "AKA only": the list opens on the AKA pack pill.
   const akaPack=()=>packIndex.packs.find(p=>/^aka-kmi/.test(p.pack_id))?.pack_id||null;
   const packClient=callbacks.packClient??createPackClient();
@@ -213,12 +239,12 @@ export function createSummary(root, callbacks) {
   }
   const csvName=()=>interactive?documentExportFilename(current.title,"csv",{page:scope==="current"?pinned??pageNumber:undefined}):"fish-taxonomy-summary.csv";
   const decoratedRecords=()=>Object.fromEntries(Object.entries(current.records).map(([id,r])=>[id,packIndex.decorate(r)]));
-  const exportCsv=()=>interactive||packIndex.packs.length?documentCsv(searchedHits(),current.records,{title:current.title,mentions:csvStyle.value==="mentions",includeReview:includeReview.checked||scope==="review",packIndex}):csvFor(summarize(searchedHits(),current.records));
+  const exportCsv=()=>interactive||packIndex.packs.length||basinMapState.enabled?documentCsv(searchedHits(),current.records,{title:current.title,mentions:csvStyle.value==="mentions",includeReview:includeReview.checked||scope==="review",packIndex,basinMapDoc:basinMapState.enabled?basinMapState.doc:null}):csvFor(summarize(searchedHits(),current.records));
   const exportTools=createExportTools({filename:ext=>callbacks.pageViews?documentExportFilename(current.title,ext,{page:scope==="current"?pinned??pageNumber:undefined}):null,load:async(_source,options)=>{
     const hits=searchedHits();
     const payload=researchExport.table(hits,decoratedRecords(),options);
     if(interactive){
-      payload.csv=documentCsv(hits,current.records,{title:current.title,mentions:!options.deduplicate,includeReview:includeReview.checked||scope==="review",packIndex});
+      payload.csv=documentCsv(hits,current.records,{title:current.title,mentions:!options.deduplicate,includeReview:includeReview.checked||scope==="review",packIndex,basinMapDoc:basinMapState.enabled?basinMapState.doc:null});
       if(!payload.count&&hits.some(h=>h.uncertain)&&(includeReview.checked||scope==="review"))payload.csvCount=hits.length;
     }
     return payload;
@@ -311,6 +337,23 @@ export function createSummary(root, callbacks) {
         category.setAttribute("aria-label",category.title);traits.append(category);
       }
     }
+    const bmInfo = record.rank === "species" && basinMapState.enabled && basinMapState.doc
+      ? lookupBasinMapSpecies(basinMapState.doc, record.col_id)
+      : null;
+    if (bmInfo) {
+      const bmRow = make("div", "basinmap-meta");
+      const bmSum = make("span", "basinmap-summary", formatBasinMapSummary(bmInfo, k => globalThis.fthI18n?.t?.(k) ?? k));
+      bmSum.dataset.noI18n = "";
+      bmRow.append(bmSum);
+      if (bmInfo.singleBasin) bmRow.append(make("span", "bm-pill bm-pill-narrow", "1 basin (GBIF)"));
+      if (bmInfo.invasiveWatch && bmInfo.invasiveUrl) {
+        const inv = link("Invasive watch ↗", bmInfo.invasiveUrl);
+        inv.className = "bm-pill bm-pill-invasive";
+        bmRow.append(inv);
+      }
+      if (bmInfo.sensitive) bmRow.append(make("span", "bm-pill bm-pill-sensitive", "Sensitive"));
+      box.append(bmRow);
+    }
     const detail=interactive?make("div","card-detail-body"):box;
     if (otherNames.length) detail.append(make("div", "written",
       (entry.hits.some(hit => hit.alias_status === "historical_superseded") ? "Historical synonym / as written: " : "As written: ") + [...entry.written].join(" · ")));
@@ -359,7 +402,7 @@ export function createSummary(root, callbacks) {
       star.setAttribute("aria-pressed", String(isSaved));
       nav.append(star);
     }
-    const copy=copyMenu(links);if(copy)nav.append(copy);
+    const copy=copyMenu(links,record);if(copy)nav.append(copy);
     row.append(nav);
     box.append(links);
     if(interactive&&detail.childElementCount){
@@ -376,9 +419,10 @@ export function createSummary(root, callbacks) {
   }
 
   // ⧉ menu: copy the main link, or every reference link (one per line).
-  function copyMenu(links){
+  function copyMenu(links, record){
     const anchors=[...links.querySelectorAll("a.taxon-reference[href]")];
-    if(!anchors.length)return null;
+    const citation=formatTaxonCitation(record);
+    if(!anchors.length&&!citation)return null;
     const menu=make("details","copy-menu"),summary=make("summary","","⧉");
     summary.title="Copy links";summary.setAttribute("aria-label","Copy links");
     const items=make("div","copy-items");
@@ -386,9 +430,12 @@ export function createSummary(root, callbacks) {
       try{await navigator.clipboard.writeText(text());event.target.textContent="Copied";}catch{event.target.textContent="Copy unavailable";}
       setTimeout(()=>{event.target.textContent=label;menu.open=false;},1200);
     });items.append(b);};
-    const main=links.querySelector(".taxon-primary[href]")||anchors[0];
-    copy("Copy main link",()=>main.href);
-    if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
+    if(anchors.length){
+      const main=links.querySelector(".taxon-primary[href]")||anchors[0];
+      copy("Copy main link",()=>main.href);
+      if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
+    }
+    if(citation)copy("Copy citation",()=>citation);
     menu.append(summary,items);return menu;
   }
 
@@ -573,6 +620,27 @@ export function createSummary(root, callbacks) {
         setTimeout(() => { btn.textContent = (globalThis.fthI18n?.t?.("Copy checklist")) ?? "Copy checklist"; }, 1500);
       }, "secondary metrics-copy");
       metrics.append(copyBtn);
+      if (basinMapState.enabled && basinMapState.doc) {
+        const colKeys = [
+          ...displayed.species.map(entry => entry.record?.col_id),
+          ...confirmedReviews.map(item => item.record?.col_id),
+        ].filter(Boolean);
+        const multi = buildMultiSpeciesMapUrl(basinMapState.doc, colKeys);
+        if (multi) {
+          const mapAll = link(
+            multi.count === 1
+              ? ((globalThis.fthI18n?.t?.("Map on BasinMap ↗")) ?? "Map on BasinMap ↗")
+              : ((globalThis.fthI18n?.t?.("Map {n} on BasinMap ↗")) ?? "Map {n} on BasinMap ↗").replace("{n}", String(multi.count)),
+            multi.url
+          );
+          mapAll.className = "taxon-reference basinmap-map-all";
+          if (multi.count > 1) mapAll.dataset.noI18n = "";
+          if (multi.totalCovered > multi.count) {
+            mapAll.title = ((globalThis.fthI18n?.t?.("Opens first {n} covered species on BasinMap")) ?? "Opens first {n} covered species on BasinMap").replace("{n}", String(multi.count));
+          }
+          metrics.append(mapAll);
+        }
+      }
     }
     metrics.hidden=state==="idle"||state==="error";
     if (currentFilter) {

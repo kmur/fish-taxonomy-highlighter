@@ -15,6 +15,32 @@ import {createNavigationFollow,FOLLOW_SETTING,BROAD_ORIGINS} from "./navigation-
 import {resumeAuthorizedWebPage} from "./panel-web-resume.mjs";
 import {panelAutoScanEnabled} from "./panel-auto-scan.mjs";
 import {requestSelection as requestFrameSelection,captureWebResearch} from "./web-capture.mjs";
+import {
+  BASINMAP_ORIGIN,
+  SYNC_INTERVAL_MS,
+  loadBasinMapState,
+  syncBasinMapSnapshot,
+} from "./basinmap-bridge.mjs";
+
+let basinMapRefreshPromise;
+async function getBasinMapStateForMessage() {
+  const state = await loadBasinMapState(chrome);
+  if (state.enabled && state.syncEnabled && !basinMapRefreshPromise) {
+    const parsedSync = Date.parse(state.syncedAt || "") || 0;
+    const latestMark = Math.max(Number(state.lastAttempt) || 0, parsedSync);
+    if (Date.now() - latestMark >= SYNC_INTERVAL_MS) {
+      basinMapRefreshPromise = syncBasinMapSnapshot(chrome)
+        .catch(() => null)
+        .finally(() => { basinMapRefreshPromise = undefined; });
+    }
+  }
+  return {
+    enabled: state.enabled,
+    doc: state.doc,
+    syncedAt: state.syncedAt,
+    source: state.source,
+  };
+}
 
 let packPromise,packRevisionSeen;
 async function workerPackIndex(){
@@ -140,7 +166,7 @@ async function register(settings) {
     if (existing.length) await chrome.scripting.unregisterContentScripts({ids: [registrationId]});
     return;
   }
-  const script = {id: registrationId, matches, excludeMatches, js: ["src/i18n/i18n.js", "reference-links.js", "preview.js", "page.js"], css: ["page.css"],
+  const script = {id: registrationId, matches, excludeMatches, js: ["src/i18n/i18n.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"], css: ["page.css"],
     runAt: "document_idle", persistAcrossSessions: true};
   if (existing.length) await chrome.scripting.updateContentScripts([script]);
   else await chrome.scripting.registerContentScripts([script]);
@@ -246,7 +272,7 @@ async function injectAndScanPage(tabId, mode, onlyIfMissing = false) {
   if (!status || status.version !== 5) {
     if (status) await chrome.tabs.sendMessage(tabId, {type: "clear-page"}).catch(() => {});
     await chrome.scripting.insertCSS({target: {tabId}, files: ["page.css"]});
-    await chrome.scripting.executeScript({target: {tabId}, files: ["src/i18n/i18n.js", "reference-links.js", "preview.js", "page.js"]});
+    await chrome.scripting.executeScript({target: {tabId}, files: ["src/i18n/i18n.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"]});
   } else if (onlyIfMissing && !(status.state === "ready" && status.missingBadgeCount > 0)) return {ok: true};
   return chrome.tabs.sendMessage(tabId, {type: "scan-page", mode});
 }
@@ -416,7 +442,9 @@ chrome.tabs.onUpdated.addListener((tabId,info,tab)=>{
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return;
   let task;
-  if(message.type==="fth-localization"){
+  if(message.type==="fth-basinmap-state"){
+    task=getBasinMapStateForMessage();
+  }else if(message.type==="fth-localization"){
     const locale=message.locale;
     if(!Object.hasOwn(globalThis.fthI18n.LOCALES,locale))return;
     task=fetch(chrome.runtime.getURL("src/i18n/locales/"+locale+".json")).then(r=>{if(!r.ok)throw Error("Local dictionary unavailable");return r.json();}).then(dictionary=>({dictionary}));

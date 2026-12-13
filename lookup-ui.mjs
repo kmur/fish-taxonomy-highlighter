@@ -15,6 +15,15 @@ import {
   clearBookmarks,
   exportBookmarksCsv,
 } from "./bookmarks.mjs";
+import {
+  BASINMAP_ENABLED_KEY,
+  BASINMAP_CACHE_KEY,
+  lookupBasinMapSpecies,
+  formatBasinMapSummary,
+  formatTaxonCitation,
+  loadBasinMapState,
+  installBasinMapExternalProvider,
+} from "./basinmap-bridge.mjs";
 
 const make=(doc,tag,cls="",text="")=>{const node=doc.createElement(tag);node.className=cls;node.textContent=text;return node;};
 export function linkedNamePayload(record,mentions) {
@@ -52,7 +61,16 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   let mentions=new Map(),selected=-1,occurrences=new Map(),storageRevision=0;
   let searchState=null, previousRank="all", contextRevision=0;
   let bookmarksMap={};
+  let basinMapState={enabled:false,doc:null,syncedAt:null,source:"disabled"};
+  installBasinMapExternalProvider(()=>basinMapState);
   const storageApi=storage?.local?{storage}:null;
+  const bmApi=storage?.local?{storage,runtime:globalThis.chrome?.runtime}:null;
+  if(bmApi){
+    void loadBasinMapState(bmApi).then(bm=>{
+      basinMapState=bm;
+      if(results.length)render({rows:[...results],total:results.length,offset:0,limited:!more.hidden},false);
+    }).catch(()=>{});
+  }
   function syncSavedToggle(){
     if(!savedToggle)return;
     const count=Object.keys(bookmarksMap).length;
@@ -216,6 +234,21 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       category.title="IUCN Red List "+r.iucn_version;traits.append(category);
     }
     if(traits.childElementCount)box.append(traits);
+    const bmInfo=r.rank==="species"&&basinMapState.enabled&&basinMapState.doc?lookupBasinMapSpecies(basinMapState.doc,r.col_id):null;
+    if(bmInfo){
+      const bmRow=make(doc,"div","basinmap-meta");
+      const bmSum=make(doc,"span","basinmap-summary",formatBasinMapSummary(bmInfo,k=>globalThis.fthI18n?.t?.(k)??k));
+      bmSum.dataset.noI18n="";
+      bmRow.append(bmSum);
+      if(bmInfo.singleBasin)bmRow.append(make(doc,"span","bm-pill bm-pill-narrow","1 basin (GBIF)"));
+      if(bmInfo.invasiveWatch&&bmInfo.invasiveUrl){
+        const inv=make(doc,"a","bm-pill bm-pill-invasive","Invasive watch ↗");
+        inv.href=bmInfo.invasiveUrl;inv.target="_blank";inv.rel="noopener noreferrer";
+        bmRow.append(inv);
+      }
+      if(bmInfo.sensitive)bmRow.append(make(doc,"span","bm-pill bm-pill-sensitive","Sensitive"));
+      box.append(bmRow);
+    }
     // An indexed exact lookup may carry its matched alias; approximate or
     // ambiguous suggestions do not promote a provider on the user's behalf.
     const evidence=[{written:result.tier<=2?result.matchedName:r.name,alias_status:result.kind,
@@ -237,6 +270,18 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(r.external_links.some(link=>link.sourceKey==="col")){
       action(actions,"Copy linked name",event=>copy(r,event.shiftKey?"markdown":"rich",evidence),"Copy rich text; Shift-click for Markdown");
       action(actions,"Markdown",()=>copy(r,"markdown",evidence),"Copy Markdown scientific-name link");
+    }
+    const citation=formatTaxonCitation(r);
+    if(citation){
+      const citeBtn=action(actions,"Copy citation",async()=>{
+        try{
+          await researchExport.copyPayload({plain:citation},"text");
+          citeBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";
+        }catch{
+          citeBtn.textContent=(globalThis.fthI18n?.t?.("Copy unavailable"))??"Copy unavailable";
+        }
+        setTimeout(()=>{citeBtn.textContent=(globalThis.fthI18n?.t?.("Copy citation"))??"Copy citation";},1200);
+      },"Copy Catalogue of Life citation");
     }
     if(r.rank!=="species"){
       action(actions,"Browse species",()=>browse(r));
@@ -384,6 +429,12 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(changes[LOOKUP_SETTING]&&!alwaysOn){storageRevision++;void enable(changes[LOOKUP_SETTING].newValue!==false);}
     if(changes.taxonFilter)void refreshContext();
     if(changes[BOOKMARKS_KEY]&&savedToggle)void refreshBookmarks();
+    if((changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_CACHE_KEY])&&bmApi){
+      void loadBasinMapState(bmApi).then(bm=>{
+        basinMapState=bm;
+        if(results.length)render({rows:[...results],total:results.length,offset:0,limited:!more.hidden},false);
+      }).catch(()=>{});
+    }
   });
   void packClient.start(next=>{
     const had=packIndex.packs.length;

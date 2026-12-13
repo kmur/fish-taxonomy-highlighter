@@ -705,3 +705,22 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 .pack-review { background: var(--ui-pack-rev-bg, #fff9e8); border-color: var(--ui-pack-rev-border, #d6b667); }
 .state-pill { background: var(--ui-pill-bg, #e8edf3); color: var(--ui-pill-text, #607186); }
 .state-pill.active { background: var(--ui-pill-act-bg, #dcecff); color: var(--ui-pill-act-text, #2159a3); }
+.basinmap-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 5px; font-size: 11px; color: var(--muted); }
+.metrics-strip .basinmap-map-all { font-size: 11px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line); text-decoration: none; white-space: nowrap; flex-shrink: 0; }
+.basinmap-summary { font-variant-numeric: tabular-nums; }
+.bm-pill { display: inline-block; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); font-size: 10.5px; font-weight: 600; text-decoration: none; }
+.bm-pill-narrow { background: var(--ui-bm-narrow-bg, #eff6ff); border-color: var(--ui-bm-narrow-border, #bfdbfe); color: var(--ui-bm-narrow-text, #1d4ed8); }
+.bm-pill-invasive { background: var(--ui-bm-inv-bg, #fff7ed); border-color: var(--ui-bm-inv-border, #fdba74); color: var(--ui-bm-inv-text, #9a3412); }
+.bm-pill-sensitive { background: var(--ui-bm-sens-bg, #fef2f2); border-color: var(--ui-bm-sens-border, #fecaca); color: var(--ui-bm-sens-text, #991b1b); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ui-bm-narrow-bg: #1e3a5f; --ui-bm-narrow-border: #3b82f6; --ui-bm-narrow-text: #bfdbfe;
+    --ui-bm-inv-bg: #43220d; --ui-bm-inv-border: #c2410c; --ui-bm-inv-text: #fed7aa;
+    --ui-bm-sens-bg: #4c1722; --ui-bm-sens-border: #9f1239; --ui-bm-sens-text: #fecdd3;
+  }
+}
+:root[data-theme="dark"] {
+  --ui-bm-narrow-bg: #1e3a5f; --ui-bm-narrow-border: #3b82f6; --ui-bm-narrow-text: #bfdbfe;
+  --ui-bm-inv-bg: #43220d; --ui-bm-inv-border: #c2410c; --ui-bm-inv-text: #fed7aa;
+  --ui-bm-sens-bg: #4c1722; --ui-bm-sens-border: #9f1239; --ui-bm-sens-text: #fecdd3;
+}
