@@ -15,6 +15,9 @@ export const COL_XR_CITATION = api.COL_XR_CITATION;
 export const SYNC_INTERVAL_MS = api.SYNC_INTERVAL_MS;
 export const SCHEMA = api.SCHEMA;
 export const MAX_MULTI_SPECIES = api.MAX_MULTI_SPECIES;
+export const DEFAULT_PAUSED_ORIGINS = api.DEFAULT_PAUSED_ORIGINS;
+export const DEFAULT_PAUSED_APPLIED_KEY = api.DEFAULT_PAUSED_APPLIED_KEY;
+export const applyDefaultPausedSites = api.applyDefaultPausedSites;
 
 export const isValidBasinMapDoc = api.isValidBasinMapDoc;
 export const lookupBasinMapSpecies = api.lookupBasinMapSpecies;

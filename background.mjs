@@ -18,6 +18,8 @@ import {requestSelection as requestFrameSelection,captureWebResearch} from "./we
 import {
   BASINMAP_ORIGIN,
   SYNC_INTERVAL_MS,
+  DEFAULT_PAUSED_APPLIED_KEY,
+  applyDefaultPausedSites,
   loadBasinMapState,
   syncBasinMapSnapshot,
 } from "./basinmap-bridge.mjs";
@@ -131,14 +133,25 @@ const registrationId = "fish-taxonomy-auto";
 let settingsQueue = Promise.resolve();
 
 const broadOrigins = ["http://*/*", "https://*/*"];
-const settingKeys = ["autoSites", "autoAll", "pausedSites"];
+const settingKeys = ["autoSites", "autoAll", "pausedSites", DEFAULT_PAUSED_APPLIED_KEY];
 
 async function autoSettings() {
   const value = await chrome.storage.local.get(settingKeys);
+  const autoSites = Array.isArray(value.autoSites) ? value.autoSites.filter(supportedOrigin) : [];
+  const applied = applyDefaultPausedSites(
+    { ...value, autoSites },
+    supportedOrigin
+  );
+  if (applied.seeded) {
+    await chrome.storage.local.set({
+      pausedSites: applied.pausedSites,
+      [DEFAULT_PAUSED_APPLIED_KEY]: applied.applied,
+    }).catch(() => {});
+  }
   return {
     autoAll: value.autoAll === true,
-    autoSites: Array.isArray(value.autoSites) ? value.autoSites.filter(supportedOrigin) : [],
-    pausedSites: Array.isArray(value.pausedSites) ? value.pausedSites.filter(supportedOrigin) : []
+    autoSites,
+    pausedSites: applied.pausedSites,
   };
 }
 

@@ -11,6 +11,9 @@ import {
   BASINMAP_SYNC_KEY,
   BASINMAP_CACHE_KEY,
   BASINMAP_ORIGIN,
+  DEFAULT_PAUSED_ORIGINS,
+  DEFAULT_PAUSED_APPLIED_KEY,
+  applyDefaultPausedSites,
   lookupBasinMapSpecies,
   lookupBasinMapTaxon,
   matchesBasinMapFilter,
@@ -288,4 +291,27 @@ test("matchesBasinMapFilter and basinMapLocalitiesCsv support filter modes and l
   assert.equal(rows[0], '"species","locality","lat","lon","date","id","reference","notes"');
   assert.equal(rows[1], '"Aphyosemion australe","","","","","col:FL4M","Study.pdf (p. 4)","Aphyosemion calliurum"');
   assert.equal(rows[2], '"Cyprinus carpio","","","","","col:33HRJ","Study.pdf",""');
+});
+
+test("applyDefaultPausedSites seeds BasinMap origins once without overriding user unpauses or autoSites", () => {
+  const fresh = applyDefaultPausedSites({});
+  assert.equal(fresh.seeded, true);
+  assert.deepEqual(fresh.pausedSites, [...DEFAULT_PAUSED_ORIGINS]);
+  assert.deepEqual(fresh.applied, [...DEFAULT_PAUSED_ORIGINS]);
+
+  // User later unpauses basinmap.org -> should not re-seed because applied tracks it
+  const unpaused = applyDefaultPausedSites({
+    pausedSites: ["https://staging.basinmap.org/*"],
+    [DEFAULT_PAUSED_APPLIED_KEY]: [...DEFAULT_PAUSED_ORIGINS],
+  });
+  assert.equal(unpaused.seeded, false);
+  assert.deepEqual(unpaused.pausedSites, ["https://staging.basinmap.org/*"]);
+
+  // User already had production basinmap.org in autoSites -> do not force-pause it
+  const existingAuto = applyDefaultPausedSites({
+    autoSites: ["https://basinmap.org/*"],
+    pausedSites: [],
+  });
+  assert.equal(existingAuto.seeded, true);
+  assert.deepEqual(existingAuto.pausedSites, ["https://staging.basinmap.org/*"]);
 });

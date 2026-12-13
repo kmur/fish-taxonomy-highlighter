@@ -14,6 +14,31 @@
   const SCHEMA = "basinmap-species-maps/1";
   const THREATENED = new Set(["CR", "EN", "VU"]);
   const MAX_MULTI_SPECIES = 40;
+  const DEFAULT_PAUSED_ORIGINS = Object.freeze([
+    "https://basinmap.org/*",
+    "https://staging.basinmap.org/*",
+  ]);
+  const DEFAULT_PAUSED_APPLIED_KEY = "defaultPausedApplied";
+
+  function applyDefaultPausedSites(stored, isSupported = (v) => typeof v === "string" && v.length > 0) {
+    const autoSites = Array.isArray(stored?.autoSites) ? stored.autoSites.filter(isSupported) : [];
+    const pausedSet = new Set(Array.isArray(stored?.pausedSites) ? stored.pausedSites.filter(isSupported) : []);
+    const appliedSet = new Set(Array.isArray(stored?.[DEFAULT_PAUSED_APPLIED_KEY]) ? stored[DEFAULT_PAUSED_APPLIED_KEY].filter(isSupported) : []);
+    let seeded = false;
+    for (const origin of DEFAULT_PAUSED_ORIGINS) {
+      if (!isSupported(origin) || appliedSet.has(origin)) continue;
+      appliedSet.add(origin);
+      if (!autoSites.includes(origin) && !pausedSet.has(origin)) {
+        pausedSet.add(origin);
+      }
+      seeded = true;
+    }
+    return {
+      pausedSites: [...pausedSet],
+      applied: [...appliedSet],
+      seeded,
+    };
+  }
 
   let bundledPromise;
   const taxonIndexCache = new WeakMap();
@@ -695,6 +720,9 @@
     SYNC_INTERVAL_MS,
     SCHEMA,
     MAX_MULTI_SPECIES,
+    DEFAULT_PAUSED_ORIGINS,
+    DEFAULT_PAUSED_APPLIED_KEY,
+    applyDefaultPausedSites,
     isValidBasinMapDoc,
     lookupBasinMapSpecies,
     lookupBasinMapTaxon,
