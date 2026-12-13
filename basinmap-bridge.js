@@ -39,8 +39,12 @@
     const key = encodeURIComponent(String(colKey || ""));
     if (!key) return "";
     const params = [];
-    if (datasetId && datasetId !== "default") params.push(`dataset=${encodeURIComponent(datasetId)}`);
-    if (report) params.push(`report=${encodeURIComponent(report)}`);
+    if (datasetId && datasetId !== "default") {
+      params.push(`dataset=${encodeURIComponent(datasetId)}`);
+      params.push(`report=${encodeURIComponent(report || "species")}`);
+    } else if (report) {
+      params.push(`report=${encodeURIComponent(report)}`);
+    }
     params.push(`species=${key}`);
     return `${BASINMAP_SITE_ORIGIN}/?${params.join("&")}`;
   }
@@ -188,6 +192,17 @@
       embedUrl: buildTaxonMapUrl("family", rawName, fam.id, true),
       maps: [{ id: fam.id, title: fam.title, speciesCount: fam.speciesCount, records: fam.records }],
     };
+  }
+
+  function matchesBasinMapFilter(doc, record, mode = "all") {
+    if (!mode || mode === "all" || !isValidBasinMapDoc(doc) || !record) return true;
+    const sp = record.rank === "species" ? lookupBasinMapSpecies(doc, record.col_id) : null;
+    if (mode === "invasive") return Boolean(sp?.invasiveWatch);
+    if (mode === "mapped") {
+      if (sp) return true;
+      return Boolean(lookupBasinMapTaxon(doc, record));
+    }
+    return true;
   }
 
   function buildMultiSpeciesMapUrl(doc, colKeys, maxKeys = MAX_MULTI_SPECIES) {
@@ -682,6 +697,7 @@
     isValidBasinMapDoc,
     lookupBasinMapSpecies,
     lookupBasinMapTaxon,
+    matchesBasinMapFilter,
     buildMultiSpeciesMapUrl,
     buildBasinMapEmbedUrl,
     formatBasinMapEmbedHtml,

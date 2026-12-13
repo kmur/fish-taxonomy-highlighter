@@ -61,3 +61,32 @@ export function documentCsv(hits,records,{title="",mentions=false,includeReview=
   }
   return rows.map(row=>row.map(safeCsv).join(",")).join("\r\n")+"\r\n";
 }
+
+export function basinMapLocalitiesCsv(hits,records,{title=""}={}){
+  const seen=new Set();
+  const rows=[["species","locality","lat","lon","date","id","reference","notes"]];
+  for(const hit of hits||[]){
+    if(hit.uncertain||!hit.ids?.length)continue;
+    const r=records?.[hit.ids[0]];
+    if(!r||r.rank!=="species")continue;
+    const key=String(r.col_id||r.id||r.name||"");
+    if(!key||seen.has(key))continue;
+    seen.add(key);
+    const matching=(hits||[]).filter(h=>!h.uncertain&&h.ids?.[0]===hit.ids[0]);
+    const pages=[...new Set(matching.map(h=>h.page).filter(Boolean))].sort((a,b)=>a-b);
+    const ref=pages.length?(title?title+" ":"")+"(p. "+pages.join(", ")+")":title;
+    const accepted=String(r.accepted_name||r.name||"").trim();
+    const written=[...new Set(matching.map(h=>String(h.source_written||h.written||"").trim()).filter(w=>w&&w!==accepted))];
+    rows.push([
+      accepted,
+      "",
+      "",
+      "",
+      "",
+      r.col_id?"col:"+r.col_id:"",
+      ref,
+      written.join(" | "),
+    ]);
+  }
+  return rows.map(row=>row.map(safeCsv).join(",")).join("\r\n")+"\r\n";
+}

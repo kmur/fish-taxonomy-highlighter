@@ -26,6 +26,13 @@ export function mountProvenanceFooter(root){
       bmMapsLink.rel="noopener noreferrer";
       bmMapsLink.textContent=globalThis.fthI18n?.t("All maps & DOIs ↗")||"All maps & DOIs ↗";
       bmLine.append(bmMapsLink);
+      bmLine.append(doc.createTextNode(" · "));
+      const bmAlertsLink=doc.createElement("a");
+      bmAlertsLink.href="https://data.basinmap.org/releases/alerts.atom";
+      bmAlertsLink.target="_blank";
+      bmAlertsLink.rel="noopener noreferrer";
+      bmAlertsLink.textContent=globalThis.fthI18n?.t("New-record alerts ↗")||"New-record alerts ↗";
+      bmLine.append(bmAlertsLink);
       block.append(bmLine);
     }
     const copy=doc.createElement("button");copy.type="button";copy.textContent="Copy citation";

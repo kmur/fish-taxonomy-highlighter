@@ -1003,3 +1003,10 @@ Map saved on BasinMap ↗	Ver guardadas en BasinMap ↗	Voir enregistrées sur B
 Also in {map} ↗	También en {map} ↗	Aussi dans {map} ↗	Auch in {map} ↗	Também em {map} ↗	也收录于 {map} ↗	Также в {map} ↗
 {species} mapped species · {records} GBIF records	{species} especies cartografiadas · {records} registros GBIF	{species} espèces cartographiées · {records} occurrences GBIF	{species} kartierte Arten · {records} GBIF-Nachweise	{species} espécies mapeadas · {records} registros GBIF	已映射 {species} 个物种 · {records} 条 GBIF 记录	На карте видов: {species} · записей GBIF: {records}
 {species} mapped species	{species} especies cartografiadas	{species} espèces cartographiées	{species} kartierte Arten	{species} espécies mapeadas	已映射 {species} 个物种	На карте видов: {species}
+BasinMap	BasinMap	BasinMap	BasinMap	BasinMap	BasinMap	BasinMap
+BasinMap filter	Filtro de BasinMap	Filtre BasinMap	BasinMap-Filter	Filtro do BasinMap	BasinMap 筛选	Фильтр BasinMap
+All matches	Todas las coincidencias	Toutes les correspondances	Alle Treffer	Todas as correspondências	所有匹配	Все совпадения
+Mapped on BasinMap	Cartografiado en BasinMap	Cartographié sur BasinMap	Auf BasinMap kartiert	Mapeado no BasinMap	已在 BasinMap 映射	Есть на карте BasinMap
+Invasive watch only	Solo alerta invasora	Veille invasive uniquement	Nur Invasiv-Liste	Apenas alerta invasora	仅限入侵监测名录	Только инвазивный список
+BasinMap localities CSV	CSV de localidades BasinMap	CSV de localités BasinMap	BasinMap-Fundort-CSV	CSV de localidades BasinMap	BasinMap 采样点 CSV	CSV местонахождений BasinMap
+New-record alerts ↗	Alertas de nuevos registros ↗	Alertes nouveaux relevés ↗	Meldungen neuer Nachweise ↗	Alertas de novos registros ↗	新记录提醒 ↗	Оповещения о новых записях ↗

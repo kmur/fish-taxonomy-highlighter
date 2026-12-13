@@ -1011,5 +1011,12 @@
   "Map saved on BasinMap ↗": "在 BasinMap 檢視已儲存物種 ↗",
   "Also in {map} ↗": "亦收錄於 {map} ↗",
   "{species} mapped species · {records} GBIF records": "已收錄 {species} 個物種 · {records} 筆 GBIF 紀錄",
-  "{species} mapped species": "已收錄 {species} 個物種"
+  "{species} mapped species": "已收錄 {species} 個物種",
+  "BasinMap": "BasinMap",
+  "BasinMap filter": "BasinMap 篩選",
+  "All matches": "所有比對",
+  "Mapped on BasinMap": "已收錄於 BasinMap",
+  "Invasive watch only": "僅入侵物種監測",
+  "BasinMap localities CSV": "BasinMap 採樣點 CSV",
+  "New-record alerts ↗": "新紀錄通知 ↗"
 }

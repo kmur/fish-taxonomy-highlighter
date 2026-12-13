@@ -19,6 +19,7 @@ export const MAX_MULTI_SPECIES = api.MAX_MULTI_SPECIES;
 export const isValidBasinMapDoc = api.isValidBasinMapDoc;
 export const lookupBasinMapSpecies = api.lookupBasinMapSpecies;
 export const lookupBasinMapTaxon = api.lookupBasinMapTaxon;
+export const matchesBasinMapFilter = api.matchesBasinMapFilter;
 export const buildMultiSpeciesMapUrl = api.buildMultiSpeciesMapUrl;
 export const buildBasinMapEmbedUrl = api.buildBasinMapEmbedUrl;
 export const formatBasinMapEmbedHtml = api.formatBasinMapEmbedHtml;

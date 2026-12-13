@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import vm from "node:vm";
 
 import "../reference-links.js";
-import { documentCsv } from "../document-export.mjs";
+import { documentCsv, basinMapLocalitiesCsv } from "../document-export.mjs";
 import {
   BASINMAP_ENABLED_KEY,
   BASINMAP_SYNC_KEY,
@@ -13,6 +13,7 @@ import {
   BASINMAP_ORIGIN,
   lookupBasinMapSpecies,
   lookupBasinMapTaxon,
+  matchesBasinMapFilter,
   buildMultiSpeciesMapUrl,
   buildBasinMapEmbedUrl,
   formatBasinMapEmbedHtml,
@@ -72,7 +73,7 @@ test("lookupBasinMapSpecies handles single-basin, sensitive flags, and non-defau
   assert.equal(rare.sensitive, true);
   assert.equal(rare.iucn, "CR");
   assert.equal(rare.invasiveWatch, false);
-  assert.equal(rare.primaryUrl, "https://basinmap.org/?dataset=cichlidae&species=RARE1");
+  assert.equal(rare.primaryUrl, "https://basinmap.org/?dataset=cichlidae&report=species&species=RARE1");
 
   const inv = lookupBasinMapSpecies(doc, "INV2");
   assert.equal(inv.invasiveWatch, true);
@@ -262,4 +263,29 @@ test("documentCsv appends BasinMap columns when basinMapDoc is supplied", () => 
   assert.equal(lines.length, 2);
   assert.match(lines[0], /,"BasinMap URL","BasinMap GBIF records","BasinMap basins \(L6\)","BasinMap flags"$/);
   assert.match(lines[1], /,"https:\/\/basinmap\.org\/\?species=FL4M","38","10",""/);
+});
+
+test("matchesBasinMapFilter and basinMapLocalitiesCsv support filter modes and locality uploads", () => {
+  const doc = loadJson("data/basinmap-species.json");
+  const killi = { id: 1, rank: "species", name: "Aphyosemion australe", accepted_name: "Aphyosemion australe", col_id: "FL4M" };
+  const carp = { id: 2, rank: "species", name: "Cyprinus carpio", accepted_name: "Cyprinus carpio", col_id: "33HRJ" };
+  const marine = { id: 3, rank: "species", name: "Gadus morhua", accepted_name: "Gadus morhua", col_id: "MARINE" };
+
+  assert.equal(matchesBasinMapFilter(doc, killi, "mapped"), true);
+  assert.equal(matchesBasinMapFilter(doc, killi, "invasive"), false);
+  assert.equal(matchesBasinMapFilter(doc, carp, "invasive"), true);
+  assert.equal(matchesBasinMapFilter(doc, marine, "mapped"), false);
+
+  const csv = basinMapLocalitiesCsv(
+    [
+      { ids: [1], written: "Fundulopanchax gardneri", source_written: "Aphyosemion calliurum", page: 4, uncertain: false },
+      { ids: [2], written: "Cyprinus carpio", uncertain: false },
+    ],
+    { 1: killi, 2: carp },
+    { title: "Study.pdf" }
+  );
+  const rows = csv.trim().split("\r\n");
+  assert.equal(rows[0], '"species","locality","lat","lon","date","id","reference","notes"');
+  assert.equal(rows[1], '"Aphyosemion australe","","","","","col:FL4M","Study.pdf (p. 4)","Aphyosemion calliurum"');
+  assert.equal(rows[2], '"Cyprinus carpio","","","","","col:33HRJ","Study.pdf",""');
 });

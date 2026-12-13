@@ -23,6 +23,7 @@ import {
   formatBasinMapEmbedHtml,
   formatTaxonCitation,
   loadBasinMapState,
+  matchesBasinMapFilter,
   installBasinMapExternalProvider,
 } from "./basinmap-bridge.mjs";
 
@@ -54,6 +55,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   const input=root.querySelector("#lookup-input"),status=root.querySelector("#lookup-status");
   const filters=root.querySelector("#lookup-filters"),filterToggle=root.querySelector("#lookup-filter-toggle");
   const habitat=root.querySelector("#lookup-habitat"),rank=root.querySelector("#lookup-rank"),threatened=root.querySelector("#lookup-threatened");
+  const bmFilter=root.querySelector("#lookup-basinmap"),bmFilterWrap=root.querySelector("#lookup-basinmap-wrap");
   const groupBar=root.querySelector("#lookup-group"),cards=root.querySelector("#lookup-results");
   const more=root.querySelector("#lookup-more"),packResults=root.querySelector("#lookup-pack-results");
   const savedToggle=root.querySelector("#lookup-saved-toggle"),savedPanel=root.querySelector("#lookup-saved-panel");
@@ -66,9 +68,12 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   installBasinMapExternalProvider(()=>basinMapState);
   const storageApi=storage?.local?{storage}:null;
   const bmApi=storage?.local?{storage,runtime:globalThis.chrome?.runtime}:null;
+  if(bmFilterWrap)bmFilterWrap.hidden=true;
   if(bmApi){
     void loadBasinMapState(bmApi).then(bm=>{
       basinMapState=bm;
+      if(bmFilterWrap)bmFilterWrap.hidden=!(bm.enabled&&bm.doc);
+      syncFilterLabel();
       if(results.length)render({rows:[...results],total:results.length,offset:0,limited:!more.hidden},false);
     }).catch(()=>{});
   }
@@ -160,7 +165,8 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   }
   function readFilters(){return{rank:rank.value,habitat:habitat.value,threatened:threatened.checked};}
   function syncFilterLabel(){
-    const active=Number(rank.value!=="all")+Number(habitat.value!=="all")+Number(threatened.checked);
+    const bmActive=bmFilter&&!bmFilterWrap?.hidden&&bmFilter.value!=="all"?1:0;
+    const active=Number(rank.value!=="all")+Number(habitat.value!=="all")+Number(threatened.checked)+bmActive;
     filterToggle.textContent=active?"Filter · "+active:"Filter";
   }
   async function ensureIndex(){
@@ -369,9 +375,17 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     more.disabled=true;
     try{
       const lookup=await ensureIndex();if(token!==revision||!enabled)return;
-      const response=lookup.search(query,{filters:readFilters(),group:group?.id,mentions,offset:append?results.length:0,limit:LOOKUP_LIMIT});
+      const bmMode=bmFilter&&!bmFilterWrap?.hidden?bmFilter.value:"all";
+      const response=lookup.search(query,{filters:readFilters(),group:group?.id,mentions,offset:bmMode!=="all"?0:(append?results.length:0),limit:bmMode!=="all"?Math.max(LOOKUP_LIMIT*10,400):LOOKUP_LIMIT});
       if(token!==revision||!enabled)return;
-      render(response,append);
+      if(bmMode!=="all"&&basinMapState.doc){
+        const filtered=response.rows.filter(row=>matchesBasinMapFilter(basinMapState.doc,row.record,bmMode));
+        const start=append?results.length:0;
+        const slice=filtered.slice(start,start+LOOKUP_LIMIT);
+        render({rows:slice,total:filtered.length,offset:start,limited:start+slice.length<filtered.length,suggestionsLimited:response.suggestionsLimited},append);
+      }else{
+        render(response,append);
+      }
     }catch(e){if(token===revision&&enabled)say(e.message,true);}
     finally{if(token===revision)more.disabled=false;}
   }
@@ -395,7 +409,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     enabled=value;generation++;revision++;clearTimeout(timer);toggle.checked=value;body.hidden=!value;
     if(!value){
       loadController?.abort();loadController=null;index=null;indexPromise=null;input.value="";group=null;groupBar.hidden=true;input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names…"))??"Search scientific or common names…";
-      clearResults();mentions.clear();occurrences.clear();searchState=null;rank.value="all";habitat.value="all";threatened.checked=false;filters.hidden=true;filterToggle.setAttribute("aria-expanded","false");syncFilterLabel();return;
+      clearResults();mentions.clear();occurrences.clear();searchState=null;rank.value="all";habitat.value="all";threatened.checked=false;if(bmFilter)bmFilter.value="all";filters.hidden=true;filterToggle.setAttribute("aria-expanded","false");syncFilterLabel();return;
     }
     say("Type at least 3 characters to look up a scientific name.");
     void refreshContext();
@@ -419,7 +433,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   });
   input.addEventListener("input",()=>schedule());
   filterToggle.addEventListener("click",()=>{filters.hidden=!filters.hidden;filterToggle.setAttribute("aria-expanded",String(!filters.hidden));});
-  for(const control of [habitat,rank,threatened])control.addEventListener("change",()=>{syncFilterLabel();schedule(true);});
+  for(const control of [habitat,rank,threatened,bmFilter].filter(Boolean))control.addEventListener("change",()=>{syncFilterLabel();schedule(true);});
   more.addEventListener("click",()=>run(true));
   input.addEventListener("keydown",event=>{
     if(event.key==="Escape"){event.preventDefault();event.stopPropagation();input.value="";schedule(true);return;}
@@ -441,6 +455,9 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if((changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_CACHE_KEY])&&bmApi){
       void loadBasinMapState(bmApi).then(bm=>{
         basinMapState=bm;
+        if(bmFilterWrap)bmFilterWrap.hidden=!(bm.enabled&&bm.doc);
+        if(!(bm.enabled&&bm.doc)&&bmFilter&&bmFilter.value!=="all")bmFilter.value="all";
+        syncFilterLabel();
         if(results.length)render({rows:[...results],total:results.length,offset:0,limited:!more.hidden},false);
       }).catch(()=>{});
     }
