@@ -19,9 +19,10 @@ import {isBasinMapSiteUrl} from "./basinmap-bridge.mjs";
 const WELCOME_DISMISSED="fthWelcomeDismissed";
 const WHATS_NEW_DISMISSED="fthWhatsNewDismissedVersion";
 const appVersion=chrome.runtime.getManifest?.().version||"1.2.0";
+const isTestPanel=new URLSearchParams(location.search).has("testTabId");
 const $=id=>document.getElementById(id);
 let activeUrl="",view="matches",controlsKey="",activeWindow,readerMode=false;
-let activeTab,tabKind="none",documentGeneration=0,activeLoading=false;
+let activeTab,tabKind="none",documentGeneration=0,activeLoading=false,manualBasinMapTab=null;
 let pdfStatusBusy=false,pdfOpening=false,statusText="";
 let panelAutoOn=false,panelAutoBusy=false,autoRevision=0;
 let siteAutoOn=false,siteAutoBusy=false,siteRevision=0,welcomeDismissed=true,whatsNewDismissedVersion="",currentPageState="idle";
@@ -342,6 +343,13 @@ async function refresh() {
   activeTab=tab?.id;
   activeWindow=tab?.windowId;
   activeUrl=url;
+  if(!isTestPanel&&isBasinMapSiteUrl(url)&&activeTab!=null&&activeTab!==manualBasinMapTab){
+    try{
+      const check=await chrome.runtime.sendMessage({type:"fth-is-manual-panel-tab",tabId:activeTab});
+      if(token!==revision)return;
+      if(!check?.manual){window.close();return;}
+    }catch{window.close();return;}
+  }
   activeLoading=tab?.status==="loading";
   tabKind=panelTabKind(tab,chrome.runtime.getURL("pdf.html"));
   const isReader=tabKind==="reader",isPdf=tabKind==="pdf";
@@ -404,11 +412,18 @@ async function refresh() {
 }
 
 chrome.runtime.onMessage.addListener(message => {
+  if (message.type === "fth-close-panel-for-basinmap" && !isTestPanel && message.tabId !== manualBasinMapTab) {
+    window.close();
+    return;
+  }
   if (message.type === "page-changed" && message.tabId === activeTab) void refresh();
-  if (message.type === "page-access-granted" && message.tabId===activeTab) {
-    // The toolbar action is a real activeTab gesture, even if the panel was
-    // already open. Refresh URL/site controls and resume a pending scan.
-    void refresh().then(()=>scanFlow.retry("access",message.tabId));
+  if (message.type === "page-access-granted") {
+    manualBasinMapTab = message.tabId ?? null;
+    if (message.tabId === activeTab) {
+      // The toolbar action is a real activeTab gesture, even if the panel was
+      // already open. Refresh URL/site controls and resume a pending scan.
+      void refresh().then(()=>scanFlow.retry("access",message.tabId));
+    }
   }
   if (message.type==="lookup-pdf-updated"&&message.tabId===activeTab&&readerMode)void refreshPdfTools();
 });

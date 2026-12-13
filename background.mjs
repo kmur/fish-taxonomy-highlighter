@@ -230,9 +230,14 @@ function syncBasinMapSidePanel(tab) {
   const url = tab.url;
   if (!url) return;
   if (isBasinMapSiteUrl(url)) {
-    if (!manuallyOpenedPanelTabs.has(tab.id) && !hiddenPanelTabs.has(tab.id)) {
-      hiddenPanelTabs.add(tab.id);
-      void chrome.sidePanel.setOptions({ tabId: tab.id, enabled: false }).catch(() => {});
+    if (!manuallyOpenedPanelTabs.has(tab.id)) {
+      if (!hiddenPanelTabs.has(tab.id)) {
+        hiddenPanelTabs.add(tab.id);
+        void chrome.sidePanel.setOptions({ tabId: tab.id, enabled: false }).catch(() => {});
+      }
+      if (tab.active) {
+        chrome.runtime.sendMessage({ type: "fth-close-panel-for-basinmap", tabId: tab.id }).catch(() => {});
+      }
     }
     return;
   }
@@ -501,15 +506,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   let task;
   if(message.type==="fth-basinmap-state"){
     task=getBasinMapStateForMessage();
-  }else if(message.type==="fth-open-basinmap-tab"&&!sender.tab){
+  }else if(message.type==="fth-open-basinmap-tab"){
     if(!isBasinMapSiteUrl(message.url))return;
     task=chrome.tabs.create({url:message.url}).then(async created=>{
-      if(created?.id!=null&&chrome.sidePanel?.setOptions){
+      if(created?.id!=null){
         hiddenPanelTabs.add(created.id);
-        await chrome.sidePanel.setOptions({tabId:created.id,enabled:false}).catch(()=>{});
+        if(chrome.sidePanel?.setOptions){
+          await chrome.sidePanel.setOptions({tabId:created.id,enabled:false}).catch(()=>{});
+        }
+        chrome.runtime.sendMessage({type:"fth-close-panel-for-basinmap",tabId:created.id}).catch(()=>{});
       }
       return {ok:true,tabId:created?.id};
     });
+  }else if(message.type==="fth-is-manual-panel-tab"&&!sender.tab){
+    task=Promise.resolve({manual:manuallyOpenedPanelTabs.has(message.tabId)});
   }else if(message.type==="fth-localization"){
     const locale=message.locale;
     if(!Object.hasOwn(globalThis.fthI18n.LOCALES,locale))return;

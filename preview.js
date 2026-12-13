@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 14) return;
-  globalThis.fthPreviewVersion = 14;
+  if (globalThis.fthPreviewVersion === 15) return;
+  globalThis.fthPreviewVersion = 15;
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -249,6 +249,20 @@
     globalThis.fthI18n?.observe(shadow);
     let bookmarksMap = {};
     const bmApi = globalThis.fthBasinMap;
+    card.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = event.target?.closest?.("a[href]");
+      if (!anchor || anchor.hasAttribute("download")) return;
+      if (bmApi?.isBasinMapSiteUrl?.(anchor.href) && globalThis.chrome?.runtime?.sendMessage) {
+        event.preventDefault();
+        try {
+          const res = globalThis.chrome.runtime.sendMessage({ type: "fth-open-basinmap-tab", url: anchor.href });
+          if (res?.catch) res.catch(() => { globalThis.open?.(anchor.href, "_blank", "noopener,noreferrer"); });
+        } catch {
+          globalThis.open?.(anchor.href, "_blank", "noopener,noreferrer");
+        }
+      }
+    });
     let basinMapState = { enabled: false, doc: null, syncedAt: null, source: "disabled" };
     bmApi?.installBasinMapExternalProvider?.(() => basinMapState);
     const refreshBasinMapState = () => {
