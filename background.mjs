@@ -19,6 +19,7 @@ import {
   BASINMAP_ORIGIN,
   SYNC_INTERVAL_MS,
   DEFAULT_PAUSED_APPLIED_KEY,
+  isBasinMapSiteUrl,
   applyDefaultPausedSites,
   loadBasinMapState,
   syncBasinMapSnapshot,
@@ -221,10 +222,42 @@ if(chrome.sidePanel?.setPanelBehavior&&chrome.action?.setPopup){
     if(area==="local"&&changes[TOOLBAR_MODE])syncToolbar();
   });
 }
+const hiddenPanelTabs = new Set();
+const manuallyOpenedPanelTabs = new Set();
+
+function syncBasinMapSidePanel(tab) {
+  if (!chrome.sidePanel?.setOptions || !Number.isInteger(tab?.id)) return;
+  const url = tab.url;
+  if (!url) return;
+  if (isBasinMapSiteUrl(url)) {
+    if (!manuallyOpenedPanelTabs.has(tab.id) && !hiddenPanelTabs.has(tab.id)) {
+      hiddenPanelTabs.add(tab.id);
+      void chrome.sidePanel.setOptions({ tabId: tab.id, enabled: false }).catch(() => {});
+    }
+    return;
+  }
+  manuallyOpenedPanelTabs.delete(tab.id);
+  if (hiddenPanelTabs.delete(tab.id)) {
+    void chrome.sidePanel.setOptions({ tabId: tab.id, path: "panel.html", enabled: true }).catch(() => {});
+  }
+}
+
+function syncOpenTabsSidePanel() {
+  void chrome.tabs?.query?.({})?.then?.(tabs => tabs.forEach(syncBasinMapSidePanel))?.catch?.(() => {});
+}
+syncOpenTabsSidePanel();
+chrome.runtime.onInstalled.addListener(syncOpenTabsSidePanel);
+chrome.runtime.onStartup.addListener(syncOpenTabsSidePanel);
+
 chrome.action?.onClicked?.addListener(tab=>{
   if(!tab?.id)return;
+  const reopenTab = hiddenPanelTabs.delete(tab.id) || isBasinMapSiteUrl(tab.url);
+  if (isBasinMapSiteUrl(tab.url)) manuallyOpenedPanelTabs.add(tab.id);
+  if (reopenTab) {
+    void chrome.sidePanel?.setOptions?.({tabId:tab.id,path:"panel.html",enabled:true})?.catch?.(()=>{});
+  }
   // Open synchronously inside the action click so Chrome preserves the activeTab grant.
-  const opened=chrome.sidePanel?.open?.(tab.windowId==null?{tabId:tab.id}:{windowId:tab.windowId});
+  const opened=chrome.sidePanel?.open?.(reopenTab||tab.windowId==null?{tabId:tab.id}:{windowId:tab.windowId});
   if(opened?.catch)opened.catch(error=>console.warn("Panel open:",error.message));
   chrome.runtime.sendMessage({type:"page-access-granted",tabId:tab.id}).catch(()=>{});
 });
@@ -448,9 +481,19 @@ async function recoverAutomaticPage(tabId){
     if (tab.status!=="loading"&&shouldAuto(settings, pageOrigin(tab.url))) await startPage(tabId, "auto", true).catch(() => {});
   });
 }
-chrome.tabs.onActivated.addListener(({tabId})=>void recoverAutomaticPage(tabId).catch(()=>{}));
+chrome.tabs.onActivated.addListener(({tabId})=>{
+  void chrome.tabs.get(tabId).then(syncBasinMapSidePanel).catch(()=>{});
+  void recoverAutomaticPage(tabId).catch(()=>{});
+});
 chrome.tabs.onUpdated.addListener((tabId,info,tab)=>{
+  if(info.url||info.status==="loading"||info.status==="complete"){
+    syncBasinMapSidePanel({...tab,id:tabId,url:info.url||tab?.url});
+  }
   if(info.status==="complete"&&tab.active&&!webPdfUrl(tab.url))void recoverAutomaticPage(tabId).catch(()=>{});
+});
+chrome.tabs.onRemoved?.addListener(tabId=>{
+  hiddenPanelTabs.delete(tabId);
+  manuallyOpenedPanelTabs.delete(tabId);
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -458,6 +501,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   let task;
   if(message.type==="fth-basinmap-state"){
     task=getBasinMapStateForMessage();
+  }else if(message.type==="fth-open-basinmap-tab"&&!sender.tab){
+    if(!isBasinMapSiteUrl(message.url))return;
+    task=chrome.tabs.create({url:message.url}).then(async created=>{
+      if(created?.id!=null&&chrome.sidePanel?.setOptions){
+        hiddenPanelTabs.add(created.id);
+        await chrome.sidePanel.setOptions({tabId:created.id,enabled:false}).catch(()=>{});
+      }
+      return {ok:true,tabId:created?.id};
+    });
   }else if(message.type==="fth-localization"){
     const locale=message.locale;
     if(!Object.hasOwn(globalThis.fthI18n.LOCALES,locale))return;

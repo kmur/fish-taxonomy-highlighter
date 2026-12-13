@@ -13,6 +13,7 @@ import {
   BASINMAP_ORIGIN,
   DEFAULT_PAUSED_ORIGINS,
   DEFAULT_PAUSED_APPLIED_KEY,
+  isBasinMapSiteUrl,
   applyDefaultPausedSites,
   lookupBasinMapSpecies,
   lookupBasinMapTaxon,
@@ -314,4 +315,13 @@ test("applyDefaultPausedSites seeds BasinMap origins once without overriding use
   });
   assert.equal(existingAuto.seeded, true);
   assert.deepEqual(existingAuto.pausedSites, ["https://staging.basinmap.org/*"]);
+});
+
+test("isBasinMapSiteUrl identifies BasinMap web app origins accurately", () => {
+  assert.equal(isBasinMapSiteUrl("https://basinmap.org/?species=6FV24"), true);
+  assert.equal(isBasinMapSiteUrl("https://www.basinmap.org/"), true);
+  assert.equal(isBasinMapSiteUrl("https://staging.basinmap.org/?dataset=default"), true);
+  assert.equal(isBasinMapSiteUrl("https://data.basinmap.org/releases/species-maps.json"), false);
+  assert.equal(isBasinMapSiteUrl("https://notbasinmap.org/"), false);
+  assert.equal(isBasinMapSiteUrl("not-a-url"), false);
 });

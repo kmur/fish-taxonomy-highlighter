@@ -15,6 +15,7 @@ import {siteHostForUrl,isSiteAutoEnabled,toggleSiteAutoFromClick} from "./panel-
 import {normalizeDisplay} from "./taxonomy.mjs";
 import {createPanelTour} from "./tour.mjs";
 import {createCommandPalette} from "./command-palette.mjs";
+import {isBasinMapSiteUrl} from "./basinmap-bridge.mjs";
 const WELCOME_DISMISSED="fthWelcomeDismissed";
 const WHATS_NEW_DISMISSED="fthWhatsNewDismissedVersion";
 const appVersion=chrome.runtime.getManifest?.().version||"1.2.0";
@@ -452,6 +453,23 @@ paintUnderline();
 await Promise.all([readPanelAuto(),readSiteAuto()]);
 await refresh();
 
+function openBasinMapUrl(url){
+  if(!isBasinMapSiteUrl(url))return false;
+  void chrome.runtime.sendMessage({type:"fth-open-basinmap-tab",url}).catch(()=>{
+    void chrome.tabs.create({url}).catch(()=>{});
+  });
+  return true;
+}
+document.addEventListener("click",event=>{
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const anchor=event.target?.closest?.("a[href]");
+  if(!anchor||anchor.hasAttribute("download"))return;
+  if(isBasinMapSiteUrl(anchor.href)){
+    event.preventDefault();
+    openBasinMapUrl(anchor.href);
+  }
+});
+
 const palette=createCommandPalette({
   getActions:()=>{
     const bm=summary.getBasinMapInfo?.()||{enabled:false,filter:"all",multiUrl:""};
@@ -499,7 +517,7 @@ const palette=createCommandPalette({
         description:"Plot displayed covered species together on basinmap.org",
         keywords:"basinmap multi species plot map open",
         hidden:!bm.multiUrl,
-        run:()=>{if(bm.multiUrl)void chrome.tabs.create({url:bm.multiUrl});},
+        run:()=>{if(bm.multiUrl)openBasinMapUrl(bm.multiUrl);},
       },
       {
         id:"open-export",
@@ -568,7 +586,7 @@ const palette=createCommandPalette({
         title:"All BasinMap maps & DOIs ↗",
         description:"Browse available freshwater fish maps and dataset citations",
         keywords:"basinmap dois catalog maps datasets",
-        run:()=>chrome.tabs.create({url:"https://basinmap.org/?report=maps"}),
+        run:()=>openBasinMapUrl("https://basinmap.org/?report=maps"),
       },
       {
         id:"bm-alerts",

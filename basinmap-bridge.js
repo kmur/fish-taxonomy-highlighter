@@ -20,6 +20,17 @@
   ]);
   const DEFAULT_PAUSED_APPLIED_KEY = "defaultPausedApplied";
 
+  function isBasinMapSiteUrl(url) {
+    try {
+      const parsed = new URL(String(url || ""));
+      if (!/^https?:$/i.test(parsed.protocol)) return false;
+      const host = parsed.hostname.toLowerCase();
+      return host === "basinmap.org" || host === "www.basinmap.org" || host === "staging.basinmap.org";
+    } catch {
+      return false;
+    }
+  }
+
   function applyDefaultPausedSites(stored, isSupported = (v) => typeof v === "string" && v.length > 0) {
     const autoSites = Array.isArray(stored?.autoSites) ? stored.autoSites.filter(isSupported) : [];
     const pausedSet = new Set(Array.isArray(stored?.pausedSites) ? stored.pausedSites.filter(isSupported) : []);
@@ -722,6 +733,7 @@
     MAX_MULTI_SPECIES,
     DEFAULT_PAUSED_ORIGINS,
     DEFAULT_PAUSED_APPLIED_KEY,
+    isBasinMapSiteUrl,
     applyDefaultPausedSites,
     isValidBasinMapDoc,
     lookupBasinMapSpecies,

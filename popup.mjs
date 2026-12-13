@@ -9,6 +9,18 @@ import {createPdfAccessState,openKnownPdfFromClick} from "./pdf-permission-flow.
 import {normalizeDisplay, normalizeFilter,isVisibleHit} from "./taxonomy.mjs";
 import {FOLLOW_SETTING,BROAD_ORIGINS} from "./navigation-follow.mjs";
 import {applyEmbeddedPanelView} from "./panel-views.mjs";
+import {isBasinMapSiteUrl} from "./basinmap-bridge.mjs";
+document.addEventListener("click",event=>{
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const anchor=event.target?.closest?.("a[href]");
+  if(!anchor||anchor.hasAttribute("download"))return;
+  if(isBasinMapSiteUrl(anchor.href)){
+    event.preventDefault();
+    void chrome.runtime.sendMessage({type:"fth-open-basinmap-tab",url:anchor.href}).catch(()=>{
+      void chrome.tabs.create({url:anchor.href}).catch(()=>{});
+    });
+  }
+});
 const $ = id => document.getElementById(id);
 const embedded = window.parent !== window && new URLSearchParams(location.search).get("panel")==="1";
 // Inside the side panel the Matches tab already switches views, so the
