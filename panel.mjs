@@ -13,6 +13,7 @@ import {createWebPanelResume} from "./panel-web-resume.mjs";
 import {PANEL_AUTO_SCAN,panelAutoScanEnabled,setPanelAutoScanFromClick} from "./panel-auto-scan.mjs";
 import {siteHostForUrl,isSiteAutoEnabled,toggleSiteAutoFromClick} from "./panel-site-allow.mjs";
 import {normalizeDisplay} from "./taxonomy.mjs";
+import {createPanelTour} from "./tour.mjs";
 const WELCOME_DISMISSED="fthWelcomeDismissed";
 const $=id=>document.getElementById(id);
 let activeUrl="",view="matches",controlsKey="",activeWindow,readerMode=false;
@@ -22,6 +23,7 @@ let panelAutoOn=false,panelAutoBusy=false,autoRevision=0;
 let siteAutoOn=false,siteAutoBusy=false,siteRevision=0,welcomeDismissed=true,currentPageState="idle";
 let display=normalizeDisplay();
 const pdfAccess=createPdfAccessState(chrome);
+const tour=createPanelTour();
 const frame=$("panel-control-frame");
 function showStatus(message,error=false){
   statusText=message;
@@ -98,6 +100,15 @@ $("panel-allow-site")?.addEventListener("click",async()=>{
 $("panel-welcome-dismiss")?.addEventListener("click",()=>{
   welcomeDismissed=true;paintPanelAuto();
   void chrome.storage.local.set({[WELCOME_DISMISSED]:true}).catch(()=>{});
+});
+$("panel-welcome-tour")?.addEventListener("click",()=>{
+  welcomeDismissed=true;paintPanelAuto();
+  void chrome.storage.local.set({[WELCOME_DISMISSED]:true}).catch(()=>{});
+  tour.start();
+});
+$("panel-tour-open")?.addEventListener("click",event=>{
+  event.currentTarget?.closest?.("details")?.removeAttribute("open");
+  tour.start();
 });
 $("switch-panel-auto").addEventListener("change",async()=>{
   const input=$("switch-panel-auto"),want=input.checked;

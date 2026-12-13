@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Taxonomy matches</title><link rel="stylesheet" href="ui.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
 <body class="panel">
-<header class="brand"><img src="icons/48.png" alt="" width="29" height="29"><div><h1>Taxonomy matches</h1><p>All fish lineages</p></div><nav class="fth-header-nav panel-header-nav" data-fth-language-nav><details class="overflow-menu"><summary aria-label="More">⋮</summary><div class="overflow-items"><a href="settings.html" target="_blank">Settings</a><a href="settings.html#help" target="_blank">Help</a><a href="settings.html#about" target="_blank">About</a></div></details></nav></header>
+<header class="brand"><img src="icons/48.png" alt="" width="29" height="29"><div><h1>Taxonomy matches</h1><p>All fish lineages</p></div><nav class="fth-header-nav panel-header-nav" data-fth-language-nav><details class="overflow-menu"><summary aria-label="More">⋮</summary><div class="overflow-items"><button type="button" id="panel-tour-open" class="overflow-btn">Quick tour</button><a href="settings.html" target="_blank">Settings</a><a href="settings.html#help" target="_blank">Help</a><a href="settings.html#about" target="_blank">About</a></div></details></nav></header>
 <div class="panel-toolbar">
   <div class="quick-switches" role="group" aria-label="Quick switches">
     <label class="quick-switch"><input type="checkbox" id="switch-highlight" role="switch"><span>Highlighting</span></label>
@@ -29,7 +29,7 @@
 </div>
 <div id="panel-welcome" class="welcome-tip" hidden>
   <p>Use Scan this page once, Always scan this site for one domain, or Auto-scan while sidebar is open as you browse.</p>
-  <button type="button" id="panel-welcome-dismiss" class="secondary">Got it</button>
+  <div class="welcome-actions"><button type="button" id="panel-welcome-tour" class="secondary">Take a tour</button><button type="button" id="panel-welcome-dismiss" class="secondary">Got it</button></div>
 </div>
 <main id="summary" class="summary"></main>
 <section id="pdf-panel-tools" class="pdf-panel-tools" hidden>
