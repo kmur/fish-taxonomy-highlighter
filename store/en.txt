@@ -6,7 +6,11 @@ Original extension code is open source under MIT; bundled data and third-party s
 
 Optional approved packs may be downloaded from a user-chosen HTTPS source. Automatic update checks are off by default.
 
-Hover over a badge or focus it with the keyboard for accepted names, synonyms, classification and available references. Blue marks accepted species; alternative and higher-rank badges have distinct colors. Review candidates are not confirmed.
+Hover over a badge or focus it with the keyboard for accepted names, synonyms, classification and available references. Blue marks accepted species; alternative and higher-rank badges have distinct colors. Review candidates are not confirmed. Cards and popovers also support one-click Catalogue of Life XR citations and local species bookmarks with personal notes.
+
+Quick Lookup searches both scientific names and FishBase English common names completely offline, with System/Light/Dark appearance themes and a 5-step interactive Side Panel Quick tour.
+
+Optional BasinMap biogeography (off by default in Settings) displays GBIF occurrence counts, HydroBASINS river-basin counts, single-basin and watch-list badges, and one-click multi-species BasinMap links from a bundled snapshot (plus optional daily sync limited to data.basinmap.org without sending pages or species read).
 
 Open a readable local PDF or a permitted web PDF. The viewer scans its existing text layer and renders nearby pages. Use Current page, Entire document or Review in the sidebar. For large PDFs use automatic large-document mode and retry an affected page if necessary.
 

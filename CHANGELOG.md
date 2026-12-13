@@ -6,6 +6,7 @@
 - **Range summaries, watch-list & conservation badges:** When enabled, species cards across the Side Panel, Quick Lookup (`lookup-ui.mjs`), and in-page Hover Popover (`preview.js`) show `BasinMap ↗` links, GBIF record and level-6 river basin counts, and `1 basin (GBIF)`, `Invasive watch ↗`, and `Sensitive` badges.
 - **Multi-species map bridge & CSV coverage:** Added **Map N on BasinMap ↗** in the Side Panel metrics strip (paired with multi-species `?species=K1,K2,...` URL support on `basinmap.org`) and BasinMap URL/record/basin/flag columns in CSV exports (`document-export.mjs`).
 - **One-click citations & provenance strip:** Added **Copy citation** (clean Catalogue of Life 2026-10-16 XR DOI & taxon URL citation) in Side Panel cards, Hover Popovers, and Quick Lookup results, plus the active BasinMap group coverage summary in the Provenance Footer.
+- **Interactive Quick Tour & Help guide:** Added a 5-step Side Panel **Quick tour** (`tour.mjs`, accessible from `⋮ → Quick tour` and **Take a tour** in the welcome banner) and a **BasinMap biogeography** section in **Settings → Help** (`1,005` localized keys across 9 locales).
 
 ## 1.1.1 — 2026-12-12 (UI/UX & dark-mode polish)
 
