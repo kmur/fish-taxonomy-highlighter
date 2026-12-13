@@ -12,8 +12,12 @@ import {
   BASINMAP_CACHE_KEY,
   BASINMAP_ORIGIN,
   lookupBasinMapSpecies,
+  lookupBasinMapTaxon,
   buildMultiSpeciesMapUrl,
+  buildBasinMapEmbedUrl,
+  formatBasinMapEmbedHtml,
   formatBasinMapSummary,
+  formatBasinMapTaxonSummary,
   formatTaxonCitation,
   loadBasinMapState,
   syncBasinMapSnapshot,
@@ -211,7 +215,27 @@ test("buildMultiSpeciesMapUrl chooses optimal dataset and deduplicates keys", ()
   const multi = buildMultiSpeciesMapUrl(doc, ["FL4M", "D559C", "33HRJ", "FL4M"]);
   assert.equal(multi.count, 3);
   assert.equal(multi.datasetId, "default");
-  assert.equal(multi.url, "https://basinmap.org/?species=FL4M,D559C,33HRJ");
+  assert.deepEqual(multi.overlays, ["invasive-watch"]);
+  assert.equal(multi.url, "https://basinmap.org/?ov=invasive-watch&species=FL4M,D559C,33HRJ");
+});
+
+test("lookupBasinMapTaxon covers genera/families and builds embed HTML safely", () => {
+  const doc = loadJson("data/basinmap-species.json");
+  const genus = lookupBasinMapTaxon(doc, { rank: "genus", name: "Aphyosemion" });
+  assert.ok(genus && genus.speciesCount > 5 && genus.records > 100);
+  assert.equal(genus.primaryMapId, "default");
+  assert.equal(genus.primaryUrl, "https://basinmap.org/?taxon=genus%3AAphyosemion");
+
+  const family = lookupBasinMapTaxon(doc, { rank: "family", name: "Cichlidae" });
+  assert.ok(family && family.speciesCount > 500);
+  assert.equal(family.primaryMapId, "cichlidae");
+  assert.equal(family.primaryUrl, "https://basinmap.org/?dataset=cichlidae&taxon=family%3ACichlidae");
+
+  const sp = lookupBasinMapSpecies(doc, "FL4M");
+  assert.equal(buildBasinMapEmbedUrl(sp), "https://basinmap.org/?embed=1&taxon=species%3AAphyosemion%20australe");
+  const html = formatBasinMapEmbedHtml(genus);
+  assert.match(html, /^<iframe src="https:\/\/basinmap\.org\/\?embed=1&amp;taxon=genus%3AAphyosemion"/);
+  assert.match(html, /referrerpolicy="no-referrer"/);
 });
 
 test("documentCsv appends BasinMap columns when basinMapDoc is supplied", () => {

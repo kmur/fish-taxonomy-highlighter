@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 13) return;
-  globalThis.fthPreviewVersion = 13;
+  if (globalThis.fthPreviewVersion === 14) return;
+  globalThis.fthPreviewVersion = 14;
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -81,6 +81,7 @@
     .bm-pill-narrow { background: var(--bmap-narrow-bg); border-color: var(--bmap-narrow-border); color: var(--bmap-narrow-text); }
     .bm-pill-invasive { background: var(--bmap-inv-bg); border-color: var(--bmap-inv-border); color: var(--bmap-inv-text); }
     .bm-pill-sensitive { background: var(--bmap-sens-bg); border-color: var(--bmap-sens-border); color: var(--bmap-sens-text); }
+    .bm-pill-also { background: var(--trait-bg); border-color: var(--trait-border); color: var(--link); }
     .primary { background: #2463b4; border-color: #2463b4; color: white; }
     .primary[data-source-key^="pack:"] { border-color:#f5b841; }
     .reference.aka-reference {background:var(--aka-bg);border-color:var(--aka-border);color:var(--aka-text);}
@@ -425,22 +426,37 @@
         }
         if (traits.childElementCount) fragment.append(traits);
       }
-      if (!hit.uncertain && first.rank === "species" && basinMapState.enabled && basinMapState.doc && bmApi?.lookupBasinMapSpecies) {
-        const bmInfo = bmApi.lookupBasinMapSpecies(basinMapState.doc, first.col_id);
-        if (bmInfo) {
+      if (!hit.uncertain && basinMapState.enabled && basinMapState.doc && bmApi) {
+        const bmInfo = first.rank === "species" && bmApi.lookupBasinMapSpecies ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first.col_id) : null;
+        const bmTaxon = !bmInfo && bmApi.lookupBasinMapTaxon ? bmApi.lookupBasinMapTaxon(basinMapState.doc, first) : null;
+        if (bmInfo || bmTaxon) {
           const bmRow = element("div", "basinmap-row");
-          const bmSum = element("span", "basinmap-summary", bmApi.formatBasinMapSummary(bmInfo, k => globalThis.fthI18n?.t?.(k) || k));
+          const sumText = bmInfo
+            ? bmApi.formatBasinMapSummary(bmInfo, k => globalThis.fthI18n?.t?.(k) || k)
+            : bmApi.formatBasinMapTaxonSummary(bmTaxon, k => globalThis.fthI18n?.t?.(k) || k);
+          const bmSum = element("span", "basinmap-summary", sumText);
           bmSum.dataset.noI18n = "";
           bmRow.append(bmSum);
-          if (bmInfo.singleBasin) bmRow.append(element("span", "bm-pill bm-pill-narrow", "1 basin (GBIF)"));
-          if (bmInfo.invasiveWatch && bmInfo.invasiveUrl) {
-            const inv = element("a", "bm-pill bm-pill-invasive", "Invasive watch ↗");
-            inv.href = bmInfo.invasiveUrl;
-            inv.target = "_blank";
-            inv.rel = "noopener noreferrer";
-            bmRow.append(inv);
+          if (bmInfo) {
+            if (bmInfo.singleBasin) bmRow.append(element("span", "bm-pill bm-pill-narrow", "1 basin (GBIF)"));
+            if (bmInfo.invasiveWatch && bmInfo.invasiveUrl) {
+              const inv = element("a", "bm-pill bm-pill-invasive", "Invasive watch ↗");
+              inv.href = bmInfo.invasiveUrl;
+              inv.target = "_blank";
+              inv.rel = "noopener noreferrer";
+              bmRow.append(inv);
+            }
+            if (bmInfo.sensitive) bmRow.append(element("span", "bm-pill bm-pill-sensitive", "Sensitive"));
+            for (const m of bmInfo.maps) {
+              if (!m.id || m.id === bmInfo.primaryMapId || m.id === "invasive-watch" || !m.url) continue;
+              const also = element("a", "bm-pill bm-pill-also", (globalThis.fthI18n?.t?.("Also in {map} ↗") || "Also in {map} ↗").replace("{map}", m.title || m.id));
+              also.dataset.noI18n = "";
+              also.href = m.url;
+              also.target = "_blank";
+              also.rel = "noopener noreferrer";
+              bmRow.append(also);
+            }
           }
-          if (bmInfo.sensitive) bmRow.append(element("span", "bm-pill bm-pill-sensitive", "Sensitive"));
           fragment.append(bmRow);
         }
       }

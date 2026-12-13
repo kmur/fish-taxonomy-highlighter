@@ -18,8 +18,14 @@ export function mountProvenanceFooter(root){
       const mapsCount=Array.isArray(basinMap.doc.maps)?basinMap.doc.maps.length:0;
       const bmLine=doc.createElement("p");
       bmLine.dataset.noI18n="";
-      bmLine.textContent=(globalThis.fthI18n?.t("BasinMap coverage · {date} · {maps} groups mapped")||"BasinMap coverage · {date} · {maps} groups mapped")
-        .replace("{date}",bmDate).replace("{maps}",String(mapsCount));
+      bmLine.append(doc.createTextNode((globalThis.fthI18n?.t("BasinMap coverage · {date} · {maps} groups mapped")||"BasinMap coverage · {date} · {maps} groups mapped")
+        .replace("{date}",bmDate).replace("{maps}",String(mapsCount))+" · "));
+      const bmMapsLink=doc.createElement("a");
+      bmMapsLink.href="https://basinmap.org/?report=maps";
+      bmMapsLink.target="_blank";
+      bmMapsLink.rel="noopener noreferrer";
+      bmMapsLink.textContent=globalThis.fthI18n?.t("All maps & DOIs ↗")||"All maps & DOIs ↗";
+      bmLine.append(bmMapsLink);
       block.append(bmLine);
     }
     const copy=doc.createElement("button");copy.type="button";copy.textContent="Copy citation";

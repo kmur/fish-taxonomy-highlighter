@@ -724,6 +724,11 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 .bm-pill-narrow { background: var(--ui-bm-narrow-bg, #eff6ff); border-color: var(--ui-bm-narrow-border, #bfdbfe); color: var(--ui-bm-narrow-text, #1d4ed8); }
 .bm-pill-invasive { background: var(--ui-bm-inv-bg, #fff7ed); border-color: var(--ui-bm-inv-border, #fdba74); color: var(--ui-bm-inv-text, #9a3412); }
 .bm-pill-sensitive { background: var(--ui-bm-sens-bg, #fef2f2); border-color: var(--ui-bm-sens-border, #fecaca); color: var(--ui-bm-sens-text, #991b1b); }
+.bm-pill-also { background: var(--surface-2, #f8fafc); border-color: var(--line); color: var(--ui-link, #23578f); }
+.bm-preview-btn { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.bm-preview-btn[aria-expanded="true"] { background: var(--ui-pressed-bg, #e0edff); border-color: var(--ui-pressed-border, #9ab9dc); color: var(--ui-pressed-text, #15457b); }
+.basinmap-mini-wrap { margin-top: 6px; }
+.basinmap-mini-frame { width: 100%; height: 220px; border: 1px solid var(--line); border-radius: 8px; display: block; background: var(--surface-2); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ui-bm-narrow-bg: #1e3a5f; --ui-bm-narrow-border: #3b82f6; --ui-bm-narrow-text: #bfdbfe;

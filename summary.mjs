@@ -19,9 +19,9 @@ import {BOOKMARKS_KEY, bookmarkKeyFor, loadBookmarks, toggleBookmark} from "./bo
 import {
   BASINMAP_ENABLED_KEY,
   BASINMAP_CACHE_KEY,
-  lookupBasinMapSpecies,
+  appendBasinMapCards,
   buildMultiSpeciesMapUrl,
-  formatBasinMapSummary,
+  formatBasinMapEmbedHtml,
   formatTaxonCitation,
   loadBasinMapState,
   installBasinMapExternalProvider,
@@ -337,23 +337,9 @@ export function createSummary(root, callbacks) {
         category.setAttribute("aria-label",category.title);traits.append(category);
       }
     }
-    const bmInfo = record.rank === "species" && basinMapState.enabled && basinMapState.doc
-      ? lookupBasinMapSpecies(basinMapState.doc, record.col_id)
+    const bmTarget = basinMapState.enabled && basinMapState.doc
+      ? appendBasinMapCards(document, box, record, basinMapState.doc, { interactive })
       : null;
-    if (bmInfo) {
-      const bmRow = make("div", "basinmap-meta");
-      const bmSum = make("span", "basinmap-summary", formatBasinMapSummary(bmInfo, k => globalThis.fthI18n?.t?.(k) ?? k));
-      bmSum.dataset.noI18n = "";
-      bmRow.append(bmSum);
-      if (bmInfo.singleBasin) bmRow.append(make("span", "bm-pill bm-pill-narrow", "1 basin (GBIF)"));
-      if (bmInfo.invasiveWatch && bmInfo.invasiveUrl) {
-        const inv = link("Invasive watch ↗", bmInfo.invasiveUrl);
-        inv.className = "bm-pill bm-pill-invasive";
-        bmRow.append(inv);
-      }
-      if (bmInfo.sensitive) bmRow.append(make("span", "bm-pill bm-pill-sensitive", "Sensitive"));
-      box.append(bmRow);
-    }
     const detail=interactive?make("div","card-detail-body"):box;
     if (otherNames.length) detail.append(make("div", "written",
       (entry.hits.some(hit => hit.alias_status === "historical_superseded") ? "Historical synonym / as written: " : "As written: ") + [...entry.written].join(" · ")));
@@ -402,7 +388,7 @@ export function createSummary(root, callbacks) {
       star.setAttribute("aria-pressed", String(isSaved));
       nav.append(star);
     }
-    const copy=copyMenu(links,record);if(copy)nav.append(copy);
+    const copy=copyMenu(links,record,bmTarget);if(copy)nav.append(copy);
     row.append(nav);
     box.append(links);
     if(interactive&&detail.childElementCount){
@@ -419,10 +405,11 @@ export function createSummary(root, callbacks) {
   }
 
   // ⧉ menu: copy the main link, or every reference link (one per line).
-  function copyMenu(links, record){
+  function copyMenu(links, record, bmTarget){
     const anchors=[...links.querySelectorAll("a.taxon-reference[href]")];
     const citation=formatTaxonCitation(record);
-    if(!anchors.length&&!citation)return null;
+    const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
+    if(!anchors.length&&!citation&&!embedHtml)return null;
     const menu=make("details","copy-menu"),summary=make("summary","","⧉");
     summary.title="Copy links";summary.setAttribute("aria-label","Copy links");
     const items=make("div","copy-items");
@@ -436,6 +423,7 @@ export function createSummary(root, callbacks) {
       if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
     }
     if(citation)copy("Copy citation",()=>citation);
+    if(embedHtml)copy("Copy BasinMap embed",()=>embedHtml);
     menu.append(summary,items);return menu;
   }
 

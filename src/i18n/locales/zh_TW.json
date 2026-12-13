@@ -1003,5 +1003,13 @@
   "Controls, theme and exports": "控制、主題與匯出",
   "Adjust display options, light/dark theme, language, and optional packs in Controls, or open Export… in Matches for CSV, linked HTML, and PDFs.": "在「控制」調整顯示選項、淺色／深色主題、語言與選用資料包，或在「比對結果」開啟「匯出…」產生 CSV、HTML 或 PDF。",
   "BasinMap biogeography is enabled by default using a bundled offline snapshot. It shows GBIF record counts, HydroBASINS river-basin counts, single-basin indicators, invasive watch-list links, sensitive-species badges, and BasinMap links on covered freshwater fishes across Matches, Quick Lookup, and hover popovers (turn it off anytime in Settings).": "BasinMap 生物地理分布預設使用內建離線快照啟用，可在「比對結果」、快速查詢與懸浮卡片中顯示已收錄淡水魚類的 GBIF 紀錄數、HydroBASINS 流域數、單一流域提示、入侵監測連結、敏感物種徽章與 BasinMap 連結（可隨時在「設定」中關閉）。",
-  "A bundled snapshot works offline with no network requests. Optional daily sync (or Sync now) requests host access limited to data.basinmap.org to refresh the static coverage index without sending pages or species you read. Use Map on BasinMap in the summary bar to plot all covered species on one map, or include BasinMap columns in CSV exports.": "內建快照可離線運作而不發出網路請求。選用的每日同步（或「立即同步」）僅請求存取 data.basinmap.org 更新靜態涵蓋索引，絕不傳送您閱讀的網頁或物種。在摘要列點擊「在 BasinMap 上檢視」可將所有已收錄物種繪於同一地圖，或在匯出 CSV 時納入 BasinMap 欄位。"
+  "A bundled snapshot works offline with no network requests. Optional daily sync (or Sync now) requests host access limited to data.basinmap.org to refresh the static coverage index without sending pages or species you read. Use Map on BasinMap in the summary bar to plot all covered species on one map, or include BasinMap columns in CSV exports.": "內建快照可離線運作而不發出網路請求。選用的每日同步（或「立即同步」）僅請求存取 data.basinmap.org 更新靜態涵蓋索引，絕不傳送您閱讀的網頁或物種。在摘要列點擊「在 BasinMap 上檢視」可將所有已收錄物種繪於同一地圖，或在匯出 CSV 時納入 BasinMap 欄位。",
+  "Preview map": "預覽地圖",
+  "Hide map": "隱藏地圖",
+  "Copy BasinMap embed": "複製 BasinMap 嵌入碼",
+  "All maps & DOIs ↗": "所有地圖與 DOI ↗",
+  "Map saved on BasinMap ↗": "在 BasinMap 檢視已儲存物種 ↗",
+  "Also in {map} ↗": "亦收錄於 {map} ↗",
+  "{species} mapped species · {records} GBIF records": "已收錄 {species} 個物種 · {records} 筆 GBIF 紀錄",
+  "{species} mapped species": "已收錄 {species} 個物種"
 }

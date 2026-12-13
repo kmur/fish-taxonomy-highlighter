@@ -16,6 +16,7 @@
   const MAX_MULTI_SPECIES = 40;
 
   let bundledPromise;
+  const taxonIndexCache = new WeakMap();
 
   function isValidBasinMapDoc(doc) {
     return Boolean(
@@ -44,6 +45,151 @@
     return `${BASINMAP_SITE_ORIGIN}/?${params.join("&")}`;
   }
 
+  function buildTaxonMapUrl(kind, name, datasetId, embed = false) {
+    if (!kind || !name) return "";
+    const params = [];
+    if (embed) params.push("embed=1");
+    if (datasetId && datasetId !== "default") params.push(`dataset=${encodeURIComponent(datasetId)}`);
+    params.push(`taxon=${encodeURIComponent(`${kind}:${name}`)}`);
+    return `${BASINMAP_SITE_ORIGIN}/?${params.join("&")}`;
+  }
+
+  function buildBasinMapEmbedUrl(info) {
+    if (!info || typeof info !== "object") return "";
+    if (info.embedUrl) return String(info.embedUrl);
+    if (info.kind && info.name) return buildTaxonMapUrl(info.kind, info.name, info.primaryMapId, true);
+    if (info.name) return buildTaxonMapUrl("species", info.name, info.primaryMapId, true);
+    if (info.key) {
+      const params = ["embed=1"];
+      if (info.primaryMapId && info.primaryMapId !== "default") params.push(`dataset=${encodeURIComponent(info.primaryMapId)}`);
+      params.push(`species=${encodeURIComponent(String(info.key))}`);
+      return `${BASINMAP_SITE_ORIGIN}/?${params.join("&")}`;
+    }
+    return "";
+  }
+
+  function escAttr(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function formatBasinMapEmbedHtml(info) {
+    const src = buildBasinMapEmbedUrl(info);
+    if (!src) return "";
+    const title = `BasinMap: ${String(info.name || info.key || "Distribution")}`;
+    return `<iframe src="${escAttr(src)}" title="${escAttr(title)}" width="100%" height="420" style="border:0;border-radius:8px;" loading="lazy" referrerpolicy="no-referrer"></iframe>`;
+  }
+
+  function getTaxonIndex(doc) {
+    if (!isValidBasinMapDoc(doc)) return null;
+    if (taxonIndexCache.has(doc)) return taxonIndexCache.get(doc);
+    const genera = new Map();
+    const families = new Map();
+    const mapRecords = new Map();
+
+    for (const [, row] of Object.entries(doc.species)) {
+      if (!Array.isArray(row) || typeof row[0] !== "string") continue;
+      const genus = row[0].trim().split(/\s+/)[0] || "";
+      const gKey = /^[A-Z][a-z-]+$/.test(genus) ? genus.toLowerCase() : "";
+      let g = gKey ? genera.get(gKey) : null;
+      if (gKey && !g) {
+        g = { name: genus, speciesCount: 0, records: 0, byMap: new Map() };
+        genera.set(gKey, g);
+      }
+      if (g) g.speciesCount += 1;
+
+      const pairs = Array.isArray(row[1]) ? row[1] : [];
+      const seenMaps = new Set();
+      let maxRec = 0;
+      for (const pair of pairs) {
+        if (!Array.isArray(pair)) continue;
+        const m = doc.maps[Number(pair[0]) || 0];
+        if (!m?.id) continue;
+        const mid = String(m.id);
+        const rec = Number(pair[1]) || 0;
+        if (rec > maxRec) maxRec = rec;
+        mapRecords.set(mid, (mapRecords.get(mid) || 0) + rec);
+        if (g && !seenMaps.has(mid)) {
+          seenMaps.add(mid);
+          const cur = g.byMap.get(mid) || { id: mid, title: String(m.title || mid), speciesCount: 0, records: 0 };
+          cur.speciesCount += 1;
+          cur.records += rec;
+          g.byMap.set(mid, cur);
+        }
+      }
+      if (g) g.records += maxRec;
+    }
+
+    for (const m of doc.maps) {
+      if (!m?.id) continue;
+      const mid = String(m.id);
+      const title = String(m.title || mid);
+      const candidates = [mid.trim().toLowerCase()];
+      const paren = /\(([^)]+)\)/.exec(title);
+      if (paren?.[1] && /^[A-Za-z]+$/.test(paren[1].trim())) candidates.push(paren[1].trim().toLowerCase());
+      for (const key of candidates) {
+        if (key && key.endsWith("idae")) {
+          families.set(key, {
+            id: mid,
+            title,
+            speciesCount: Number(m.species) || 0,
+            records: mapRecords.get(mid) || 0,
+          });
+        }
+      }
+    }
+
+    const built = { genera, families };
+    taxonIndexCache.set(doc, built);
+    return built;
+  }
+
+  function lookupBasinMapTaxon(doc, record) {
+    if (!isValidBasinMapDoc(doc) || !record || typeof record !== "object") return null;
+    const rank = String(record.rank || "").toLowerCase();
+    const rawName = String(record.accepted_name || record.name || "").trim();
+    if (!rawName || (rank !== "genus" && rank !== "family")) return null;
+    const idx = getTaxonIndex(doc);
+    if (!idx) return null;
+
+    if (rank === "genus") {
+      const g = idx.genera.get(rawName.toLowerCase());
+      if (!g || !g.speciesCount) return null;
+      const ranked = [...g.byMap.values()].sort(
+        (a, b) => b.speciesCount - a.speciesCount || b.records - a.records || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+      );
+      const primary = ranked[0] || { id: "default", title: "", speciesCount: g.speciesCount, records: g.records };
+      return {
+        kind: "genus",
+        name: g.name,
+        speciesCount: g.speciesCount,
+        records: g.records,
+        primaryMapId: primary.id,
+        primaryMapTitle: primary.title,
+        primaryUrl: buildTaxonMapUrl("genus", g.name, primary.id, false),
+        embedUrl: buildTaxonMapUrl("genus", g.name, primary.id, true),
+        maps: ranked,
+      };
+    }
+
+    const fam = idx.families.get(rawName.toLowerCase());
+    if (!fam) return null;
+    return {
+      kind: "family",
+      name: rawName,
+      speciesCount: fam.speciesCount,
+      records: fam.records,
+      primaryMapId: fam.id,
+      primaryMapTitle: fam.title,
+      primaryUrl: buildTaxonMapUrl("family", rawName, fam.id, false),
+      embedUrl: buildTaxonMapUrl("family", rawName, fam.id, true),
+      maps: [{ id: fam.id, title: fam.title, speciesCount: fam.speciesCount, records: fam.records }],
+    };
+  }
+
   function buildMultiSpeciesMapUrl(doc, colKeys, maxKeys = MAX_MULTI_SPECIES) {
     if (!isValidBasinMapDoc(doc) || !Array.isArray(colKeys)) return null;
     const seen = new Set();
@@ -62,6 +208,7 @@
         count: 1,
         totalCovered: 1,
         datasetId: info.primaryMapId || "default",
+        overlays: [],
         keys: [covered[0]],
       };
     }
@@ -84,14 +231,17 @@
       (a, b) => b.covered - a.covered || b.records - a.records || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     );
     const datasetId = ranked[0]?.id || "default";
+    const overlays = ranked.slice(1, 5).map((m) => m.id);
     const params = [];
     if (datasetId && datasetId !== "default") params.push(`dataset=${encodeURIComponent(datasetId)}`);
+    if (overlays.length) params.push(`ov=${overlays.map((id) => encodeURIComponent(id)).join(",")}`);
     params.push(`species=${chosen.map((k) => encodeURIComponent(k)).join(",")}`);
     return {
       url: `${BASINMAP_SITE_ORIGIN}/?${params.join("&")}`,
       count: chosen.length,
       totalCovered: covered.length,
       datasetId,
+      overlays,
       keys: chosen,
     };
   }
@@ -117,6 +267,7 @@
           version: meta?.version ? String(meta.version) : "",
           records: Number(pair[1]) || 0,
           basins: Number(pair[2]) || 0,
+          url: buildSpeciesMapUrl(key, meta?.id ? String(meta.id) : ""),
         };
       });
 
@@ -163,6 +314,109 @@
     return t("{records} GBIF records · {basins} basins")
       .replace("{records}", recFmt)
       .replace("{basins}", basFmt);
+  }
+
+  function formatBasinMapTaxonSummary(info, translate) {
+    if (!info) return "";
+    const t = typeof translate === "function" ? translate : (s) => s;
+    const spCount = Number(info.speciesCount) || 0;
+    const records = Number(info.records) || 0;
+    const spFmt = spCount.toLocaleString();
+    const recFmt = records.toLocaleString();
+    if (records > 0) {
+      return t("{species} mapped species · {records} GBIF records")
+        .replace("{species}", spFmt)
+        .replace("{records}", recFmt);
+    }
+    return t("{species} mapped species").replace("{species}", spFmt);
+  }
+
+  function appendBasinMapCards(ownerDoc, container, record, bmDoc, { interactive = true, translate } = {}) {
+    if (!bmDoc || !record || !container || !ownerDoc) return null;
+    const t = typeof translate === "function" ? translate : (k) => globalThis.fthI18n?.t?.(k) ?? k;
+    const spInfo = record.rank === "species" ? lookupBasinMapSpecies(bmDoc, record.col_id) : null;
+    const taxInfo = !spInfo ? lookupBasinMapTaxon(bmDoc, record) : null;
+    const bmTarget = spInfo || taxInfo;
+    if (!bmTarget) return null;
+
+    const bmRow = ownerDoc.createElement("div");
+    bmRow.className = "basinmap-meta";
+
+    const sumSpan = ownerDoc.createElement("span");
+    sumSpan.className = "basinmap-summary";
+    sumSpan.dataset.noI18n = "";
+    sumSpan.textContent = spInfo ? formatBasinMapSummary(spInfo, t) : formatBasinMapTaxonSummary(taxInfo, t);
+    bmRow.append(sumSpan);
+
+    if (spInfo) {
+      if (spInfo.singleBasin) {
+        const s = ownerDoc.createElement("span");
+        s.className = "bm-pill bm-pill-narrow";
+        s.textContent = t("1 basin (GBIF)");
+        bmRow.append(s);
+      }
+      if (spInfo.invasiveWatch && spInfo.invasiveUrl) {
+        const inv = ownerDoc.createElement("a");
+        inv.className = "bm-pill bm-pill-invasive";
+        inv.href = spInfo.invasiveUrl;
+        inv.target = "_blank";
+        inv.rel = "noopener noreferrer";
+        inv.textContent = t("Invasive watch ↗");
+        bmRow.append(inv);
+      }
+      if (spInfo.sensitive) {
+        const sen = ownerDoc.createElement("span");
+        sen.className = "bm-pill bm-pill-sensitive";
+        sen.textContent = t("Sensitive");
+        bmRow.append(sen);
+      }
+      for (const m of spInfo.maps) {
+        if (!m.id || m.id === spInfo.primaryMapId || m.id === "invasive-watch" || !m.url) continue;
+        const also = ownerDoc.createElement("a");
+        also.className = "bm-pill bm-pill-also";
+        also.dataset.noI18n = "";
+        also.href = m.url;
+        also.target = "_blank";
+        also.rel = "noopener noreferrer";
+        also.textContent = t("Also in {map} ↗").replace("{map}", m.title || m.id);
+        bmRow.append(also);
+      }
+    }
+
+    let miniWrap = null;
+    const embedUrl = interactive ? buildBasinMapEmbedUrl(bmTarget) : "";
+    if (embedUrl) {
+      const btn = ownerDoc.createElement("button");
+      btn.type = "button";
+      btn.className = "bm-preview-btn";
+      btn.setAttribute("aria-expanded", "false");
+      btn.textContent = t("Preview map");
+      btn.addEventListener("click", () => {
+        if (miniWrap) {
+          miniWrap.remove();
+          miniWrap = null;
+          btn.setAttribute("aria-expanded", "false");
+          btn.textContent = t("Preview map");
+          return;
+        }
+        miniWrap = ownerDoc.createElement("div");
+        miniWrap.className = "basinmap-mini-wrap";
+        const frame = ownerDoc.createElement("iframe");
+        frame.className = "basinmap-mini-frame";
+        frame.src = embedUrl;
+        frame.loading = "lazy";
+        frame.setAttribute("referrerpolicy", "no-referrer");
+        frame.title = "BasinMap: " + String(bmTarget.name || bmTarget.key || "");
+        miniWrap.append(frame);
+        bmRow.after(miniWrap);
+        btn.setAttribute("aria-expanded", "true");
+        btn.textContent = t("Hide map");
+      });
+      bmRow.append(btn);
+    }
+
+    container.append(bmRow);
+    return bmTarget;
   }
 
   function formatTaxonCitation(record) {
@@ -401,7 +655,9 @@
       buildLink(accepted, colId) {
         const state = typeof getState === "function" ? getState() : null;
         if (!state?.enabled || !state?.doc) return null;
-        const info = lookupBasinMapSpecies(state.doc, colId || accepted?.col_id);
+        const info =
+          lookupBasinMapSpecies(state.doc, colId || accepted?.col_id) ||
+          lookupBasinMapTaxon(state.doc, accepted);
         if (!info || !info.primaryUrl) return null;
         return { label: "BasinMap", url: info.primaryUrl, sourceKey: "basinmap" };
       },
@@ -425,8 +681,13 @@
     MAX_MULTI_SPECIES,
     isValidBasinMapDoc,
     lookupBasinMapSpecies,
+    lookupBasinMapTaxon,
     buildMultiSpeciesMapUrl,
+    buildBasinMapEmbedUrl,
+    formatBasinMapEmbedHtml,
     formatBasinMapSummary,
+    formatBasinMapTaxonSummary,
+    appendBasinMapCards,
     formatTaxonCitation,
     loadBundledSnapshot,
     syncBasinMapSnapshot,

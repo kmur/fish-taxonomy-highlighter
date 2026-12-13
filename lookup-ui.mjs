@@ -18,8 +18,9 @@ import {
 import {
   BASINMAP_ENABLED_KEY,
   BASINMAP_CACHE_KEY,
-  lookupBasinMapSpecies,
-  formatBasinMapSummary,
+  appendBasinMapCards,
+  buildMultiSpeciesMapUrl,
+  formatBasinMapEmbedHtml,
   formatTaxonCitation,
   loadBasinMapState,
   installBasinMapExternalProvider,
@@ -96,6 +97,14 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       syncSavedToggle();renderSavedPanel();
       if(results.length)render({rows:[],total:results.length,offset:0,limited:!more.hidden},false);
     });
+    if(basinMapState.enabled&&basinMapState.doc){
+      const savedMulti=buildMultiSpeciesMapUrl(basinMapState.doc,list.map(i=>i.col_id).filter(Boolean));
+      if(savedMulti){
+        const mapSaved=make(doc,"a","taxon-reference basinmap-map-all",(globalThis.fthI18n?.t?.("Map saved on BasinMap ↗"))??"Map saved on BasinMap ↗");
+        mapSaved.href=savedMulti.url;mapSaved.target="_blank";mapSaved.rel="noopener noreferrer";
+        bar.append(mapSaved);
+      }
+    }
     savedPanel.append(bar);
     for(const item of list){
       const row=make(doc,"div","saved-card");
@@ -234,21 +243,9 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       category.title="IUCN Red List "+r.iucn_version;traits.append(category);
     }
     if(traits.childElementCount)box.append(traits);
-    const bmInfo=r.rank==="species"&&basinMapState.enabled&&basinMapState.doc?lookupBasinMapSpecies(basinMapState.doc,r.col_id):null;
-    if(bmInfo){
-      const bmRow=make(doc,"div","basinmap-meta");
-      const bmSum=make(doc,"span","basinmap-summary",formatBasinMapSummary(bmInfo,k=>globalThis.fthI18n?.t?.(k)??k));
-      bmSum.dataset.noI18n="";
-      bmRow.append(bmSum);
-      if(bmInfo.singleBasin)bmRow.append(make(doc,"span","bm-pill bm-pill-narrow","1 basin (GBIF)"));
-      if(bmInfo.invasiveWatch&&bmInfo.invasiveUrl){
-        const inv=make(doc,"a","bm-pill bm-pill-invasive","Invasive watch ↗");
-        inv.href=bmInfo.invasiveUrl;inv.target="_blank";inv.rel="noopener noreferrer";
-        bmRow.append(inv);
-      }
-      if(bmInfo.sensitive)bmRow.append(make(doc,"span","bm-pill bm-pill-sensitive","Sensitive"));
-      box.append(bmRow);
-    }
+    const bmTarget=basinMapState.enabled&&basinMapState.doc
+      ?appendBasinMapCards(doc,box,r,basinMapState.doc,{interactive:true})
+      :null;
     // An indexed exact lookup may carry its matched alias; approximate or
     // ambiguous suggestions do not promote a provider on the user's behalf.
     const evidence=[{written:result.tier<=2?result.matchedName:r.name,alias_status:result.kind,
@@ -282,6 +279,18 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
         }
         setTimeout(()=>{citeBtn.textContent=(globalThis.fthI18n?.t?.("Copy citation"))??"Copy citation";},1200);
       },"Copy Catalogue of Life citation");
+    }
+    const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
+    if(embedHtml){
+      const embBtn=action(actions,"Copy BasinMap embed",async()=>{
+        try{
+          await researchExport.copyPayload({plain:embedHtml},"text");
+          embBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";
+        }catch{
+          embBtn.textContent=(globalThis.fthI18n?.t?.("Copy unavailable"))??"Copy unavailable";
+        }
+        setTimeout(()=>{embBtn.textContent=(globalThis.fthI18n?.t?.("Copy BasinMap embed"))??"Copy BasinMap embed";},1200);
+      },"Copy iframe embed HTML for BasinMap");
     }
     if(r.rank!=="species"){
       action(actions,"Browse species",()=>browse(r));
