@@ -239,6 +239,10 @@ without uninstalling the pack. Future packs use the same mechanism.
   browser distributions can be evaluated separately.
 - Complete third-party notices/binary and codec review, verify native Chrome interaction, offline behavior, exports and all supported locales, and review current store policies before standalone publication. AKA redistribution and brand-use approval are separate gates for the optional official AKA pack and AKA-specific promotion; they must not hold up an independent, unbranded core release. No claim of guaranteed store approval.
 
+## Future BasinMap integration ideas (post-v1.2.0)
+
+- **Optional BasinMap primary link:** Promote **`BasinMap ↗`** to position #2 right next to `CoL ↗` on covered species by default, and add an opt-in **Use BasinMap as primary link when covered** setting (off by default) in **Settings → BasinMap** so covered species can use `BasinMap ↗` as their badge/primary pill while keeping **Copy citation** and exported HTML/PDF links canonical Catalogue of Life by default.
+
 ## Scope boundaries
 
 Preserve the bundled core taxonomy and previously supported behavior.
