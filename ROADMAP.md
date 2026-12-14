@@ -242,6 +242,9 @@ without uninstalling the pack. Future packs use the same mechanism.
 ## Future BasinMap integration ideas (post-v1.2.0)
 
 - **Optional BasinMap primary link:** Promote **`BasinMap ↗`** to position #2 right next to `CoL ↗` on covered species by default, and add an opt-in **Use BasinMap as primary link when covered** setting (off by default) in **Settings → BasinMap** so covered species can use `BasinMap ↗` as their badge/primary pill while keeping **Copy citation** and exported HTML/PDF links canonical Catalogue of Life by default.
+- **Opt-in non-fish BasinMap groups (`species-names.json`):** Add an off-by-default toggle in Settings/Controls to include mapped non-fish freshwater groups (amphibians and freshwater invertebrates such as poison dart frogs, crayfish, and mussels) synced via `https://data.basinmap.org/releases/species-names.json`, while keeping the bundled core Catalogue of Life fish matcher updated at extension build time.
+- **GRIIS introduced & climate/habitat snippets:** Surface GRIIS introduced indicators and compact habitat/climate range snippets on hover and Side Panel cards once added to `species-maps.json`.
+- **Large multi-species links (`#species=` hash):** Support `basinmap.org`'s upcoming `#species=` multi-map hash (up to ~200 species) beyond the current 40-key query cap.
 
 ## Scope boundaries
 

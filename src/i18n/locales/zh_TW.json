@@ -1074,5 +1074,9 @@
   "BasinMap new-record alerts ↗": "BasinMap 新紀錄通知 ↗",
   "Open the BasinMap Atom feed for new distribution records": "開啟 BasinMap 新增分布紀錄的 Atom 訂閱",
   "Open Help & documentation": "開啟說明與文件",
-  "Read detailed feature guides, shortcuts, and privacy info": "閱讀詳細功能指南、快捷鍵與隱私權資訊"
+  "Read detailed feature guides, shortcuts, and privacy info": "閱讀詳細功能指南、快捷鍵與隱私權資訊",
+  "Search selected name on BasinMap": "在 BasinMap 上搜尋選取名稱",
+  "{n} on BasinMap": "{n} 個收錄於 BasinMap",
+  "{n} threatened": "{n} 個受威脅物種",
+  "{n} invasive": "{n} 個入侵物種"
 }

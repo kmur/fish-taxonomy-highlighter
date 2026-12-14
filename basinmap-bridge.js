@@ -94,6 +94,30 @@
     return `${BASINMAP_SITE_ORIGIN}/?${params.join("&")}`;
   }
 
+  function buildBasinMapSearchUrl(doc, text, matchedRecord) {
+    if (matchedRecord && typeof matchedRecord === "object") {
+      if (matchedRecord.col_id) {
+        const sp = lookupBasinMapSpecies(doc, matchedRecord.col_id);
+        if (sp?.primaryUrl) return sp.primaryUrl;
+      }
+      const tax = lookupBasinMapTaxon(doc, matchedRecord);
+      if (tax?.primaryUrl) return tax.primaryUrl;
+      if (matchedRecord.col_id && matchedRecord.rank === "species") {
+        return buildSpeciesMapUrl(matchedRecord.col_id);
+      }
+      if ((matchedRecord.rank === "genus" || matchedRecord.rank === "family") && matchedRecord.name) {
+        return buildTaxonMapUrl(matchedRecord.rank, matchedRecord.name);
+      }
+    }
+    const clean = String(text || "").trim().replace(/\s+/g, " ");
+    if (!clean) return "";
+    if (/^[A-Z][a-z]+idae$/.test(clean)) return buildTaxonMapUrl("family", clean);
+    const binMatch = /^([A-Z][a-z]{2,})(?:\s+\([A-Z][a-z]+\))?\s+([a-z][a-z-]{1,})(?:\s+[a-z][a-z-]{1,})?$/.exec(clean);
+    if (binMatch) return buildTaxonMapUrl("species", `${binMatch[1]} ${binMatch[2]}`);
+    if (/^[A-Z][a-z]{2,}$/.test(clean)) return buildTaxonMapUrl("genus", clean);
+    return buildTaxonMapUrl("common", clean);
+  }
+
   function buildBasinMapEmbedUrl(info) {
     if (!info || typeof info !== "object") return "";
     if (info.embedUrl) return String(info.embedUrl);
@@ -740,6 +764,7 @@
     lookupBasinMapTaxon,
     matchesBasinMapFilter,
     buildMultiSpeciesMapUrl,
+    buildBasinMapSearchUrl,
     buildBasinMapEmbedUrl,
     formatBasinMapEmbedHtml,
     formatBasinMapSummary,

@@ -29,7 +29,7 @@ const send=(req,sender={id:"test"})=>new Promise(resolve=>assert.equal(messages.
 test("selection context menus are limited to HTTP(S), create on install, inject once into selected frame",async()=>{
  const install=installed.listeners.find(fn=>String(fn).includes("menuRegistry.install"));
  await install();await install();
- assert.equal(menus.length,5);assert.ok(menus.filter(menu=>menu.id!=="fth-lookup-selection").every(menu=>menu.contexts[0]==="selection"&&menu.documentUrlPatterns.length===2));
+ assert.equal(menus.length,6);assert.ok(menus.filter(menu=>menu.id!=="fth-lookup-selection").every(menu=>menu.contexts[0]==="selection"&&menu.documentUrlPatterns.length===2));
  assert.equal(menus.find(menu=>menu.id==="fth-lookup-selection").documentUrlPatterns,undefined);
  clicked.listeners[0]({menuItemId:"fth-copy-markdown",frameId:3,selectionText:"Potamotrygon motoro"},{id:17});
  await new Promise(resolve=>setTimeout(resolve,10));

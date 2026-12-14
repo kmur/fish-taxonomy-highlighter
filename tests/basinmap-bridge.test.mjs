@@ -19,6 +19,7 @@ import {
   lookupBasinMapTaxon,
   matchesBasinMapFilter,
   buildMultiSpeciesMapUrl,
+  buildBasinMapSearchUrl,
   buildBasinMapEmbedUrl,
   formatBasinMapEmbedHtml,
   formatBasinMapSummary,
@@ -324,4 +325,32 @@ test("isBasinMapSiteUrl identifies BasinMap web app origins accurately", () => {
   assert.equal(isBasinMapSiteUrl("https://data.basinmap.org/releases/species-maps.json"), false);
   assert.equal(isBasinMapSiteUrl("https://notbasinmap.org/"), false);
   assert.equal(isBasinMapSiteUrl("not-a-url"), false);
+});
+
+test("buildBasinMapSearchUrl resolves covered taxa and falls back cleanly by taxon rank/common name", () => {
+  const doc = loadJson("data/basinmap-species.json");
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "Aphyosemion australe", { col_id: "FL4M", rank: "species", name: "Aphyosemion australe" }),
+    "https://basinmap.org/?species=FL4M"
+  );
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "Gadus morhua", { col_id: "GADV", rank: "species", name: "Gadus morhua" }),
+    "https://basinmap.org/?species=GADV"
+  );
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "Cyprinidae"),
+    "https://basinmap.org/?taxon=family%3ACyprinidae"
+  );
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "Nothobranchius"),
+    "https://basinmap.org/?taxon=genus%3ANothobranchius"
+  );
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "Nothobranchius (Aphyobranchius) janitor"),
+    "https://basinmap.org/?taxon=species%3ANothobranchius%20janitor"
+  );
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "bluefin killifish"),
+    "https://basinmap.org/?taxon=common%3Abluefin%20killifish"
+  );
 });

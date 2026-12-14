@@ -823,3 +823,10 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
   margin: 0; padding: 5px 10px; border-top: 1px solid var(--line);
   font-size: 10.5px; color: var(--muted); background: var(--surface-2);
 }
+.popup-basinmap-summary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--surface-2, #f8fafc); font-size: 11.5px; color: var(--text);
+}
+.popup-basinmap-summary[hidden] { display: none !important; }
+.popup-basinmap-text { font-variant-numeric: tabular-nums; }

@@ -21,6 +21,7 @@ import {
   DEFAULT_PAUSED_APPLIED_KEY,
   isBasinMapSiteUrl,
   applyDefaultPausedSites,
+  buildBasinMapSearchUrl,
   loadBasinMapState,
   syncBasinMapSnapshot,
 } from "./basinmap-bridge.mjs";
@@ -225,6 +226,19 @@ if(chrome.sidePanel?.setPanelBehavior&&chrome.action?.setPopup){
 const hiddenPanelTabs = new Set();
 const manuallyOpenedPanelTabs = new Set();
 
+async function openBasinMapTab(url) {
+  if (!isBasinMapSiteUrl(url)) return { ok: false };
+  const created = await chrome.tabs.create({ url });
+  if (created?.id != null) {
+    hiddenPanelTabs.add(created.id);
+    if (chrome.sidePanel?.setOptions) {
+      await chrome.sidePanel.setOptions({ tabId: created.id, enabled: false }).catch(() => {});
+    }
+    chrome.runtime.sendMessage({ type: "fth-close-panel-for-basinmap", tabId: created.id }).catch(() => {});
+  }
+  return { ok: true, tabId: created?.id };
+}
+
 function syncBasinMapSidePanel(tab) {
   if (!chrome.sidePanel?.setOptions || !Number.isInteger(tab?.id)) return;
   const url = tab.url;
@@ -269,6 +283,7 @@ chrome.action?.onClicked?.addListener(tab=>{
 
 const exportMenus={
   "fth-lookup-selection":{title:"Look up selected scientific name",lookup:true},
+  "fth-search-basinmap":{title:"Search selected name on BasinMap",basinmap:true},
   "fth-copy-rich":{title:"Copy linked selection — Rich text",format:"rich",source:"selection"},
   "fth-copy-html":{title:"Copy linked selection — Clean HTML",format:"html",source:"selection"},
   "fth-copy-markdown":{title:"Copy linked selection — Markdown",format:"markdown",source:"selection"},
@@ -291,6 +306,20 @@ if(chrome.contextMenus)chrome.contextMenus.onClicked.addListener((info,tab)=>{
     const opened=chrome.sidePanel.open(tab.windowId==null?{tabId:tab.id}:{windowId:tab.windowId});
     void chrome.storage.session.set({["fth-selection-lookup:"+tab.id]:{value,at:Date.now()}}).catch(console.warn);
     opened.catch(console.warn);return;
+  }
+  if(menu.basinmap){
+    const value=String(info.selectionText||"").trim().replace(/\s+/g," ");
+    if(!value||value.length>180)return;
+    Promise.all([getMatcher(),loadBasinMapState(chrome)])
+      .then(([matcher,bmState])=>{
+        const scan=matcher.scanBlocks([value],{context:false,quotes:false});
+        const firstHit=scan.results?.[0]?.[0];
+        const rec=firstHit&&!firstHit.uncertain&&firstHit.ids?.length===1?scan.records?.[firstHit.ids[0]]:null;
+        const targetUrl=buildBasinMapSearchUrl(bmState?.doc,value,rec);
+        if(targetUrl)return openBasinMapTab(targetUrl);
+      })
+      .catch(error=>console.warn("BasinMap search:",error?.message||error));
+    return;
   }
   chrome.storage.local.get("exportSettings").then(stored=>requestSelection(tab.id,info.frameId||0,
     {source:menu.source,format:menu.format,copy:true,options:stored.exportSettings,selectionText:info.selectionText}))
@@ -508,16 +537,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     task=getBasinMapStateForMessage();
   }else if(message.type==="fth-open-basinmap-tab"){
     if(!isBasinMapSiteUrl(message.url))return;
-    task=chrome.tabs.create({url:message.url}).then(async created=>{
-      if(created?.id!=null){
-        hiddenPanelTabs.add(created.id);
-        if(chrome.sidePanel?.setOptions){
-          await chrome.sidePanel.setOptions({tabId:created.id,enabled:false}).catch(()=>{});
-        }
-        chrome.runtime.sendMessage({type:"fth-close-panel-for-basinmap",tabId:created.id}).catch(()=>{});
-      }
-      return {ok:true,tabId:created?.id};
-    });
+    task=openBasinMapTab(message.url);
   }else if(message.type==="fth-is-manual-panel-tab"&&!sender.tab){
     task=Promise.resolve({manual:manuallyOpenedPanelTabs.has(message.tabId)});
   }else if(message.type==="fth-localization"){

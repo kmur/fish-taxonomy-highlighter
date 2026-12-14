@@ -30,8 +30,11 @@
   let matching = {quotes:true,context:true};
   const readMatching = value => ({quotes:value?.quotes !== false, context:value?.context !== false});
 
+  function isBasinMapDocument() {
+    return Boolean(document.querySelector('meta[name="basinmap-taxonomy"]'));
+  }
   function autoAllowed() {
-    return !auto.pausedSites.includes(origin) && (auto.autoAll || auto.autoSites.includes(origin));
+    return !isBasinMapDocument() && !auto.pausedSites.includes(origin) && (auto.autoAll || auto.autoSites.includes(origin));
   }
   function readDisplay(value) {
     return {linkStyle: ["subtle","underline"].includes(value?.linkStyle) ? value.linkStyle : "badge",
@@ -757,6 +760,10 @@
         suppressedBadgeCount: [...blocksByKey.values()].reduce((n,b)=>n+b.entries.filter(e=>e.suppressed).length,0),
         missingBadgeCount: Math.max(0, published.hits.length - attached.length - [...blocksByKey.values()].reduce((n,b)=>n+b.entries.filter(e=>e.suppressed).length,0))});
     } else if (message.type === "scan-page") {
+      if (message.mode === "auto" && isBasinMapDocument()) {
+        respond({ok: true, skipped: true});
+        return;
+      }
       start(message.mode === "auto" ? "auto" : "manual");
       respond({ok: true});
     } else if (message.type === "stop-auto") {

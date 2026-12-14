@@ -9,7 +9,12 @@ import {createPdfAccessState,openKnownPdfFromClick} from "./pdf-permission-flow.
 import {normalizeDisplay, normalizeFilter,isVisibleHit} from "./taxonomy.mjs";
 import {FOLLOW_SETTING,BROAD_ORIGINS} from "./navigation-follow.mjs";
 import {applyEmbeddedPanelView} from "./panel-views.mjs";
-import {isBasinMapSiteUrl} from "./basinmap-bridge.mjs";
+import {
+  isBasinMapSiteUrl,
+  lookupBasinMapSpecies,
+  buildMultiSpeciesMapUrl,
+  loadBasinMapState,
+} from "./basinmap-bridge.mjs";
 document.addEventListener("click",event=>{
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const anchor=event.target?.closest?.("a[href]");
@@ -143,7 +148,82 @@ async function settings() {
     } else if (result.state === "scanning") label += " · Scanning…";
     else if (result.state === "error") label += " · Scan failed";
     status.textContent=label;
+    await renderPopupBasinMap(result, revision);
   } catch {}
+}
+
+async function renderPopupBasinMap(result, revision) {
+  const box = $("popup-basinmap-summary");
+  if (!box || embedded) return;
+  if (result?.state !== "ready" || !Array.isArray(result.hits)) {
+    box.replaceChildren();
+    box.hidden = true;
+    return;
+  }
+  const byCol = new Map();
+  for (const hit of result.hits) {
+    if (!hit || hit.uncertain || hit.ids?.length !== 1) continue;
+    const rec = result.records?.[hit.ids[0]];
+    if (!rec || rec.rank !== "species" || rec.provisional || !rec.col_id) continue;
+    if (!byCol.has(rec.col_id)) byCol.set(rec.col_id, rec);
+  }
+  if (!byCol.size) {
+    box.replaceChildren();
+    box.hidden = true;
+    return;
+  }
+  const bmState = await loadBasinMapState(chrome).catch(() => null);
+  if (revision !== statusRevision || !bmState?.enabled || !bmState.doc) {
+    box.replaceChildren();
+    box.hidden = true;
+    return;
+  }
+  const coveredKeys = [];
+  let threatCount = 0;
+  let invCount = 0;
+  for (const [colId, rec] of byCol) {
+    const info = lookupBasinMapSpecies(bmState.doc, colId);
+    if (!info) continue;
+    coveredKeys.push(colId);
+    const iucn = rec.iucn_category || info.iucn;
+    if (iucn === "CR" || iucn === "EN" || iucn === "VU") threatCount++;
+    if (info.invasiveWatch) invCount++;
+  }
+  const multi = buildMultiSpeciesMapUrl(bmState.doc, coveredKeys);
+  if (!multi) {
+    box.replaceChildren();
+    box.hidden = true;
+    return;
+  }
+  const t = (key, vars) => {
+    let out = globalThis.fthI18n?.t?.(key) ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) out = out.replace(`{${k}}`, String(v));
+    return out;
+  };
+  const parts = [t("{n} on BasinMap", { n: multi.totalCovered })];
+  if (threatCount > 0) parts.push(t("{n} threatened", { n: threatCount }));
+  if (invCount > 0) parts.push(t("{n} invasive", { n: invCount }));
+
+  const text = document.createElement("span");
+  text.className = "popup-basinmap-text";
+  text.dataset.noI18n = "";
+  text.textContent = parts.join(" · ");
+
+  const mapAll = document.createElement("a");
+  mapAll.className = "taxon-reference basinmap-map-all";
+  mapAll.href = multi.url;
+  mapAll.target = "_blank";
+  mapAll.rel = "noopener noreferrer";
+  mapAll.textContent = multi.count === 1
+    ? t("Map on BasinMap ↗")
+    : t("Map {n} on BasinMap ↗", { n: multi.count });
+  if (multi.count > 1) mapAll.dataset.noI18n = "";
+  mapAll.title = multi.totalCovered > multi.count
+    ? t("Opens first {n} covered species on BasinMap", { n: multi.count })
+    : t("Plot covered species together on basinmap.org");
+
+  box.replaceChildren(text, mapAll);
+  box.hidden = false;
 }
 
 async function setOption(message) {

@@ -25,6 +25,7 @@ export const lookupBasinMapSpecies = api.lookupBasinMapSpecies;
 export const lookupBasinMapTaxon = api.lookupBasinMapTaxon;
 export const matchesBasinMapFilter = api.matchesBasinMapFilter;
 export const buildMultiSpeciesMapUrl = api.buildMultiSpeciesMapUrl;
+export const buildBasinMapSearchUrl = api.buildBasinMapSearchUrl;
 export const buildBasinMapEmbedUrl = api.buildBasinMapEmbedUrl;
 export const formatBasinMapEmbedHtml = api.formatBasinMapEmbedHtml;
 export const formatBasinMapSummary = api.formatBasinMapSummary;
