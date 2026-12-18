@@ -282,7 +282,7 @@ chrome.action?.onClicked?.addListener(tab=>{
 });
 
 const exportMenus={
-  "fth-lookup-selection":{title:"Look up selected scientific name",lookup:true},
+  "fth-lookup-selection":{title:"Look up selected fish name",lookup:true},
   "fth-search-basinmap":{title:"Search selected name on BasinMap",basinmap:true},
   "fth-copy-rich":{title:"Copy linked selection — Rich text",format:"rich",source:"selection"},
   "fth-copy-html":{title:"Copy linked selection — Clean HTML",format:"html",source:"selection"},

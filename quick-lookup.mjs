@@ -14,14 +14,39 @@ export function normalizeLookupName(name, expand = false) {
   if(expand) value = value.replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue");
   return value.normalize("NFD").replace(/\p{M}/gu,"");
 }
-const keys = value => {
+export function singularizeToken(word) {
+  const w = String(word || "");
+  if (w.length < 4) return w;
+  if (/(?:ss|us|is|sh|ch)$/.test(w)) return w;
+  if (w.endsWith("ies") && w.length >= 5) return w.slice(0, -3) + "y";
+  if (w.endsWith("fishes")) return w.slice(0, -2);
+  if (/(?:ches|shes|xes|zes|sses)$/.test(w)) return w.slice(0, -2);
+  if (w.endsWith("s")) return w.slice(0, -1);
+  return w;
+}
+const punctToSpaces = value => rawKey(value).replace(/['’]s\b/g, "s").replace(/['’]/g, "").replace(/[-–—/,()]+/g, " ").replace(/\s+/g, " ").trim();
+const keys = (value, includeCommon = false) => {
   const folded=normalizeLookupName(value), expanded=normalizeLookupName(value,true);
   // Literature sometimes uses an expanded umlaut rather than the diacritic.
   // Keep the literal key first; folded matches always retain their provenance.
   const compact=expanded.replace(/([aou])e/g,"$1");
-  return [...new Set([folded,expanded,compact])];
+  const out=[folded,expanded,compact];
+  if(includeCommon){
+    const spaced=normalizeLookupName(punctToSpaces(value));
+    if(spaced)out.push(spaced);
+    if(/[-–—]/.test(String(value||""))){
+      const joined=normalizeLookupName(String(value)).replace(/[-–—]/g,"");
+      if(joined)out.push(joined);
+    }
+    const parts=(spaced||folded).split(/[\s.]+/).filter(Boolean);
+    if(parts.length){
+      const sing=parts.map(singularizeToken).join(" ");
+      if(sing&&sing!==folded)out.push(sing);
+    }
+  }
+  return [...new Set(out)];
 };
-const tokenized = value => value.split(/[\s.]+/).filter(Boolean);
+const tokenized = value => value.split(/[\s.'’\-–—]+/).filter(Boolean);
 const endingForms=latinEndingForms;
 export function fuzzyLimit(word) {return word.length<5?0:word.length<8?1:2;}
 // Bounded optimal-string-alignment Damerau-Levenshtein: a neighboring swap
@@ -50,7 +75,7 @@ export function selectionLookupText(value) {
 
 // The raw bundled rows are retained only while lookup is open. Additional
 // crosswalks are attached to small result records on demand.
-export function createLookupIndex(source, vernaculars = null) {
+export function createLookupIndex(source, vernaculars = null, aquariumAliases = null) {
   const taxa=source.taxa;
   const fields=source.references?.fields||[];
   const refRows=new Map((source.references?.rows||[]).map(row=>[row[0],row]));
@@ -62,12 +87,14 @@ export function createLookupIndex(source, vernaculars = null) {
   const acceptedIds=new Set(), historicalGenera=new Map();
   const exactList=key=>{const value=exactNames.get(key);return value===undefined?[]:typeof value==="number"?[value]:value;};
   const genusOf=id=>{for(let cursor=id;cursor>=0;cursor=rowParent(cursor))if(rowRank(cursor)==="genus")return cursor;return -1;};
-  function add(name,id,kind="synonym",known=""){
+  function add(name,id,kind="synonym",known="",priority=0){
     if(typeof name!=="string"||!taxa[id])return;
-    const lower=rawKey(name), variants=keys(name);
-    const exact=exactList(lower);if(!exact.some(i=>entries[i].id===id)){
+    const lower=rawKey(name), variants=keys(name,kind==="vernacular");
+    const exact=exactList(lower);
+    const existingIdx=exact.find(i=>entries[i].id===id);
+    if(existingIdx===undefined){
       const index=entries.length;
-      entries.push({name,id,kind,known,lower,variants:variants.length===1?variants[0]:variants});
+      entries.push({name,id,kind,known,priority:Number(priority)||0,lower,variants:variants.length===1?variants[0]:variants});
       exactNames.set(lower,exact.length?[...exact,index]:index);
       const indexed=new Set();
       for(const key of variants)for(const token of tokenized(key)){
@@ -77,6 +104,8 @@ export function createLookupIndex(source, vernaculars = null) {
         if(!words.has(token))words.set(token,[]);
         const ids=words.get(token);if(ids.at(-1)!==index)ids.push(index);
       }
+    }else if((Number(priority)||0)>(entries[existingIdx].priority||0)){
+      entries[existingIdx].priority=Number(priority)||0;
     }
   }
   taxa.forEach((_,id)=>{const name=rowName(id);add(name,id,"accepted");if(rowRank(id)==="genus"&&!(rowFlags(id)&1))acceptedIds.add(name);});
@@ -103,7 +132,10 @@ export function createLookupIndex(source, vernaculars = null) {
     if(ids.length===1&&!exactNames.has(rawKey(written)))add(written,ids[0],"reader_verified_combination");
   }
   for(const pair of vernaculars?.names||[]){
-    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular");
+    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular","",Number(pair[2])||0);
+  }
+  for(const pair of aquariumAliases?.names||[]){
+    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular","",Number(pair[2])||1);
   }
   acceptedIds.clear();historicalGenera.clear();
   const variantsOf=entry=>typeof entry.variants==="string"?[entry.variants]:entry.variants;
@@ -194,7 +226,7 @@ export function createLookupIndex(source, vernaculars = null) {
     const outer=q.match(/^\(\s*([\p{L}\p{M}-]+\s+[\p{L}\p{M}-]+)\s*\)$/u);if(outer)q=outer[1];
     const repeat=q.match(/^([\p{L}\p{M}-]+) ([\p{L}\p{M}-]+) \2$/u);if(repeat)q=repeat[1]+" "+repeat[2];
     const sub=q.match(/^([\p{L}\p{M}-]+)(\.)?\s*\(\s*([\p{L}\p{M}-]+)\s*\)\s+([\p{L}\p{M}-]+)(?:\s+\4)?$/u);
-    const qkeys=keys(q), usable=q.length>=3 && q.length<=100 && letter.test(q);
+    const qkeys=keys(q,true), usable=q.length>=3 && q.length<=100 && letter.test(q);
     const results=new Map(), exactMatches=new Set();
     function addMatch(i,info){
       const entry=entries[i], id=entry.id;
@@ -206,13 +238,16 @@ export function createLookupIndex(source, vernaculars = null) {
     }
     const mentionCount=id=>mentions.get(id)?.count||0;
     const limitedRecord=result=>q==="roloffia"&&rowName(result.id)==="Epiplatys";
+    const kindOrder=k=>k==="accepted"?0:k==="vernacular"?2:1;
     function compare(a,b){
       const literalExact=result=>result.tier<=2&&!result.normal;
-      return Number(limitedRecord(a))-Number(limitedRecord(b)) || Number(literalExact(b))-Number(literalExact(a)) || a.tier-b.tier || Number(Boolean(a.normal))-Number(Boolean(b.normal)) ||
+      return Number(limitedRecord(a))-Number(limitedRecord(b)) || Number(literalExact(b))-Number(literalExact(a)) || a.tier-b.tier ||
+        (a.kind==="vernacular"&&b.kind==="vernacular"?((b.priority||0)-(a.priority||0)||((a.name||"").length-(b.name||"").length)):0) ||
+        Number(Boolean(a.normal))-Number(Boolean(b.normal)) ||
         (a.distance??0)-(b.distance??0) || Number(Boolean(b.exactToken))-Number(Boolean(a.exactToken)) ||
         Number(Boolean(mentionCount(b.id)))-Number(Boolean(mentionCount(a.id))) ||
         Number(Boolean(rowFlags(a.id)&1))-Number(Boolean(rowFlags(b.id)&1)) ||
-        (a.kind==="accepted"?0:1)-(b.kind==="accepted"?0:1) ||
+        kindOrder(a.kind)-kindOrder(b.kind) ||
         sortNames.compare(rowName(a.id),rowName(b.id)) || a.id-b.id;
     }
     if(!q&&group!=null){
@@ -260,6 +295,14 @@ export function createLookupIndex(source, vernaculars = null) {
                 const entry=entries[i];
                 if(parts.length===2&&!variantsOf(entry).some(key=>{const t=tokenized(key);return t.length===2&&t[target]===candidate&&t[1-target].startsWith(parts[1-target]);}))continue;
                 addMatch(i,{tier:7,distance});
+              }
+            }
+            if(word.length>=5&&word.endsWith("ie")){
+              const yForm=word.slice(0,-2)+"y";
+              for(const i of words.get(yForm)||[]){
+                const entry=entries[i];
+                if(parts.length===2&&!variantsOf(entry).some(key=>{const t=tokenized(key);return t.length===2&&t[target]===yForm&&t[1-target].startsWith(parts[1-target]);}))continue;
+                addMatch(i,{tier:7,distance:1});
               }
             }
           }

@@ -21,6 +21,11 @@ def verify():
         v_bytes = (ROOT / vern["path"]).read_bytes()
         assert hashlib.sha256(v_bytes).hexdigest() == vern["sha256"]
         assert len(v_bytes) == vern["byte_count"]
+    aq = prov.get("aquarium_aliases")
+    if aq:
+        aq_bytes = (ROOT / aq["path"]).read_bytes()
+        assert hashlib.sha256(aq_bytes).hexdigest() == aq["sha256"]
+        assert len(aq_bytes) == aq["byte_count"]
     bm = prov.get("basinmap")
     if bm:
         bm_bytes = (ROOT / bm["path"]).read_bytes()
@@ -84,7 +89,7 @@ def package_files(production):
         if not p.is_file() or any(x.startswith(".") or x=="__pycache__" for x in rel.parts) or p.suffix in (".pyc",".zip"):
             continue
         # Never bundle an unreviewed user-imported data pack in either ZIP.
-        if rel.parts[0]=="data" and rel.as_posix() not in {"data/fish.json","data/vernacular.json","data/basinmap-species.json","data/source-creators.txt","data/reference-pack-demo.json","data/reference-pack-code-demo.json"}:
+        if rel.parts[0]=="data" and rel.as_posix() not in {"data/fish.json","data/vernacular.json","data/aquarium-aliases.json","data/basinmap-species.json","data/source-creators.txt","data/reference-pack-demo.json","data/reference-pack-code-demo.json"}:
             continue
         if production:
             if len(rel.parts)==1:

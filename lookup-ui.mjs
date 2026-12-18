@@ -40,15 +40,17 @@ export function linkedNamePayload(record,mentions) {
 }
 
 export function createQuickLookup(root,{context,storage=chrome.storage,packClient=createPackClient({storage}),load=async signal=>{
-  const [response,vernRes]=await Promise.all([
+  const [response,vernRes,aqRes]=await Promise.all([
     fetch(chrome.runtime.getURL("data/fish.json"),{signal}),
     fetch(chrome.runtime.getURL("data/vernacular.json"),{signal}).catch(()=>null),
+    fetch(chrome.runtime.getURL("data/aquarium-aliases.json"),{signal}).catch(()=>null),
   ]);
   if(!response.ok)throw new Error("Unable to load the bundled taxonomy.");
   const source=await response.json();
   const vernaculars=vernRes?.ok?await vernRes.json().catch(()=>null):null;
+  const aquariumAliases=aqRes?.ok?await aqRes.json().catch(()=>null):null;
   signal.throwIfAborted();
-  return createLookupIndex(source,vernaculars);
+  return createLookupIndex(source,vernaculars,aquariumAliases);
 },alwaysOn=false}={}) {
   const doc=root.ownerDocument;
   const toggle=root.querySelector("#lookup-enabled"),body=root.querySelector("#lookup-body");

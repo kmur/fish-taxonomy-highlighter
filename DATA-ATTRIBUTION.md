@@ -9,6 +9,7 @@ webpages and documents.
 |---|---|---|
 | Catalogue of Life | 2026-10-16 XR, ChecklistBank 316691; https://doi.org/10.48580/dgzlf | CC BY 4.0; fish names, synonyms, classification, identifiers and environment flags projected into a client-side index. Full source creators: [data/source-creators.txt](data/source-creators.txt). |
 | FishBase | ChecklistBank 1010, 2026-11-01; https://doi.org/10.48580/d37v | CC BY 4.0 per retained source metadata; accepted-name cross-references. No species profiles or photographs. |
+| Wikipedia contributors | List of freshwater aquarium fish species; https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species | CC BY-SA 4.0; freshwater aquarium common names in [data/aquarium-aliases.json](data/aquarium-aliases.json) paired with local Catalogue of Life taxa. |
 | IUCN | The IUCN Red List of Threatened Species, 2026-1; https://doi.org/10.15468/0qnb58 | CC BY 4.0 per retained GBIF-hosted checklist; assessment/taxon identifiers and global categories. No full assessments or distribution maps. |
 | iNaturalist | Taxonomy Darwin Core Archive, snapshot 2026-11-01; https://www.inaturalist.org/pages/developers | Retained EML describes factual taxonomy; matched taxon identifiers only. No blanket CC license asserted for the entire archive. |
 | GBIF | https://www.gbif.org/ | Reference links and user-requested strict name/lineage identifier lookup; no occurrence dataset redistributed. |

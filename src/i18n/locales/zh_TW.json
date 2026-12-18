@@ -1078,5 +1078,6 @@
   "Search selected name on BasinMap": "在 BasinMap 上搜尋選取名稱",
   "{n} on BasinMap": "{n} 個收錄於 BasinMap",
   "{n} threatened": "{n} 個受威脅物種",
-  "{n} invasive": "{n} 個入侵物種"
+  "{n} invasive": "{n} 個入侵物種",
+  "Look up selected fish name": "查詢選取的魚類名稱"
 }

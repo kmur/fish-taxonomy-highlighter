@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+"""Build data/aquarium-aliases.json from Wikipedia's List of freshwater aquarium
+fish species (CC BY-SA 4.0) plus curated aquarium & higher-rank group aliases.
+
+Resolves taxa strictly against data/fish.json without modifying data/fish.json.
+"""
+import argparse
+import hashlib
+import json
+import re
+import unicodedata
+import urllib.request
+from collections import defaultdict
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WIKI_TITLE = "List_of_freshwater_aquarium_fish_species"
+WIKI_API = (
+    "https://en.wikipedia.org/w/api.php"
+    f"?action=parse&page={WIKI_TITLE}&prop=text&format=json&redirects=1"
+)
+WIKI_URL = f"https://en.wikipedia.org/wiki/{WIKI_TITLE}"
+
+# Curated everyday aquarium trade & higher-rank group aliases (priority = 2).
+# Format: (scientific_name, expected_rank, common_label)
+CURATED_ALIASES = [
+    # Iconic aquarium species
+    ("Carassius auratus", "species", "Goldfish"),
+    ("Poecilia reticulata", "species", "Guppy"),
+    ("Poecilia wingei", "species", "Endler's livebearer"),
+    ("Betta splendens", "species", "Betta"),
+    ("Betta splendens", "species", "Siamese fighting fish"),
+    ("Paracheirodon innesi", "species", "Neon tetra"),
+    ("Paracheirodon axelrodi", "species", "Cardinal tetra"),
+    ("Paracheirodon simulans", "species", "Green neon tetra"),
+    ("Mikrogeophagus ramirezi", "species", "German blue ram"),
+    ("Mikrogeophagus ramirezi", "species", "Blue ram"),
+    ("Mikrogeophagus ramirezi", "species", "Ram cichlid"),
+    ("Mikrogeophagus altispinosus", "species", "Bolivian ram"),
+    ("Pelvicachromis pulcher", "species", "Kribensis"),
+    ("Pelvicachromis pulcher", "species", "Krib"),
+    ("Astronotus ocellatus", "species", "Oscar"),
+    ("Poecilia sphenops", "species", "Molly"),
+    ("Poecilia latipinna", "species", "Molly"),
+    ("Poecilia velifera", "species", "Molly"),
+    ("Poecilia latipinna", "species", "Sailfin molly"),
+    ("Xiphophorus maculatus", "species", "Platy"),
+    ("Xiphophorus variatus", "species", "Platy"),
+    ("Xiphophorus hellerii", "species", "Swordtail"),
+    ("Xiphophorus hellerii", "species", "Green swordtail"),
+    ("Ancistrus cirrhosus", "species", "Bristlenose pleco"),
+    ("Ancistrus", "genus", "Bristlenose"),
+    ("Ancistrus", "genus", "Bristlenose pleco"),
+    ("Trigonostigma heteromorpha", "species", "Harlequin rasbora"),
+    ("Epalzeorhynchos bicolor", "species", "Red-tailed shark"),
+    ("Epalzeorhynchos bicolor", "species", "Redtail shark"),
+    ("Pterophyllum scalare", "species", "Angelfish"),
+    ("Pterophyllum scalare", "species", "Freshwater angelfish"),
+    ("Danio rerio", "species", "Zebra danio"),
+    ("Danio rerio", "species", "Zebrafish"),
+    ("Puntigrus tetrazona", "species", "Tiger barb"),
+    ("Puntius titteya", "species", "Cherry barb"),
+    ("Pangio kuhlii", "species", "Kuhli loach"),
+    ("Trichogaster lalius", "species", "Dwarf gourami"),
+    ("Trichopodus leerii", "species", "Pearl gourami"),
+    ("Trichogaster chuna", "species", "Honey gourami"),
+    ("Macropodus opercularis", "species", "Paradise fish"),
+    ("Hemigrammus rhodostomus", "species", "Rummy-nose tetra"),
+    ("Petitella bleheri", "species", "Rummy-nose tetra"),
+    ("Gymnocorymbus ternetzi", "species", "Black skirt tetra"),
+    ("Hyphessobrycon flammeus", "species", "Flame tetra"),
+    ("Hyphessobrycon herbertaxelrodi", "species", "Black neon tetra"),
+    ("Pristella maxillaris", "species", "X-ray tetra"),
+    ("Hypancistrus zebra", "species", "Zebra pleco"),
+    ("Otocinclus vittatus", "species", "Otocinclus"),
+    ("Otocinclus", "genus", "Oto catfish"),
+    ("Chromobotia macracanthus", "species", "Clown loach"),
+    ("Balantiocheilos melanopterus", "species", "Bala shark"),
+    ("Crossocheilus oblongus", "species", "Siamese algae eater"),
+    ("Gyrinocheilus aymonieri", "species", "Chinese algae eater"),
+    ("Apistogramma cacatuoides", "species", "Cockatoo dwarf cichlid"),
+    ("Aphyosemion australe", "species", "Lyretail killifish"),
+    ("Aphyosemion australe", "species", "Cape Lopez lyretail"),
+    ("Fundulopanchax gardneri", "species", "Gardner's killifish"),
+    ("Fundulopanchax gardneri", "species", "Steel-blue killifish"),
+    ("Nothobranchius rachovii", "species", "Bluefin notho"),
+    ("Epiplatys annulatus", "species", "Clown killifish"),
+    ("Pachypanchax playfairii", "species", "Golden wonder killifish"),
+    ("Aplocheilus lineatus", "species", "Golden wonder killifish"),
+    ("Cyprinus carpio", "species", "Koi"),
+    ("Symphysodon aequifasciatus", "species", "Blue discus"),
+    ("Symphysodon discus", "species", "Heckel discus"),
+    ("Botia lohachata", "species", "Yo-yo loach"),
+    ("Corydoras panda", "species", "Panda cory"),
+    ("Corydoras paleatus", "species", "Peppered cory"),
+    ("Corydoras aeneus", "species", "Bronze cory"),
+    ("Corydoras pygmaeus", "species", "Pygmy cory"),
+    ("Corydoras sterbai", "species", "Sterba's cory"),
+    # Iconic reef aquarium species often looked up alongside hobby species
+    ("Amphiprion ocellaris", "species", "Ocellaris clownfish"),
+    ("Amphiprion percula", "species", "Clownfish"),
+    ("Paracanthurus hepatus", "species", "Regal blue tang"),
+    ("Zebrasoma flavescens", "species", "Yellow tang"),
+    # Higher-rank aquarium & fish groups
+    ("Amphiprion", "genus", "Clownfish"),
+    ("Corydoras", "genus", "Cory"),
+    ("Corydoras", "genus", "Corydoras"),
+    ("Symphysodon", "genus", "Discus"),
+    ("Pterophyllum", "genus", "Angelfish"),
+    ("Apistogramma", "genus", "Apisto"),
+    ("Betta", "genus", "Betta"),
+    ("Danio", "genus", "Danio"),
+    ("Rasbora", "genus", "Rasbora"),
+    ("Cyprinodontiformes", "order", "Killifish"),
+    ("Loricariidae", "family", "Pleco"),
+    ("Osphronemidae", "family", "Gourami"),
+    ("Melanotaeniidae", "family", "Rainbowfish"),
+    ("Cichlidae", "family", "Cichlid"),
+    ("Characidae", "family", "Tetra"),
+    ("Cobitidae", "family", "Loach"),
+    ("Tetraodontidae", "family", "Pufferfish"),
+    ("Syngnathidae", "family", "Seahorse"),
+]
+
+
+def norm(text):
+    return unicodedata.normalize("NFC", " ".join(str(text or "").split())).casefold()
+
+
+class WikiTableParser(HTMLParser):
+    """Extract (common_text, sci_italics, sci_text) rows from Wikipedia wikitables."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tables = []
+        self._table_depth = 0
+        self._in_tr = False
+        self._in_cell = False
+        self._cell_tag = ""
+        self._in_sup = 0
+        self._in_i = 0
+        self._row = []
+        self._spans = {}  # col_idx -> (remaining_rows, cell_data)
+        self._col_cursor = 0
+        self._cell_parts = []
+        self._italic_parts = []
+        self._italic_buf = []
+        self._cur_attrs = {}
+
+    def _consume_spans(self):
+        while self._col_cursor in self._spans:
+            rem, data = self._spans[self._col_cursor]
+            self._row.append(data)
+            if rem <= 1:
+                del self._spans[self._col_cursor]
+            else:
+                self._spans[self._col_cursor] = (rem - 1, data)
+            self._col_cursor += 1
+
+    def handle_starttag(self, tag, attrs):
+        attr_map = dict(attrs)
+        cls = attr_map.get("class", "")
+        if tag == "table":
+            if self._table_depth == 0 and "wikitable" in cls:
+                self._table_depth = 1
+                self.tables.append([])
+                self._spans.clear()
+            elif self._table_depth > 0:
+                self._table_depth += 1
+            return
+        if self._table_depth != 1:
+            return
+        if tag == "tr":
+            self._in_tr = True
+            self._row = []
+            self._col_cursor = 0
+        elif self._in_tr and tag in ("td", "th"):
+            self._consume_spans()
+            self._in_cell = True
+            self._cell_tag = tag
+            self._cur_attrs = attr_map
+            self._cell_parts = []
+            self._italic_parts = []
+            self._italic_buf = []
+            self._in_sup = 0
+            self._in_i = 0
+        elif self._in_cell:
+            if tag in ("sup",):
+                self._in_sup += 1
+            elif tag in ("br", "p", "div", "li"):
+                self._cell_parts.append("\n")
+            elif tag in ("i", "em"):
+                self._in_i += 1
+                self._italic_buf = []
+
+    def handle_endtag(self, tag):
+        if tag == "table" and self._table_depth > 0:
+            self._table_depth -= 1
+            return
+        if self._table_depth != 1:
+            return
+        if tag == "tr" and self._in_tr:
+            self._consume_spans()
+            if self._row:
+                self.tables[-1].append(self._row)
+            self._in_tr = False
+        elif self._in_cell and tag == self._cell_tag:
+            text = "".join(self._cell_parts).strip()
+            italics = [x.strip() for x in self._italic_parts if x.strip()]
+            cell = (self._cell_tag, text, italics)
+            try:
+                rowspan = max(1, int(self._cur_attrs.get("rowspan") or 1))
+            except ValueError:
+                rowspan = 1
+            try:
+                colspan = max(1, int(self._cur_attrs.get("colspan") or 1))
+            except ValueError:
+                colspan = 1
+            for offset in range(colspan):
+                self._row.append(cell)
+                if rowspan > 1:
+                    self._spans[self._col_cursor + offset] = (rowspan - 1, cell)
+            self._col_cursor += colspan
+            self._in_cell = False
+        elif self._in_cell:
+            if tag == "sup" and self._in_sup > 0:
+                self._in_sup -= 1
+            elif tag in ("p", "div", "li"):
+                self._cell_parts.append("\n")
+            elif tag in ("i", "em") and self._in_i > 0:
+                self._in_i -= 1
+                if self._in_i == 0:
+                    joined = " ".join("".join(self._italic_buf).split()).strip()
+                    if joined:
+                        self._italic_parts.append(joined)
+                    self._italic_buf = []
+
+    def handle_data(self, data):
+        if self._table_depth != 1 or not self._in_cell or self._in_sup > 0:
+            return
+        self._cell_parts.append(data)
+        if self._in_i > 0:
+            self._italic_buf.append(data)
+
+
+def split_common_names(raw_text):
+    out = []
+    # Split lines first, then commas/semicolons/slashes when clearly listing alternatives.
+    for line in str(raw_text or "").splitlines():
+        line = re.sub(r"\[[^\]]*\]", "", line).strip()
+        if not line:
+            continue
+        # Extract parenthetical alternative if short & non-explanatory (e.g. "Blue ram (German blue ram)")
+        # while stripping verbose explanations like "(often sold as ...)" later.
+        for chunk in re.split(r"[;,/]+", line):
+            item = " ".join(chunk.split()).strip(" -–—•·.")
+            if not item:
+                continue
+            item = re.sub(r"\s*\([^)]{0,60}\)\s*$", "", item).strip()
+            # Drop non-name filler phrases or measurement remnants
+            low = item.casefold()
+            if not re.search(r"[a-zA-Z]", item):
+                continue
+            if len(item) < 3 or len(item) > 70:
+                continue
+            if re.match(r"^(or|and|also|see|etc|unknown|none|n/?a)\b", low):
+                continue
+            if re.search(r"\b(cm|mm|inch|gallon|litre|liter|pH|°[CF])\b", item, re.I):
+                continue
+            out.append(item)
+    return out
+
+
+def extract_sci_candidates(italics, raw_text):
+    candidates = []
+    seen = set()
+    for chunk in list(italics) + [raw_text]:
+        clean = " ".join(re.sub(r"\[[^\]]*\]", "", str(chunk or "")).split()).strip()
+        if not clean:
+            continue
+        # Specific species binomials or trinomials
+        for m in re.finditer(r"\b([A-Z][a-z]{2,})(?:\s+\([A-Z][a-z]+\))?\s+([a-z][a-z-]{1,})\b", clean):
+            g, ep = m.group(1), m.group(2)
+            if ep in ("sp", "spp", "cf", "aff"):
+                val = (g, "genus")
+            else:
+                val = (f"{g} {ep}", "species")
+            if val not in seen:
+                seen.add(val)
+                candidates.append(val)
+        # Genus-only strings like "Ancistrus spp."
+        for m in re.finditer(r"\b([A-Z][a-z]{2,})\s+spp?\.?", clean):
+            val = (m.group(1), "genus")
+            if val not in seen:
+                seen.add(val)
+                candidates.append(val)
+    return candidates
+
+
+def fetch_wikipedia_html():
+    req = urllib.request.Request(
+        WIKI_API,
+        headers={"User-Agent": "FishTaxonomyHighlighter/1.2.0 (https://github.com/kmur/fish-taxonomy-highlighter)"},
+    )
+    payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
+    return payload["parse"]["text"]["*"]
+
+
+def build_aquarium_aliases(html, out_path):
+    fish = json.loads((ROOT / "data/fish.json").read_text(encoding="utf-8"))
+    taxa = fish["taxa"]
+
+    by_rank_name = defaultdict(list)
+    by_alias_name = defaultdict(list)
+    for i, row in enumerate(taxa):
+        if row.get("flags", 0) & 1:
+            continue
+        r = row.get("rank")
+        n = norm(row.get("accepted_name"))
+        if n:
+            by_rank_name[(r, n)].append(i)
+    for alias, tid, *_ in fish.get("aliases", []):
+        if tid < len(taxa) and not (taxa[tid].get("flags", 0) & 1):
+            r = taxa[tid].get("rank")
+            by_alias_name[(r, norm(alias))].append(tid)
+
+    def resolve(name, expected_rank=None):
+        key = norm(name)
+        ranks_to_try = [expected_rank] if expected_rank else ["species", "genus", "family", "order"]
+        for r in ranks_to_try:
+            hits = by_rank_name.get((r, key), [])
+            if len(hits) == 1:
+                return hits[0]
+            if len(hits) > 1:
+                return hits[0]
+        for r in ranks_to_try:
+            hits = by_alias_name.get((r, key), [])
+            if len(hits) >= 1:
+                return hits[0]
+        return None
+
+    parser = WikiTableParser()
+    parser.feed(html)
+
+    merged = {}  # (tid, lower_label) -> [tid, label, priority]
+    wiki_rows = 0
+    wiki_resolved = 0
+
+    for table in parser.tables:
+        if len(table) < 2:
+            continue
+        for row in table[1:]:
+            if len(row) < 2 or row[0][0] != "td" or row[1][0] != "td":
+                continue
+            wiki_rows += 1
+            commons = split_common_names(row[0][1])
+            scis = extract_sci_candidates(row[1][2], row[1][1])
+            if not commons or not scis:
+                continue
+            resolved_ids = []
+            for sci_name, expected_rank in scis:
+                tid = resolve(sci_name, expected_rank)
+                if tid is not None and tid not in resolved_ids:
+                    resolved_ids.append(tid)
+            if not resolved_ids:
+                continue
+            wiki_resolved += 1
+            for tid in resolved_ids:
+                for label in commons:
+                    k = (tid, norm(label))
+                    if k not in merged or merged[k][2] < 1:
+                        merged[k] = [tid, label, 1]
+
+    missing_curated = []
+    for sci_name, expected_rank, label in CURATED_ALIASES:
+        tid = resolve(sci_name, expected_rank)
+        if tid is None:
+            missing_curated.append((sci_name, expected_rank, label))
+            continue
+        k = (tid, norm(label))
+        merged[k] = [tid, label, 2]
+
+    if missing_curated:
+        raise RuntimeError(f"Curated aliases failed to resolve: {missing_curated}")
+
+    names = sorted(merged.values(), key=lambda x: (-x[2], x[0], x[1].casefold(), x[1]))
+    taxa_covered = len({row[0] for row in names})
+    payload = {
+        "schema": 1,
+        "source": "Wikipedia: List of freshwater aquarium fish species + curated aquarium aliases",
+        "wikipedia_url": WIKI_URL,
+        "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "license": "CC-BY-SA-4.0",
+        "names": names,
+    }
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    Path(out_path).write_bytes(encoded)
+    return {
+        "path": str(Path(out_path).relative_to(ROOT)),
+        "sha256": hashlib.sha256(encoded).hexdigest(),
+        "byte_count": len(encoded),
+        "entry_count": len(names),
+        "taxon_count": taxa_covered,
+        "wiki_rows": wiki_rows,
+        "wiki_resolved": wiki_resolved,
+        "retrieved_at": payload["retrieved_at"],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default=str(ROOT / "data/aquarium-aliases.json"))
+    args = parser.parse_args()
+    html = fetch_wikipedia_html()
+    stats = build_aquarium_aliases(html, args.out)
+    print(json.dumps(stats, indent=2))
+
+
+if __name__ == "__main__":
+    main()
