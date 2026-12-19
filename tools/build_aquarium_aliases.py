@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Build data/aquarium-aliases.json from Wikipedia's List of freshwater aquarium
-fish species (CC BY-SA 4.0) plus curated aquarium & higher-rank group aliases.
+"""Build data/aquarium-aliases.json from Wikipedia's freshwater & marine
+aquarium fish species lists (CC BY-SA 4.0) plus curated aquarium & group aliases.
 
 Resolves taxa strictly against data/fish.json without modifying data/fish.json.
 """
@@ -16,12 +16,18 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WIKI_TITLE = "List_of_freshwater_aquarium_fish_species"
-WIKI_API = (
-    "https://en.wikipedia.org/w/api.php"
-    f"?action=parse&page={WIKI_TITLE}&prop=text&format=json&redirects=1"
-)
-WIKI_URL = f"https://en.wikipedia.org/wiki/{WIKI_TITLE}"
+WIKI_PAGES = [
+    ("List_of_freshwater_aquarium_fish_species", "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species"),
+    ("List_of_marine_aquarium_fish_species", "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species"),
+]
+WIKI_URL = "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species"
+
+
+def wiki_api_url(title):
+    return (
+        "https://en.wikipedia.org/w/api.php"
+        f"?action=parse&page={title}&prop=text&format=json&redirects=1"
+    )
 
 # Curated everyday aquarium trade & higher-rank group aliases (priority = 2).
 # Format: (scientific_name, expected_rank, common_label)
@@ -161,9 +167,8 @@ class WikiTableParser(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attr_map = dict(attrs)
-        cls = attr_map.get("class", "")
         if tag == "table":
-            if self._table_depth == 0 and "wikitable" in cls:
+            if self._table_depth == 0:
                 self._table_depth = 1
                 self.tables.append([])
                 self._spans.clear()
@@ -299,16 +304,25 @@ def extract_sci_candidates(italics, raw_text):
     return candidates
 
 
-def fetch_wikipedia_html():
+def fetch_wikipedia_html(title):
     req = urllib.request.Request(
-        WIKI_API,
+        wiki_api_url(title),
         headers={"User-Agent": "FishTaxonomyHighlighter/1.2.0 (https://github.com/kmur/fish-taxonomy-highlighter)"},
     )
     payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
     return payload["parse"]["text"]["*"]
 
 
-def build_aquarium_aliases(html, out_path):
+def find_columns(header_row):
+    headers = [" ".join(cell[1].split()).casefold() for cell in header_row]
+    common_idx = next((i for i, h in enumerate(headers) if "common name" in h), None)
+    sci_idx = next((i for i, h in enumerate(headers) if "scientific name" in h or h == "taxonomy"), None)
+    return common_idx, sci_idx
+
+
+def build_aquarium_aliases(html_list, out_path):
+    if isinstance(html_list, str):
+        html_list = [html_list]
     fish = json.loads((ROOT / "data/fish.json").read_text(encoding="utf-8"))
     taxa = fish["taxa"]
 
@@ -331,9 +345,7 @@ def build_aquarium_aliases(html, out_path):
         ranks_to_try = [expected_rank] if expected_rank else ["species", "genus", "family", "order"]
         for r in ranks_to_try:
             hits = by_rank_name.get((r, key), [])
-            if len(hits) == 1:
-                return hits[0]
-            if len(hits) > 1:
+            if len(hits) >= 1:
                 return hits[0]
         for r in ranks_to_try:
             hits = by_alias_name.get((r, key), [])
@@ -341,37 +353,41 @@ def build_aquarium_aliases(html, out_path):
                 return hits[0]
         return None
 
-    parser = WikiTableParser()
-    parser.feed(html)
-
     merged = {}  # (tid, lower_label) -> [tid, label, priority]
     wiki_rows = 0
     wiki_resolved = 0
 
-    for table in parser.tables:
-        if len(table) < 2:
-            continue
-        for row in table[1:]:
-            if len(row) < 2 or row[0][0] != "td" or row[1][0] != "td":
+    for html in html_list:
+        parser = WikiTableParser()
+        parser.feed(html)
+        for table in parser.tables:
+            if len(table) < 2:
                 continue
-            wiki_rows += 1
-            commons = split_common_names(row[0][1])
-            scis = extract_sci_candidates(row[1][2], row[1][1])
-            if not commons or not scis:
+            common_idx, sci_idx = find_columns(table[0])
+            if common_idx is None or sci_idx is None:
                 continue
-            resolved_ids = []
-            for sci_name, expected_rank in scis:
-                tid = resolve(sci_name, expected_rank)
-                if tid is not None and tid not in resolved_ids:
-                    resolved_ids.append(tid)
-            if not resolved_ids:
-                continue
-            wiki_resolved += 1
-            for tid in resolved_ids:
-                for label in commons:
-                    k = (tid, norm(label))
-                    if k not in merged or merged[k][2] < 1:
-                        merged[k] = [tid, label, 1]
+            need_col = max(common_idx, sci_idx)
+            for row in table[1:]:
+                if len(row) <= need_col or row[common_idx][0] != "td" or row[sci_idx][0] != "td":
+                    continue
+                wiki_rows += 1
+                commons = split_common_names(row[common_idx][1])
+                scis = extract_sci_candidates(row[sci_idx][2], row[sci_idx][1])
+                if not commons or not scis:
+                    continue
+                resolved_ids = []
+                for sci_name, expected_rank in scis:
+                    tid = resolve(sci_name, expected_rank)
+                    if tid is not None and tid not in resolved_ids:
+                        resolved_ids.append(tid)
+                if not resolved_ids:
+                    continue
+                wiki_resolved += 1
+                for tid in resolved_ids:
+                    for label in commons:
+                        k = (tid, norm(label))
+                        if k not in merged or merged[k][2] < 1:
+                            merged[k] = [tid, label, 1]
 
     missing_curated = []
     for sci_name, expected_rank, label in CURATED_ALIASES:
@@ -389,7 +405,8 @@ def build_aquarium_aliases(html, out_path):
     taxa_covered = len({row[0] for row in names})
     payload = {
         "schema": 1,
-        "source": "Wikipedia: List of freshwater aquarium fish species + curated aquarium aliases",
+        "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated aquarium aliases",
+        "wikipedia_urls": [url for _, url in WIKI_PAGES],
         "wikipedia_url": WIKI_URL,
         "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "license": "CC-BY-SA-4.0",
@@ -413,8 +430,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "data/aquarium-aliases.json"))
     args = parser.parse_args()
-    html = fetch_wikipedia_html()
-    stats = build_aquarium_aliases(html, args.out)
+    html_list = [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
+    stats = build_aquarium_aliases(html_list, args.out)
     print(json.dumps(stats, indent=2))
 
 

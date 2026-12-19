@@ -246,6 +246,11 @@ without uninstalling the pack. Future packs use the same mechanism.
 - **GRIIS introduced & climate/habitat snippets:** Surface GRIIS introduced indicators and compact habitat/climate range snippets on hover and Side Panel cards once added to `species-maps.json`.
 - **Large multi-species links (`#species=` hash):** Support `basinmap.org`'s upcoming `#species=` multi-map hash (up to ~200 species) beyond the current 40-key query cap.
 
+## Future common-name & lookup ideas (post-v1.2.0)
+
+- **Opt-in in-page multi-word common-name highlighting:** Add an off-by-default toggle under **Controls → Matching options** restricted strictly to unambiguous multi-word common names (e.g., *neon tetra*, *german blue ram*, *red-tailed shark*), styled with a subtle distinct common-name underline/pill so 1-word hobby names (`oscar`, `molly`, `ram`, `bass`) never create webpage false positives.
+- **Multilingual vernaculars in Quick Lookup:** Index localized FishBase and Catalogue of Life common names (ES, FR, DE, PT, ZH, RU) tied to the user's selected extension UI language.
+
 ## Scope boundaries
 
 Preserve the bundled core taxonomy and previously supported behavior.

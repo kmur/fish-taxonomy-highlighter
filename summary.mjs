@@ -83,18 +83,27 @@ export function createSummary(root, callbacks) {
   let reviewLoadToken = 0;
   let bookmarksMap = {};
   const vernacularById = new Map();
+  const vernacularSearchById = new Map();
   if (typeof globalThis.chrome?.runtime?.getURL === "function" && typeof globalThis.fetch === "function") {
-    void fetch(globalThis.chrome.runtime.getURL("data/vernacular.json"))
-      .then(r => (r?.ok ? r.json() : null))
-      .then(data => {
-        for (const pair of data?.names || []) {
-          if (Array.isArray(pair) && typeof pair[0] === "number" && typeof pair[1] === "string" && !vernacularById.has(pair[0])) {
-            vernacularById.set(pair[0], pair[1]);
-          }
-        }
-        if (vernacularById.size && current.hits?.length) render(current, currentFocus);
-      })
-      .catch(() => {});
+    const ingestVernacular = (data) => {
+      for (const pair of data?.names || []) {
+        if (!Array.isArray(pair) || typeof pair[0] !== "number" || typeof pair[1] !== "string") continue;
+        const id = pair[0], label = pair[1];
+        if (!vernacularById.has(id)) vernacularById.set(id, label);
+        const low = label.toLocaleLowerCase();
+        const spaced = /[-–—]/.test(low) ? low.replace(/[-–—]/g, " ") : "";
+        const prev = vernacularSearchById.get(id);
+        vernacularSearchById.set(id, prev ? (spaced ? prev + "\n" + low + "\n" + spaced : prev + "\n" + low) : (spaced ? low + "\n" + spaced : low));
+      }
+    };
+    void Promise.all([
+      fetch(globalThis.chrome.runtime.getURL("data/aquarium-aliases.json")).then(r => (r?.ok ? r.json() : null)).catch(() => null),
+      fetch(globalThis.chrome.runtime.getURL("data/vernacular.json")).then(r => (r?.ok ? r.json() : null)).catch(() => null),
+    ]).then(([aquariumData, vernData]) => {
+      ingestVernacular(aquariumData);
+      ingestVernacular(vernData);
+      if (vernacularById.size && current.hits?.length) render(current, currentFocus);
+    }).catch(() => {});
   }
   if (globalThis.chrome?.storage?.local) {
     void loadBookmarks(globalThis.chrome).then(bm => {
@@ -242,7 +251,11 @@ export function createSummary(root, callbacks) {
   const packAllowed=hit=>!packFilter||confirmedPackHit(hit,current.records,packIndex,packFilter);
   const basinMapAllowed=hit=>basinMapFilter==="all"||!basinMapState.enabled||!basinMapState.doc||(!hit.uncertain&&hit.ids?.some(id=>matchesBasinMapFilter(basinMapState.doc,current.records[id],basinMapFilter)));
   const baseVisibleHits=()=>scopedHits().filter(hit=>isVisibleHit(hit,currentFilter,current.records));
-  const matchesQuery=hit=>!query||hit.written.toLocaleLowerCase().includes(query)||hit.ids.some(id=>current.records[id]?.lineage.some(node=>node.name.toLocaleLowerCase().includes(query)));
+  const matchesCommon=id=>{
+    const text=vernacularSearchById.get(id);
+    return Boolean(text&&text.includes(query));
+  };
+  const matchesQuery=hit=>!query||hit.written.toLocaleLowerCase().includes(query)||hit.ids.some(id=>matchesCommon(id)||current.records[id]?.lineage.some(node=>node.name.toLocaleLowerCase().includes(query)||matchesCommon(node.id)));
   const searchedHits=()=>baseVisibleHits().filter(hit=>packAllowed(hit)&&basinMapAllowed(hit)&&matchesQuery(hit));
   function updatePackControls(){
     packControls.replaceChildren();packControls.hidden=!packIndex.packs.length;packBox.hidden=!packIndex.packs.length;packNote.hidden=!packFilter;
@@ -588,8 +601,7 @@ export function createSummary(root, callbacks) {
     const visibleHits = baseVisibleHits().filter(packAllowed);
     const summary = summarize(visibleHits, current.records || {});
     const tree = buildTree(summary.species);
-    const matchingHits = (query ? visibleHits.filter(hit => hit.written.toLocaleLowerCase().includes(query) ||
-      hit.ids.some(id => current.records[id]?.lineage.some(item => item.name.toLocaleLowerCase().includes(query)))) : visibleHits).filter(basinMapAllowed);
+    const matchingHits = (query ? visibleHits.filter(matchesQuery) : visibleHits).filter(basinMapAllowed);
     const displayed = summarize(matchingHits, current.records || {});
     const displayedTree = buildTree(displayed.species);
     const fragment = document.createDocumentFragment();

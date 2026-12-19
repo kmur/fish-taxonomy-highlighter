@@ -224,13 +224,16 @@
   },
   "aquarium_aliases": {
     "path": "data/aquarium-aliases.json",
-    "sha256": "c685429fc7a1ef5dbe636fa74a7afa748bdfd31888bdbd101d7ca39147aab1d0",
-    "byte_count": 24446,
-    "entry_count": 856,
-    "taxon_count": 724,
-    "source": "Wikipedia: List of freshwater aquarium fish species + curated aquarium aliases",
-    "url": "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species",
-    "retrieved_at": "2026-12-18T22:18:50Z",
+    "sha256": "daec71c34dbcadf375c992f0c3db2be9ae8c6b214870573aa36e947685cd93e5",
+    "byte_count": 43576,
+    "entry_count": 1486,
+    "taxon_count": 1332,
+    "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated aquarium aliases",
+    "urls": [
+      "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species",
+      "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species"
+    ],
+    "retrieved_at": "2026-12-18T23:53:36Z",
     "license": "CC-BY-SA-4.0"
   },
   "basinmap": {
