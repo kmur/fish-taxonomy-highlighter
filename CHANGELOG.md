@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fewer names under Needs review:** a species name that is accepted today (*Leporinus desmotes*, *Pimelodus maculatus*) is matched even when the Catalogue of Life also lists it as a synonym of another species (308 names). The hover card, side panel and exports say "Also listed as a synonym of …". Names with two accepted records (*Salmo trutta*), synonyms shared by several species, and provisional or extinct names still go to review.
+- **Names split across pages and columns:** the PDF reader finds *Oxydoras niger* when "Oxy-" ends one page and "doras niger" follows the running head of the next (`pdf-breaks.mjs`). Only names that match without review are joined; web pages are not affected.
+
 ## 1.2.0 — 2026-12-13 (BasinMap biogeography, multi-species bridge, Quick tour & citations)
 
 - **BasinMap biogeography (`settings.html`, `basinmap-bridge.js`, `data/basinmap-species.json`):** Enabled by default using a bundled offline snapshot (`3,349` species across `5` CoL XR maps from `https://data.basinmap.org/releases/species-maps.json`, toggleable in **Settings**), plus opt-in daily sync using the existing `optional_host_permissions` (`https://data.basinmap.org/*`) without adding required manifest permissions.

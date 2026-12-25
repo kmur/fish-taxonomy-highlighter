@@ -504,6 +504,8 @@
   "Spelling variant of {name}": "{name} 的拼写变体",
   "Possible spelling variant of {name}": "{name} 的可能拼写变体",
   "Also known as {name}": "也称为 {name}",
+  "Also listed as a synonym of {name}": "也被列为 {name} 的异名",
+  "Name split across a page or column break": "名称被分页或分栏断开",
   "Line break rejoined: {name}": "已合并断行：{name}",
   "Accepted species": "接受种名",
   "Accepted genus": "接受属名",

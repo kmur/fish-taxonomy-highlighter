@@ -23,7 +23,8 @@ test("the page title seeds the genus for abbreviations; batches carry genera for
   assert.equal(show(matcher.scanBlocks(["Anablepsoides"],{},{pageTitle:"Fish of Brazil"}))[0][0],"Anablepsoides=Anablepsoides");
 });
 test("AquaBid-style titles: capitalised synonym epithet, bare initial, ALL CAPS become review candidates",()=>{
-  assert.deepEqual(show(matcher.scanBlocks(["Nothobranchius Eggersi Blue (30 +5 Bonus Eggs)"]))[0],["Nothobranchius Eggersi=Nothobranchius eggersi/Nothobranchius nikiforovi ?"]);
+  assert.deepEqual(show(matcher.scanBlocks(["Nothobranchius Eggersi Blue (30 +5 Bonus Eggs)"]))[0],["Nothobranchius Eggersi=Nothobranchius eggersi"]);
+  assert.deepEqual(show(matcher.scanBlocks(["Fundulus Zebra pair"]))[0],["Fundulus Zebra=Fundulus heteroclitus/Fundulus zebrinus ?"]);
   const f=matcher.scanBlocks(["F. gardneri p82"]);
   assert.deepEqual(show(f)[0],["F. gardneri=Fundulopanchax gardneri ?"]);assert.equal(f.results[0][0].review_reason,"Genus not named on the page");
   assert.deepEqual(show(matcher.scanBlocks(["A. australe pair"]))[0],[],"an initial that fits several genera is not guessed");
@@ -62,7 +63,7 @@ function pageFixture(html,display){
   return {dom,doc,send,ready,highlights,sent};
 }
 test("webpage underline style: names underlined by kind, no visible badges",{skip:!JSDOM},async()=>{
-  const f=pageFixture("<p>Aphyosemion australe and Nothobranchius Eggersi and the genus Epiplatys.</p>",{linkStyle:"underline"});
+  const f=pageFixture("<p>Aphyosemion australe and Fundulus Zebra and the genus Epiplatys.</p>",{linkStyle:"underline"});
   try{
     await f.send({type:"scan-page"});await f.ready();
     assert.ok([...f.doc.querySelectorAll("[data-fth-managed-badge]")].every(b=>b.hidden),"badges hidden");

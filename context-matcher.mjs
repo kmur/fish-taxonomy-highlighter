@@ -73,7 +73,7 @@ const listGap = gap => /^(?:\s|[,;:/()\-–—]|\b(?:and|or|et)\b|\b[0-9]{2,4}(?
 const quotedToken = (text, ranges, token) => ranges.some(r => r.start<token.start && r.end>token.end &&
   text.slice(r.start+1,r.end-1).trim()===token.word);
 
-export function createContextScanner({index,names,aliasStatuses,formerGenera,reviewedSpellings=new Map()}) {
+export function createContextScanner({index,names,aliasStatuses,formerGenera,reviewedSpellings=new Map(),alsoSynonymOf=new Map()}) {
   const genera = new Set();
   for (const [name,ids] of names) {
     if (ids.some(id=>index.taxa[id][1]===2)) genera.add(name);
@@ -287,9 +287,10 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         if(candidate!==index.taxa[ids[0]][0]&&find(candidate,3).includes(ids[0]))historical=candidate;
       }
       const quoted=ranges.some(r=>r.start<end&&r.end>start);
+      const others=ids.length===1&&inferred===index.taxa[ids[0]][0]?alsoSynonymOf.get(inferred):undefined;
       hits.push({start,end,written,ids,form,uncertain:Boolean(details.review||ids.length>1||ids.some(id=>index.taxa[id][3]&1)),
         alias_status:alias,...(spelling?{spelling_variant:spelling}:{}),...(historical?{historical_combination:historical}:{}),...(details.context_genus?{context_genus:details.context_genus}:{}),
-        ...(inferred?{inferred_name:inferred}:{}),...(quoted?{quoted:true}:{}),
+        ...(inferred?{inferred_name:inferred}:{}),...(quoted?{quoted:true}:{}),...(others?{also_synonym_of:others}:{}),
         ...(details.reason?{review_reason:details.reason}:{}),...(details.method?{match_method:details.method}:{}),...(details.author_tentative?{author_tentative:true}:{})});
     }
     for(let i=0;i<tokens.length;i++) {

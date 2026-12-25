@@ -1,4 +1,5 @@
 import {scanWithPdfHyphens} from "./pdf-hyphens.mjs";
+import {lineTails,nameAcrossBreak} from "./pdf-breaks.mjs";
 import {REVIEWED_SPELLINGS,REVIEWED_COMBINATIONS} from "./spelling-variants.mjs";
 import {createContextScanner} from "./context-matcher.mjs";
 import {EXTRA_FILTERS, referenceMatches, environmentText} from "./reference-filters.mjs";
@@ -52,6 +53,21 @@ export function createMatcher(source) {
   }
   index.taxa.forEach((row, id) => insert(row[0], id));
   index.aliases.forEach(([name, id]) => insert(name, id));
+  // A species name that is accepted today means that species, even when the
+  // same name is also listed as a synonym of others (often a misapplied name:
+  // "Leporinus desmotes" under L. fasciatus). Two accepted records of one name, and
+  // provisional or extinct ones, stay for review. The match keeps a note of
+  // the other species, since an older text may mean one of them.
+  const alsoSynonymOf = new Map();
+  for (const [name, ids] of names) {
+    if (ids.length < 2) continue;
+    const accepted = ids.filter(id => index.taxa[id][0] === name && index.taxa[id][1] === 3);
+    if (accepted.length === 1 && !(index.taxa[accepted[0]][3] & 3)) {
+      const others = ids.filter(id => id !== accepted[0] && index.taxa[id][1] === 3).map(id => index.taxa[id][0]);
+      if (others.length) alsoSynonymOf.set(name, others.sort());
+      names.set(name, accepted);
+    }
+  }
 
   const reviewedSpellings=new Map();
   for(const [written,known] of REVIEWED_SPELLINGS){
@@ -95,7 +111,7 @@ export function createMatcher(source) {
     }
   }
 
-  const scanner = createContextScanner({index,names,aliasStatuses,formerGenera,reviewedSpellings});
+  const scanner = createContextScanner({index,names,aliasStatuses,formerGenera,reviewedSpellings,alsoSynonymOf});
   function scan(text, options, context) {
     return scanner.scan(text,options,context).hits;
   }
@@ -105,11 +121,17 @@ export function createMatcher(source) {
     let next = context;
     // Genera named so far on the page, most recent last (see context-matcher).
     const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-12);
+    const acrossBreaks=Boolean(options?.pdfMode);
+    let tails=acrossBreaks&&Array.isArray(context?.tails)?context.tails.filter(t=>typeof t?.line==="string"&&Array.isArray(t.genera)):[];
     const results = blocks.map((text,i) => {
       const base=hints[i] || (options?.sequence ? next : context);
       const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice()};
       const result=Array.isArray(pdfHyphens[i])?scanWithPdfHyphens(scanner,text,options,incoming,pdfHyphens[i]):scanner.scan(text,options,incoming);
       next = result.context;
+      if (acrossBreaks && tails.length) {
+        const hit=nameAcrossBreak((joined,near)=>scanner.scan(joined,options,near).hits,tails,text,result.hits,id=>index.taxa[id][1]===3);
+        if (hit) result.hits=[...result.hits,hit].sort((a,b)=>a.start-b.start);
+      }
       for (const hit of result.hits) {
         for (const id of hit.ids) {
           if (records[id]) continue;
@@ -126,9 +148,11 @@ export function createMatcher(source) {
         for (const g of genera) if (/^\p{Lu}\p{Ll}{2,}$/u.test(g)) { const at = pageGenera.indexOf(g); if (at >= 0) pageGenera.splice(at, 1); pageGenera.push(g); }
         if (pageGenera.length > 12) pageGenera.splice(0, pageGenera.length - 12);
       }
+      // The body can end a block or two before the footer or a side caption.
+      if (acrossBreaks) tails=[...(i?tails:[]),...lineTails(text,pageGenera)].slice(-8);
       return result.hits;
     });
-    return {results, records, context:next, pageGenera};
+    return {results, records, context:acrossBreaks?{...next,tails}:next, pageGenera};
   }
   function groupOptions(rank) {
     if (Object.hasOwn(EXTRA_FILTERS,rank)) return EXTRA_FILTERS[rank];
