@@ -131,9 +131,9 @@ test("codes on AKA records not yet linked to CoL confirm by epithet",()=>{
 });
 
 test("a code beside a name with several candidate species is shown and left for the user to choose",()=>{
-  const text="ELO = Nothobranchius (N.) elongatus";
+  const text="ELO = Fundulus zebra";
   const {r,hits}=scan(text);
-  assert.ok(hits[0].uncertain&&hits[0].ids.length>1,"Scheel's N. elongatus has several candidates");
+  assert.ok(hits[0].uncertain&&hits[0].ids.length>1,"Fundulus zebra is a synonym of two species");
   const sylv=hits[0].ids.map(id=>r.records[id]).find(x=>x.col_id);
   const multi=validateReferencePack({...demo,schema_version:2,pack_id:"aka-kmi-local-review",reference_origin:"https://aka.org",title:"Synthetic AKA multi",
     record_count:1,records:[rec("T-ELO",sylv.col_id,sylv.name,["ELO"])]},source);

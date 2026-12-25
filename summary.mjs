@@ -396,6 +396,9 @@ export function createSummary(root, callbacks) {
     if(spellings.length)detail.append(make("div","written match-method","Spelling variant of "+spellings.join(" · ")));
     const historic=[...new Set(entry.hits.map(hit=>hit.historical_combination).filter(Boolean))];
     if(historic.length)detail.append(make("div","written match-method","Also known as "+historic.join(" · ")));
+    const others=[...new Set(entry.hits.flatMap(hit=>hit.also_synonym_of||[]))];
+    if(others.length)detail.append(make("div","written match-method","Also listed as a synonym of "+others.join(" · ")));
+    if(entry.hits.some(hit=>hit.across_break))detail.append(make("div","written match-method","Name split across a page or column break"));
     if(entry.hits.some(hit=>hit.rejoined_line_break))detail.append(make("div","written match-method","Includes rejoined line break"));
     if(entry.hits.some(hit=>hit.quoted))detail.append(make("div","written match-method","Includes quoted name"));
     if (callbacks.pageViews && view !== "page") {

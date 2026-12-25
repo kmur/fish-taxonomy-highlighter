@@ -504,6 +504,8 @@
   "Spelling variant of {name}": "Вариант написания {name}",
   "Possible spelling variant of {name}": "Возможный вариант написания {name}",
   "Also known as {name}": "Также известно как {name}",
+  "Also listed as a synonym of {name}": "Также указано как синоним {name}",
+  "Name split across a page or column break": "Название разделено границей страницы или колонки",
   "Line break rejoined: {name}": "Объединённый перенос: {name}",
   "Accepted species": "Принятый вид",
   "Accepted genus": "Принятый род",

@@ -37,6 +37,8 @@
       entry.names.add(cleanText(hit.written)||record.name);
       if(hit.spelling_variant)entry.notes.add("Spelling variant of "+hit.spelling_variant);
       if(hit.historical_combination)entry.notes.add("Also known as "+hit.historical_combination);
+      if(hit.also_synonym_of?.length)entry.notes.add("Also listed as a synonym of "+hit.also_synonym_of.join(", "));
+      if(hit.across_break)entry.notes.add("Name split across a page or column break");
       if(hit.rejoined_line_break)entry.notes.add("Line-break rejoined");
       if(hit.context_genus)entry.notes.add("Genus context: "+hit.context_genus);
       if(hit.page)entry.pages.add(hit.page);

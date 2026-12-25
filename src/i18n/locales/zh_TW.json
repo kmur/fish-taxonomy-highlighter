@@ -78,6 +78,8 @@
   "Review required": "需要查核",
   "Waiting for this page…": "正在等待此頁…",
   "Also known as {name}": "也稱為 {name}",
+  "Also listed as a synonym of {name}": "也被列為 {name} 的異名",
+  "Name split across a page or column break": "名稱被分頁或分欄斷開",
   "Parenthesized subgenus: {name}": "括號內亞屬：{name}",
   "Alternative": "替代名",
   "Accepted names": "接受名",

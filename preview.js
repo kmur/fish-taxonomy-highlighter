@@ -423,6 +423,8 @@
         if(hit.alias_status==="reader_verified_combination")fragment.append(element("div","written","Reader-verified historical combination"));
         if(hit.spelling_variant)fragment.append(element("div","written","Spelling variant of "+hit.spelling_variant));
         if(hit.historical_combination)fragment.append(element("div","written","Also known as "+hit.historical_combination));
+        if(hit.also_synonym_of?.length)fragment.append(element("div","written","Also listed as a synonym of "+hit.also_synonym_of.join(" · ")));
+        if(hit.across_break)fragment.append(element("div","written","Name split across a page or column break"));
         if(hit.rejoined_line_break)fragment.append(element("div","written","Line break rejoined: "+hit.source_written));
         if (hit.quoted) fragment.append(element("div", "written", "Quoted name"));
         const lineage = first.lineage.filter(taxon => taxon.id !== first.id).map(taxon => taxon.name);
