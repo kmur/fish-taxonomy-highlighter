@@ -238,12 +238,12 @@
   },
   "basinmap": {
     "path": "data/basinmap-species.json",
-    "sha256": "a9d47dfad7de88eb3fe31a2c0a4df4f35a7a406d5cb99eb7162476f05d2c81f0",
-    "byte_count": 176940,
-    "map_count": 5,
-    "species_count": 3349,
+    "sha256": "de5c6fe95a2b93f63bf36637cc058379aa04900b50c086c9c59cf30358e411c9",
+    "byte_count": 1450530,
+    "map_count": 51,
+    "species_count": 19634,
     "source": "BasinMap (https://basinmap.org) CoL XR species maps index derived from GBIF occurrences and HydroBASINS Level 6",
-    "retrieved_at": "2026-12-13T02:31:55Z",
+    "retrieved_at": "2026-12-25T07:59:10Z",
     "enabled_by_default": true
   },
   "audit_evidence": "AUDIT_EVIDENCE.json"

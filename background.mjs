@@ -19,6 +19,7 @@ import {
   BASINMAP_ORIGIN,
   SYNC_INTERVAL_MS,
   DEFAULT_PAUSED_APPLIED_KEY,
+  isBasinMapFeatureAvailable,
   isBasinMapSiteUrl,
   applyDefaultPausedSites,
   buildBasinMapSearchUrl,
@@ -39,7 +40,10 @@ async function getBasinMapStateForMessage() {
     }
   }
   return {
+    available: state.available,
     enabled: state.enabled,
+    target: state.target,
+    siteOrigin: state.siteOrigin,
     doc: state.doc,
     syncedAt: state.syncedAt,
     source: state.source,
@@ -181,7 +185,7 @@ async function register(settings) {
     if (existing.length) await chrome.scripting.unregisterContentScripts({ids: [registrationId]});
     return;
   }
-  const script = {id: registrationId, matches, excludeMatches, js: ["src/i18n/i18n.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"], css: ["page.css"],
+  const script = {id: registrationId, matches, excludeMatches, js: ["src/i18n/i18n.js", "build-config.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"], css: ["page.css"],
     runAt: "document_idle", persistAcrossSessions: true};
   if (existing.length) await chrome.scripting.updateContentScripts([script]);
   else await chrome.scripting.registerContentScripts([script]);
@@ -283,7 +287,7 @@ chrome.action?.onClicked?.addListener(tab=>{
 
 const exportMenus={
   "fth-lookup-selection":{title:"Look up selected fish name",lookup:true},
-  "fth-search-basinmap":{title:"Search selected name on BasinMap",basinmap:true},
+  ...(isBasinMapFeatureAvailable()?{"fth-search-basinmap":{title:"Search selected name on BasinMap",basinmap:true}}:{}),
   "fth-copy-rich":{title:"Copy linked selection — Rich text",format:"rich",source:"selection"},
   "fth-copy-html":{title:"Copy linked selection — Clean HTML",format:"html",source:"selection"},
   "fth-copy-markdown":{title:"Copy linked selection — Markdown",format:"markdown",source:"selection"},
@@ -352,7 +356,7 @@ async function injectAndScanPage(tabId, mode, onlyIfMissing = false) {
   if (!status || status.version !== 5) {
     if (status) await chrome.tabs.sendMessage(tabId, {type: "clear-page"}).catch(() => {});
     await chrome.scripting.insertCSS({target: {tabId}, files: ["page.css"]});
-    await chrome.scripting.executeScript({target: {tabId}, files: ["src/i18n/i18n.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"]});
+    await chrome.scripting.executeScript({target: {tabId}, files: ["src/i18n/i18n.js", "build-config.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"]});
   } else if (onlyIfMissing && !(status.state === "ready" && status.missingBadgeCount > 0)) return {ok: true};
   return chrome.tabs.sendMessage(tabId, {type: "scan-page", mode});
 }

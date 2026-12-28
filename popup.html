@@ -55,9 +55,15 @@
   <label class="setting-check"><input type="checkbox" id="auto-open-pdf"> Automatically open web PDFs on allowed sites</label>
   <p class="notice" id="pdf-hint" hidden>Chrome's PDF viewer cannot show inline taxon badges. Open this PDF to scan it.</p>
 </section>
+<section class="settings-card controls-basinmap-card" id="controls-basinmap-card" hidden>
+  <div class="setting-label"><strong>BasinMap</strong><span id="controls-basinmap-host" data-no-i18n>staging.basinmap.org</span></div>
+  <label class="switch-row"><input type="checkbox" id="controls-basinmap-enabled" role="switch"><span>BasinMap links &amp; badges</span></label>
+  <div class="setting-label"><strong>BasinMap server</strong></div>
+  <div class="segments" id="controls-basinmap-target" role="group" aria-label="BasinMap server"><button type="button" data-bm-target="staging" aria-pressed="true">Staging</button><button type="button" data-bm-target="production" aria-pressed="false">Production</button></div>
+</section>
 <p class="settings-link"><a href="settings.html#matching" target="_blank">Matching options and more settings ↗</a></p>
 <div hidden><input id="match-quotes" type="checkbox" checked><input id="match-context" type="checkbox" checked></div>
 </main>
 <footer>Taxonomy by <a href="https://doi.org/10.48580/dgzlf" target="_blank" rel="noopener">Catalogue of Life · 2026-10-16 XR</a><br>All fish lineages · CC BY 4.0</footer>
-<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script type="module" src="popup.mjs"></script>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script src="build-config.js"></script><script type="module" src="popup.mjs"></script>
 </body></html>

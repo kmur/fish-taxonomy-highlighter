@@ -17,8 +17,10 @@ import {
 } from "./bookmarks.mjs";
 import {
   BASINMAP_ENABLED_KEY,
+  BASINMAP_TARGET_KEY,
   BASINMAP_CACHE_KEY,
   appendBasinMapCards,
+  buildComparePageUrl,
   buildMultiSpeciesMapUrl,
   formatBasinMapEmbedHtml,
   formatTaxonCitation,
@@ -105,12 +107,22 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       if(results.length)render({rows:[],total:results.length,offset:0,limited:!more.hidden},false);
     });
     if(basinMapState.enabled&&basinMapState.doc){
-      const savedMulti=buildMultiSpeciesMapUrl(basinMapState.doc,list.map(i=>i.col_id).filter(Boolean));
+      const savedCols=list.map(i=>i.col_id).filter(Boolean);
+      const savedMulti=buildMultiSpeciesMapUrl(basinMapState.doc,savedCols,40,basinMapState.siteOrigin);
       if(savedMulti){
         const mapSaved=make(doc,"a","taxon-reference basinmap-map-all",(globalThis.fthI18n?.t?.("Map saved on BasinMap ↗"))??"Map saved on BasinMap ↗");
         mapSaved.href=savedMulti.url;mapSaved.target="_blank";mapSaved.rel="noopener noreferrer";
         mapSaved.title=(globalThis.fthI18n?.t?.("Plot covered species together on basinmap.org"))??"Plot covered species together on basinmap.org";
         bar.append(mapSaved);
+        if(savedMulti.keys.length>=2){
+          const cmpUrl=buildComparePageUrl(savedMulti.keys,basinMapState.siteOrigin);
+          if(cmpUrl){
+            const cmpLink=make(doc,"a","taxon-reference basinmap-compare",(globalThis.fthI18n?.t?.("Compare on BasinMap ↗"))??"Compare on BasinMap ↗");
+            cmpLink.href=cmpUrl;cmpLink.target="_blank";cmpLink.rel="noopener noreferrer";
+            cmpLink.title=(globalThis.fthI18n?.t?.("Compare 2-3 saved species side by side on BasinMap"))??"Compare 2-3 saved species side by side on BasinMap";
+            bar.append(cmpLink);
+          }
+        }
       }
     }
     savedPanel.append(bar);
@@ -455,7 +467,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(changes[LOOKUP_SETTING]&&!alwaysOn){storageRevision++;void enable(changes[LOOKUP_SETTING].newValue!==false);}
     if(changes.taxonFilter)void refreshContext();
     if(changes[BOOKMARKS_KEY]&&savedToggle)void refreshBookmarks();
-    if((changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_CACHE_KEY])&&bmApi){
+    if((changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_TARGET_KEY]||changes[BASINMAP_CACHE_KEY])&&bmApi){
       void loadBasinMapState(bmApi).then(bm=>{
         basinMapState=bm;
         if(bmFilterWrap)bmFilterWrap.hidden=!(bm.enabled&&bm.doc);

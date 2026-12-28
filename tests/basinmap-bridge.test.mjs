@@ -9,15 +9,23 @@ import { documentCsv, basinMapLocalitiesCsv } from "../document-export.mjs";
 import {
   BASINMAP_ENABLED_KEY,
   BASINMAP_SYNC_KEY,
+  BASINMAP_TARGET_KEY,
   BASINMAP_CACHE_KEY,
   BASINMAP_ORIGIN,
   DEFAULT_PAUSED_ORIGINS,
   DEFAULT_PAUSED_APPLIED_KEY,
+  isBasinMapFeatureAvailable,
+  normalizeBasinMapTarget,
+  getBasinMapSiteOrigin,
+  setActiveBasinMapTarget,
   isBasinMapSiteUrl,
   applyDefaultPausedSites,
   lookupBasinMapSpecies,
   lookupBasinMapTaxon,
   matchesBasinMapFilter,
+  buildGenusPageUrl,
+  buildHabitatPageUrl,
+  buildComparePageUrl,
   buildMultiSpeciesMapUrl,
   buildBasinMapSearchUrl,
   buildBasinMapEmbedUrl,
@@ -50,12 +58,13 @@ test("bundled BasinMap snapshot matches DATA_SOURCES.json and expected species s
   assert.equal(fl4m.name, "Aphyosemion australe");
   assert.ok(fl4m.records > 0 && fl4m.basins > 1);
   assert.equal(fl4m.singleBasin, false);
-  assert.equal(fl4m.primaryUrl, "https://basinmap.org/?species=FL4M");
+  assert.equal(fl4m.primaryUrl, "https://staging.basinmap.org/?species=FL4M");
+  assert.equal(fl4m.habitatUrl, "https://staging.basinmap.org/habitat?species=FL4M");
 
   const carp = lookupBasinMapSpecies(doc, "33HRJ");
   assert.ok(carp);
   assert.equal(carp.invasiveWatch, true);
-  assert.equal(carp.invasiveUrl, "https://basinmap.org/?dataset=invasive-watch&report=species&species=33HRJ");
+  assert.equal(carp.invasiveUrl, "https://staging.basinmap.org/?dataset=invasive-watch&report=species&species=33HRJ");
 });
 
 test("lookupBasinMapSpecies handles single-basin, sensitive flags, and non-default maps", () => {
@@ -78,11 +87,11 @@ test("lookupBasinMapSpecies handles single-basin, sensitive flags, and non-defau
   assert.equal(rare.sensitive, true);
   assert.equal(rare.iucn, "CR");
   assert.equal(rare.invasiveWatch, false);
-  assert.equal(rare.primaryUrl, "https://basinmap.org/?dataset=cichlidae&report=species&species=RARE1");
+  assert.equal(rare.primaryUrl, "https://staging.basinmap.org/?dataset=cichlidae&report=species&species=RARE1");
 
   const inv = lookupBasinMapSpecies(doc, "INV2");
   assert.equal(inv.invasiveWatch, true);
-  assert.equal(inv.invasiveUrl, "https://basinmap.org/?dataset=invasive-watch&report=species&species=INV2");
+  assert.equal(inv.invasiveUrl, "https://staging.basinmap.org/?dataset=invasive-watch&report=species&species=INV2");
   assert.equal(lookupBasinMapSpecies(doc, "MISSING"), null);
 });
 
@@ -132,7 +141,7 @@ test("BasinMap external provider is opt-in and only attaches when enabled", asyn
     const bmLink = onLinks.find((l) => l.sourceKey === "basinmap");
     assert.deepEqual(bmLink, {
       label: "BasinMap",
-      url: "https://basinmap.org/?species=FL4M",
+      url: "https://staging.basinmap.org/?species=FL4M",
       sourceKey: "basinmap",
     });
 
@@ -216,13 +225,29 @@ test("buildMultiSpeciesMapUrl chooses optimal dataset and deduplicates keys", ()
 
   const one = buildMultiSpeciesMapUrl(doc, ["FL4M", "UNKNOWN", "FL4M"]);
   assert.equal(one.count, 1);
-  assert.equal(one.url, "https://basinmap.org/?species=FL4M");
+  assert.equal(one.url, "https://staging.basinmap.org/?species=FL4M");
 
   const multi = buildMultiSpeciesMapUrl(doc, ["FL4M", "D559C", "33HRJ", "FL4M"]);
   assert.equal(multi.count, 3);
   assert.equal(multi.datasetId, "default");
-  assert.deepEqual(multi.overlays, ["invasive-watch"]);
-  assert.equal(multi.url, "https://basinmap.org/?ov=invasive-watch&species=FL4M,D559C,33HRJ");
+  assert.deepEqual(multi.overlays, ["cyprinidae", "invasive-watch"]);
+  assert.equal(multi.url, "https://staging.basinmap.org/?ov=cyprinidae,invasive-watch&species=FL4M,D559C,33HRJ");
+
+  const crossWithAllFishes = {
+    schema: "basinmap-species-maps/1",
+    maps: [
+      { id: "default", title: "Killifish" },
+      { id: "cyprinidae", title: "Cyprinids" },
+      { id: "all_fishes", title: "All fishes together" },
+    ],
+    species: {
+      FL4M: ["Aphyosemion australe", [[0, 38, 10]]],
+      "33HRJ": ["Cyprinus carpio", [[1, 321826, 2262]]],
+    },
+  };
+  const cross = buildMultiSpeciesMapUrl(crossWithAllFishes, ["FL4M", "33HRJ"]);
+  assert.equal(cross.datasetId, "all_fishes");
+  assert.equal(cross.url, "https://staging.basinmap.org/?dataset=all_fishes&species=FL4M,33HRJ");
 });
 
 test("lookupBasinMapTaxon covers genera/families and builds embed HTML safely", () => {
@@ -230,17 +255,17 @@ test("lookupBasinMapTaxon covers genera/families and builds embed HTML safely", 
   const genus = lookupBasinMapTaxon(doc, { rank: "genus", name: "Aphyosemion" });
   assert.ok(genus && genus.speciesCount > 5 && genus.records > 100);
   assert.equal(genus.primaryMapId, "default");
-  assert.equal(genus.primaryUrl, "https://basinmap.org/?taxon=genus%3AAphyosemion");
+  assert.equal(genus.primaryUrl, "https://staging.basinmap.org/genus?name=Aphyosemion");
 
   const family = lookupBasinMapTaxon(doc, { rank: "family", name: "Cichlidae" });
   assert.ok(family && family.speciesCount > 500);
   assert.equal(family.primaryMapId, "cichlidae");
-  assert.equal(family.primaryUrl, "https://basinmap.org/?dataset=cichlidae&taxon=family%3ACichlidae");
+  assert.equal(family.primaryUrl, "https://staging.basinmap.org/?dataset=cichlidae&taxon=family%3ACichlidae");
 
   const sp = lookupBasinMapSpecies(doc, "FL4M");
-  assert.equal(buildBasinMapEmbedUrl(sp), "https://basinmap.org/?embed=1&taxon=species%3AAphyosemion%20australe");
+  assert.equal(buildBasinMapEmbedUrl(sp), "https://staging.basinmap.org/?embed=1&taxon=species%3AAphyosemion%20australe");
   const html = formatBasinMapEmbedHtml(genus);
-  assert.match(html, /^<iframe src="https:\/\/basinmap\.org\/\?embed=1&amp;taxon=genus%3AAphyosemion"/);
+  assert.match(html, /^<iframe src="https:\/\/staging\.basinmap\.org\/\?embed=1&amp;taxon=genus%3AAphyosemion"/);
   assert.match(html, /referrerpolicy="no-referrer"/);
 });
 
@@ -267,7 +292,7 @@ test("documentCsv appends BasinMap columns when basinMapDoc is supplied", () => 
   const lines = withBm.trim().split("\r\n");
   assert.equal(lines.length, 2);
   assert.match(lines[0], /,"BasinMap URL","BasinMap GBIF records","BasinMap basins \(L6\)","BasinMap flags"$/);
-  assert.match(lines[1], /,"https:\/\/basinmap\.org\/\?species=FL4M","38","10",""/);
+  assert.match(lines[1], /,"https:\/\/staging\.basinmap\.org\/\?species=FL4M","38","10",""/);
 });
 
 test("matchesBasinMapFilter and basinMapLocalitiesCsv support filter modes and locality uploads", () => {
@@ -331,26 +356,65 @@ test("buildBasinMapSearchUrl resolves covered taxa and falls back cleanly by tax
   const doc = loadJson("data/basinmap-species.json");
   assert.equal(
     buildBasinMapSearchUrl(doc, "Aphyosemion australe", { col_id: "FL4M", rank: "species", name: "Aphyosemion australe" }),
-    "https://basinmap.org/?species=FL4M"
+    "https://staging.basinmap.org/?species=FL4M"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Gadus morhua", { col_id: "GADV", rank: "species", name: "Gadus morhua" }),
-    "https://basinmap.org/?species=GADV"
+    "https://staging.basinmap.org/?species=GADV"
+  );
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "Gadus", { rank: "genus", name: "Gadus" }),
+    "https://staging.basinmap.org/genus?name=Gadus"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Cyprinidae"),
-    "https://basinmap.org/?taxon=family%3ACyprinidae"
+    "https://staging.basinmap.org/?taxon=family%3ACyprinidae"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Nothobranchius"),
-    "https://basinmap.org/?taxon=genus%3ANothobranchius"
+    "https://staging.basinmap.org/genus?name=Nothobranchius"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Nothobranchius (Aphyobranchius) janitor"),
-    "https://basinmap.org/?taxon=species%3ANothobranchius%20janitor"
+    "https://staging.basinmap.org/genus?name=Nothobranchius"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "bluefin killifish"),
-    "https://basinmap.org/?taxon=common%3Abluefin%20killifish"
+    "https://staging.basinmap.org/?taxon=common%3Abluefin%20killifish"
   );
+});
+
+test("target switching (staging vs production), new deep-link builders, and store build gating work cleanly", async () => {
+  assert.equal(isBasinMapFeatureAvailable(), true);
+  assert.equal(normalizeBasinMapTarget(undefined), "staging");
+  assert.equal(getBasinMapSiteOrigin("production"), "https://basinmap.org");
+  assert.equal(buildGenusPageUrl("Aphyosemion", "production"), "https://basinmap.org/genus?name=Aphyosemion");
+  assert.equal(buildHabitatPageUrl("FL4M", "staging"), "https://staging.basinmap.org/habitat?species=FL4M");
+  assert.equal(buildComparePageUrl(["FL4M"], "staging"), "");
+  assert.equal(buildComparePageUrl(["FL4M", "33HRJ", "FL4M", "D559C"], "production"), "https://basinmap.org/compare?species=FL4M,33HRJ,D559C");
+
+  const doc = loadJson("data/basinmap-species.json");
+  setActiveBasinMapTarget("production");
+  try {
+    assert.equal(lookupBasinMapSpecies(doc, "FL4M").primaryUrl, "https://basinmap.org/?species=FL4M");
+  } finally {
+    setActiveBasinMapTarget("staging");
+  }
+
+  const prevConfig = globalThis.fthBuildConfig;
+  globalThis.fthBuildConfig = Object.freeze({
+    profile: "store",
+    basinMapFeatureAvailable: false,
+    basinMapDefaultEnabled: false,
+    basinMapDefaultTarget: "production",
+  });
+  try {
+    assert.equal(isBasinMapFeatureAvailable(), false);
+    const storeState = await loadBasinMapState({});
+    assert.equal(storeState.available, false);
+    assert.equal(storeState.enabled, false);
+    assert.equal(storeState.doc, null);
+  } finally {
+    globalThis.fthBuildConfig = prevConfig;
+  }
 });

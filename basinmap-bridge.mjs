@@ -1,12 +1,15 @@
+import "./build-config.js";
 import "./basinmap-bridge.js";
 
 const api = globalThis.fthBasinMap;
 
 export const BASINMAP_ENABLED_KEY = api.BASINMAP_ENABLED_KEY;
 export const BASINMAP_SYNC_KEY = api.BASINMAP_SYNC_KEY;
+export const BASINMAP_TARGET_KEY = api.BASINMAP_TARGET_KEY;
 export const BASINMAP_CACHE_KEY = api.BASINMAP_CACHE_KEY;
 export const BASINMAP_LAST_TRY_KEY = api.BASINMAP_LAST_TRY_KEY;
 export const BASINMAP_ORIGIN = api.BASINMAP_ORIGIN;
+export const BASINMAP_TARGETS = api.BASINMAP_TARGETS;
 export const BASINMAP_SITE_ORIGIN = api.BASINMAP_SITE_ORIGIN;
 export const BASINMAP_SYNC_URL = api.BASINMAP_SYNC_URL;
 export const BASINMAP_DATASETS_URL = api.BASINMAP_DATASETS_URL;
@@ -17,6 +20,12 @@ export const SCHEMA = api.SCHEMA;
 export const MAX_MULTI_SPECIES = api.MAX_MULTI_SPECIES;
 export const DEFAULT_PAUSED_ORIGINS = api.DEFAULT_PAUSED_ORIGINS;
 export const DEFAULT_PAUSED_APPLIED_KEY = api.DEFAULT_PAUSED_APPLIED_KEY;
+export const isBasinMapFeatureAvailable = api.isBasinMapFeatureAvailable;
+export const normalizeBasinMapTarget = api.normalizeBasinMapTarget;
+export const getBasinMapSiteOrigin = api.getBasinMapSiteOrigin;
+export const setActiveBasinMapTarget = api.setActiveBasinMapTarget;
+export const getActiveBasinMapTarget = api.getActiveBasinMapTarget;
+export const getActiveBasinMapSiteOrigin = api.getActiveBasinMapSiteOrigin;
 export const isBasinMapSiteUrl = api.isBasinMapSiteUrl;
 export const applyDefaultPausedSites = api.applyDefaultPausedSites;
 
@@ -24,6 +33,12 @@ export const isValidBasinMapDoc = api.isValidBasinMapDoc;
 export const lookupBasinMapSpecies = api.lookupBasinMapSpecies;
 export const lookupBasinMapTaxon = api.lookupBasinMapTaxon;
 export const matchesBasinMapFilter = api.matchesBasinMapFilter;
+export const buildSpeciesMapUrl = api.buildSpeciesMapUrl;
+export const buildTaxonMapUrl = api.buildTaxonMapUrl;
+export const buildGenusPageUrl = api.buildGenusPageUrl;
+export const buildHabitatPageUrl = api.buildHabitatPageUrl;
+export const buildComparePageUrl = api.buildComparePageUrl;
+export const buildMapsCatalogUrl = api.buildMapsCatalogUrl;
 export const buildMultiSpeciesMapUrl = api.buildMultiSpeciesMapUrl;
 export const buildBasinMapSearchUrl = api.buildBasinMapSearchUrl;
 export const buildBasinMapEmbedUrl = api.buildBasinMapEmbedUrl;

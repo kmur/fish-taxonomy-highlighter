@@ -10,6 +10,11 @@ import {normalizeDisplay, normalizeFilter,isVisibleHit} from "./taxonomy.mjs";
 import {FOLLOW_SETTING,BROAD_ORIGINS} from "./navigation-follow.mjs";
 import {applyEmbeddedPanelView} from "./panel-views.mjs";
 import {
+  BASINMAP_ENABLED_KEY,
+  BASINMAP_TARGET_KEY,
+  isBasinMapFeatureAvailable,
+  normalizeBasinMapTarget,
+  setActiveBasinMapTarget,
   isBasinMapSiteUrl,
   lookupBasinMapSpecies,
   buildMultiSpeciesMapUrl,
@@ -124,12 +129,31 @@ function renderSettings(stored) {
     const active = display[button.parentElement.dataset.setting] === button.dataset.value;
     button.setAttribute("aria-pressed", String(active));
   }
+  const bmCard = $("controls-basinmap-card");
+  if (bmCard) {
+    const available = isBasinMapFeatureAvailable();
+    bmCard.hidden = !available;
+    if (available) {
+      const bmDefaultOn = globalThis.fthBuildConfig?.basinMapDefaultEnabled !== false;
+      const bmEnabled = stored[BASINMAP_ENABLED_KEY] !== undefined ? stored[BASINMAP_ENABLED_KEY] === true : bmDefaultOn;
+      const bmTarget = setActiveBasinMapTarget(stored[BASINMAP_TARGET_KEY]);
+      const bmHost = bmTarget === "production" ? "basinmap.org" : "staging.basinmap.org";
+      const bmToggle = $("controls-basinmap-enabled");
+      if (bmToggle) bmToggle.checked = bmEnabled;
+      const bmHostEl = $("controls-basinmap-host");
+      if (bmHostEl) bmHostEl.textContent = bmEnabled ? bmHost : (globalThis.fthI18n?.t?.("Off") ?? "Off");
+      for (const btn of document.querySelectorAll("#controls-basinmap-target button[data-bm-target]")) {
+        btn.disabled = !bmEnabled;
+        btn.setAttribute("aria-pressed", String(btn.dataset.bmTarget === bmTarget));
+      }
+    }
+  }
 }
 
 let statusRevision = 0;
 async function settings() {
   const revision = ++statusRevision;
-  const stored = await chrome.storage.local.get(["autoAll", "autoSites", "pausedSites", "displaySettings", "taxonFilter", "matchingSettings", "autoOpenPdf", FOLLOW_SETTING]);
+  const stored = await chrome.storage.local.get(["autoAll", "autoSites", "pausedSites", "displaySettings", "taxonFilter", "matchingSettings", "autoOpenPdf", FOLLOW_SETTING, BASINMAP_ENABLED_KEY, BASINMAP_TARGET_KEY]);
   if (revision !== statusRevision) return;
   renderSettings(stored);
   if (!origin || !tab?.id) return;
@@ -155,7 +179,7 @@ async function settings() {
 async function renderPopupBasinMap(result, revision) {
   const box = $("popup-basinmap-summary");
   if (!box || embedded) return;
-  if (result?.state !== "ready" || !Array.isArray(result.hits)) {
+  if (!isBasinMapFeatureAvailable() || result?.state !== "ready" || !Array.isArray(result.hits)) {
     box.replaceChildren();
     box.hidden = true;
     return;
@@ -326,6 +350,19 @@ for(const [id,key] of [["match-quotes","quotes"],["match-context","context"]]) {
     const stored=await chrome.storage.local.get("matchingSettings");
     await chrome.storage.local.set({matchingSettings:{...normalizeMatching(stored.matchingSettings),[key]:$(id).checked}});
   });
+}
+$("match-context")&&null;
+if (isBasinMapFeatureAvailable()) {
+  $("controls-basinmap-enabled")?.addEventListener("change", () => {
+    void chrome.storage.local.set({ [BASINMAP_ENABLED_KEY]: $("controls-basinmap-enabled").checked }).catch(() => {});
+  });
+  for (const btn of document.querySelectorAll("#controls-basinmap-target button[data-bm-target]")) {
+    btn.addEventListener("click", () => {
+      const target = normalizeBasinMapTarget(btn.dataset.bmTarget);
+      setActiveBasinMapTarget(target);
+      void chrome.storage.local.set({ [BASINMAP_TARGET_KEY]: target }).catch(() => {});
+    });
+  }
 }
 $("auto-underline").addEventListener("change",()=>{display={...display,autoUnderline:$("auto-underline").checked};chrome.storage.local.set({displaySettings:display}).catch(e=>notice(e.message,true));});
 $("auto-open-pdf").addEventListener("change",()=>chrome.storage.local.set({autoOpenPdf:$("auto-open-pdf").checked}).catch(e=>notice(e.message,true)));

@@ -18,11 +18,15 @@
 <label class="setting-check"><input type="checkbox" id="settings-context"> Match species listed after a genus</label>
 <input type="checkbox" id="settings-lookup" hidden>
 <p class="notice">Matching options apply to webpages and PDFs.</p>
-<h2>BasinMap biogeography</h2>
+<div id="settings-basinmap-section">
+<h2 id="basinmap">BasinMap biogeography</h2>
 <label class="setting-check"><input type="checkbox" id="settings-basinmap" checked> Show BasinMap coverage, river basin counts, and range badges</label>
+<label for="settings-basinmap-target">BasinMap server</label>
+<select id="settings-basinmap-target"><option value="staging">Staging (staging.basinmap.org)</option><option value="production">Production (basinmap.org)</option></select>
 <label class="setting-check"><input type="checkbox" id="settings-basinmap-sync"> Sync updated coverage daily from data.basinmap.org</label>
-<div class="actions"><button id="settings-basinmap-now" type="button">Sync now</button><a href="https://basinmap.org/?report=maps" target="_blank" rel="noopener noreferrer" class="taxon-reference">All maps &amp; DOIs ↗</a><a href="https://data.basinmap.org/releases/alerts.atom" target="_blank" rel="noopener noreferrer" class="taxon-reference">New-record alerts ↗</a></div>
+<div class="actions"><button id="settings-basinmap-now" type="button">Sync now</button><a id="settings-basinmap-maps-link" href="https://staging.basinmap.org/?report=maps" target="_blank" rel="noopener noreferrer" class="taxon-reference">All maps &amp; DOIs ↗</a><a href="https://data.basinmap.org/releases/alerts.atom" target="_blank" rel="noopener noreferrer" class="taxon-reference">New-record alerts ↗</a></div>
 <p class="notice" id="settings-basinmap-status">Uses a bundled offline snapshot by default; optional daily sync only reads data.basinmap.org and never sends species or pages you read.</p>
+</div>
 <h2>Optional data packs</h2><div id="reference-packs-settings"></div>
 </section>
 <section id="help" class="settings-section" hidden>
@@ -47,5 +51,5 @@
 <details id="notice-view" hidden><summary id="notice-heading" data-no-i18n></summary><pre id="notice-text" data-no-i18n tabindex="0"></pre></details>
 </section>
 </main>
-<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script type="module" src="settings.mjs"></script>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script src="build-config.js"></script><script type="module" src="settings.mjs"></script>
 </body></html>

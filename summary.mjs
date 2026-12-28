@@ -18,7 +18,9 @@ import {
 import {BOOKMARKS_KEY, bookmarkKeyFor, loadBookmarks, toggleBookmark} from "./bookmarks.mjs";
 import {
   BASINMAP_ENABLED_KEY,
+  BASINMAP_TARGET_KEY,
   BASINMAP_CACHE_KEY,
+  isBasinMapFeatureAvailable,
   appendBasinMapCards,
   buildMultiSpeciesMapUrl,
   formatBasinMapEmbedHtml,
@@ -126,7 +128,7 @@ export function createSummary(root, callbacks) {
       if (current.hits?.length) render(current, currentFocus);
     }).catch(() => {});
     globalThis.chrome.storage.onChanged?.addListener((changes, area) => {
-      if (area === "local" && (changes[BASINMAP_ENABLED_KEY] || changes[BASINMAP_CACHE_KEY])) {
+      if (area === "local" && (changes[BASINMAP_ENABLED_KEY] || changes[BASINMAP_TARGET_KEY] || changes[BASINMAP_CACHE_KEY])) {
         void loadBasinMapState(globalThis.chrome).then(bm => {
           basinMapState = bm;
           if (current.hits?.length) render(current, currentFocus);
@@ -451,7 +453,9 @@ export function createSummary(root, callbacks) {
     const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
     if(!anchors.length&&!citation&&!embedHtml)return null;
     const menu=make("details","copy-menu"),summary=make("summary","","⧉");
-    const copyHint=(globalThis.fthI18n?.t?.("Copy link, citation & BasinMap embed"))??"Copy link, citation & BasinMap embed";
+    const copyHint=isBasinMapFeatureAvailable()
+      ?((globalThis.fthI18n?.t?.("Copy link, citation & BasinMap embed"))??"Copy link, citation & BasinMap embed")
+      :((globalThis.fthI18n?.t?.("Copy link & citation"))??"Copy link & citation");
     summary.title=copyHint;summary.setAttribute("aria-label",copyHint);
     const items=make("div","copy-items");
     const copy=(label,text)=>{const b=action(label,async event=>{
@@ -750,13 +754,14 @@ export function createSummary(root, callbacks) {
 
       const fileActions = make("div", "actions export-group-buttons");
       fileActions.append(action("Download CSV", () => downloadCsv(exportCsv(),csvName())));
-      if(displayed.species.length)fileActions.append(action("BasinMap localities CSV",()=>downloadCsv(
+      const showBmFiles = isBasinMapFeatureAvailable() && displayed.species.length > 0;
+      if(showBmFiles)fileActions.append(action("BasinMap localities CSV",()=>downloadCsv(
         basinMapLocalitiesCsv(searchedHits(),current.records,{title:current.title}),
         documentExportFilename(current.title,"csv",{kind:"basinmap-localities"})
       )));
       const fileGroup = make("div", "export-group");
-      fileGroup.append(make("span", "export-group-title", "Files & BasinMap"), fileActions);
-      if(displayed.species.length)fileGroup.append(make("small", "export-group-hint", "Template for plotting localities on basinmap.org"));
+      fileGroup.append(make("span", "export-group-title", isBasinMapFeatureAvailable() ? "Files & BasinMap" : "Files"), fileActions);
+      if(showBmFiles)fileGroup.append(make("small", "export-group-hint", "Template for plotting localities on basinmap.org"));
 
       const actions = make("div");
       actions.append(copyGroup, fileGroup);

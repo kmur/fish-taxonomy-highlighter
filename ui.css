@@ -830,3 +830,5 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 }
 .popup-basinmap-summary[hidden] { display: none !important; }
 .popup-basinmap-text { font-variant-numeric: tabular-nums; }
+.bm-habitat-link { font-size: 11px; padding: 2px 7px; border-radius: 999px; }
+.controls-basinmap-card .switch-row { margin: 4px 0 6px; }

@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 15) return;
-  globalThis.fthPreviewVersion = 15;
+  if (globalThis.fthPreviewVersion === 16) return;
+  globalThis.fthPreviewVersion = 16;
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -267,13 +267,20 @@
     bmApi?.installBasinMapExternalProvider?.(() => basinMapState);
     const refreshBasinMapState = () => {
       try {
+        if (!bmApi?.isBasinMapFeatureAvailable?.()) {
+          basinMapState = { enabled: false, doc: null, syncedAt: null, source: "disabled" };
+          return;
+        }
         if (!globalThis.chrome?.runtime?.sendMessage) return;
         const res = globalThis.chrome.runtime.sendMessage({ type: "fth-basinmap-state" });
         if (res?.then) {
           void res.then((ans) => {
             if (ans && typeof ans === "object" && !ans.error) {
+              if (ans.target) bmApi?.setActiveBasinMapTarget?.(ans.target);
               basinMapState = {
-                enabled: ans.enabled === true,
+                enabled: ans.enabled === true && ans.available !== false,
+                target: ans.target,
+                siteOrigin: ans.siteOrigin,
                 doc: ans.doc || null,
                 syncedAt: ans.syncedAt || null,
                 source: ans.source || "disabled",
@@ -311,7 +318,7 @@
             const nv = changes.fthBookmarks.newValue;
             bookmarksMap = nv && typeof nv === "object" && !Array.isArray(nv) ? {...nv} : {};
           }
-          if (changes.fthBasinMapEnabled || changes.fthBasinMapCache) refreshBasinMapState();
+          if (changes.fthBasinMapEnabled || changes.fthBasinMapTarget || changes.fthBasinMapCache) refreshBasinMapState();
         });
       }
     } catch {}
