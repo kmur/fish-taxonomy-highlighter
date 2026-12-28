@@ -32,6 +32,11 @@
 </section>
 <details class="settings-card matching-options"><summary>Reference packs</summary><div id="reference-packs-controls"></div></details>
 <section class="settings-card">
+  <div class="setting-label"><strong>Common names</strong></div>
+  <label class="setting-check"><input type="checkbox" id="match-common-names"> Highlight unambiguous common names</label>
+  <p class="notice">Off by default. Matches clear English names (e.g., alligator gar, rainbow trout).</p>
+</section>
+<section class="settings-card">
   <div class="setting-label"><strong>Highlight new pages</strong></div>
   <div class="segments new-pages" id="new-pages" role="group" aria-label="Highlight new pages"><button type="button" data-new-pages="off">Off</button><button type="button" data-new-pages="follow">Follow my links</button><button type="button" data-new-pages="all">All sites</button></div>
   <p class="notice new-pages-help" id="new-pages-help">New pages are not highlighted automatically.</p>
@@ -60,11 +65,6 @@
   <label class="switch-row"><input type="checkbox" id="controls-basinmap-enabled" role="switch"><span>BasinMap links &amp; badges</span></label>
   <div class="setting-label"><strong>BasinMap server</strong></div>
   <div class="segments" id="controls-basinmap-target" role="group" aria-label="BasinMap server"><button type="button" data-bm-target="staging" aria-pressed="true">Staging</button><button type="button" data-bm-target="production" aria-pressed="false">Production</button></div>
-</section>
-<section class="settings-card">
-  <div class="setting-label"><strong>Common names</strong></div>
-  <label class="setting-check"><input type="checkbox" id="match-common-names"> Highlight unambiguous common names</label>
-  <p class="notice">Off by default. Matches clear English names (e.g., alligator gar, rainbow trout).</p>
 </section>
 <p class="settings-link"><a href="settings.html#matching" target="_blank">Matching options and more settings ↗</a></p>
 <div hidden><input id="match-quotes" type="checkbox" checked><input id="match-context" type="checkbox" checked></div>

@@ -97,6 +97,20 @@ function paintUnderline(){
   input.checked=display.linkStyle==="underline";
   input.disabled=!canScanPanelTab(tabKind);
 }
+function paintCommonNames(){
+  const row=$("switch-common-row"),input=$("switch-common-names");
+  if(!row||!input)return;
+  row.hidden=!canScanPanelTab(tabKind);
+  input.checked=commonNamesOn;
+  input.disabled=!canScanPanelTab(tabKind);
+}
+async function setCommonNamesSetting(nextCommon){
+  const stored=await chrome.storage.local.get("matchingSettings").catch(()=>({}));
+  const prev=stored?.matchingSettings||{};
+  commonNamesOn=Boolean(nextCommon);
+  paintCommonNames();
+  await chrome.storage.local.set({matchingSettings:{quotes:prev.quotes!==false,context:prev.context!==false,commonNames:commonNamesOn}}).catch(()=>{});
+}
 function paintScanButton(scanned){
   const scanBtn=$("panel-scan");
   if(!scanBtn)return;
@@ -121,6 +135,9 @@ globalThis.fthI18n?.onChange?.(()=>{paintScanButton(currentPageState==="ready");
 $("switch-underline")?.addEventListener("change",()=>{
   display={...display,linkStyle:$("switch-underline").checked?"underline":"badge"};
   void chrome.storage.local.set({displaySettings:display}).catch(()=>{});
+});
+$("switch-common-names")?.addEventListener("change",()=>{
+  void setCommonNamesSetting($("switch-common-names").checked);
 });
 $("panel-allow-site")?.addEventListener("click",async()=>{
   const want=!siteAutoOn,url=activeUrl,tabId=activeTab;
@@ -375,7 +392,7 @@ async function refresh() {
   // Update availability before the async message/signature check. An absent
   // tab URL or content script must never make the toggle disappear on a
   // potentially scannable webpage.
-  quick.setAvailable(canScanPanelTab(tabKind));paintPanelAuto();paintUnderline();
+  quick.setAvailable(canScanPanelTab(tabKind));paintPanelAuto();paintUnderline();paintCommonNames();
   if(changed)void readSiteAuto();
   if(changed){if(navigated)showStatus("");lastSignature="";currentPageState="idle";paintPanelAuto();paintScanButton(false);summary.render({state:"idle",hits:[],records:{},sourceKey:(activeUrl||String(activeTab))+"|pending"});refreshControls();}
   if(readerMode){
@@ -480,17 +497,22 @@ welcomeDismissed=Boolean(storedStartup[WELCOME_DISMISSED]);
 whatsNewDismissedVersion=String(storedStartup[WHATS_NEW_DISMISSED]||"");
 display=normalizeDisplay(storedStartup.displaySettings);
 paintWhatsNewTitle();
-paintUnderline();
-let bmControlState={available:isBasinMapFeatureAvailable(),enabled:false,target:"staging",siteOrigin:"https://staging.basinmap.org"};
 let commonNamesOn=false;
+paintUnderline();
+paintCommonNames();
+let bmControlState={available:isBasinMapFeatureAvailable(),enabled:false,target:"staging",siteOrigin:"https://staging.basinmap.org"};
 async function refreshBasinMapControlState(){
   const stored=await chrome.storage.local.get("matchingSettings").catch(()=>({}));
   commonNamesOn=stored?.matchingSettings?.commonNames===true;
+  paintCommonNames();
   if(!isBasinMapFeatureAvailable()){bmControlState={available:false,enabled:false,target:"production",siteOrigin:"https://basinmap.org"};return;}
   bmControlState=await loadBasinMapState(chrome).catch(()=>bmControlState);
 }
 chrome.storage.onChanged.addListener((changes,area)=>{
-  if(area==="local"&&changes.matchingSettings)commonNamesOn=changes.matchingSettings.newValue?.commonNames===true;
+  if(area==="local"&&changes.matchingSettings){
+    commonNamesOn=changes.matchingSettings.newValue?.commonNames===true;
+    paintCommonNames();
+  }
   if(area==="local"&&(changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_TARGET_KEY]))void refreshBasinMapControlState();
 });
 await Promise.all([readPanelAuto(),readSiteAuto(),refreshBasinMapControlState()]);
@@ -539,13 +561,7 @@ const palette=createCommandPalette({
         title:commonNamesOn?"Turn common-name highlighting off":"Highlight unambiguous common names",
         description:"Highlight unambiguous English common names on webpages and PDFs",
         keywords:"common names vernacular game fish english highlighting toggle",
-        run:async()=>{
-          const stored=await chrome.storage.local.get("matchingSettings").catch(()=>({}));
-          const prev=stored?.matchingSettings||{};
-          const nextCommon=prev.commonNames!==true;
-          commonNamesOn=nextCommon;
-          await chrome.storage.local.set({matchingSettings:{quotes:prev.quotes!==false,context:prev.context!==false,commonNames:nextCommon}}).catch(()=>{});
-        },
+        run:()=>setCommonNamesSetting(!commonNamesOn),
       },
       {
         id:"bm-mapped",
