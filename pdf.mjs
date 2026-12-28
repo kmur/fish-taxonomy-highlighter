@@ -1078,6 +1078,7 @@ function syncOptions(){
   $("pdf-match-mode").value=pdfMode;
   $("match-quotes").checked=matching.quotes;
   $("match-context").checked=matching.context;
+  if($("match-common-names"))$("match-common-names").checked=matching.commonNames;
   $("pdf-higher").value=display.higher;
   $("pdf-density").value=display.density;
   $("pdf-link-style").value=display.linkStyle;
@@ -1086,8 +1087,8 @@ function syncOptions(){
 }
 $("pdf-auto-underline").addEventListener("change",()=>chrome.storage.local.set({displaySettings:{...display,autoUnderline:$("pdf-auto-underline").checked}}));
 $("switch-underline").addEventListener("change",()=>{badgesForced.clear();chrome.storage.local.set({displaySettings:{...display,linkStyle:$("switch-underline").checked?"underline":"badge"}});});
-for(const [id,key] of [["match-quotes","quotes"],["match-context","context"]]){
-  $(id).addEventListener("change",()=>chrome.storage.local.set({matchingSettings:{...matching,[key]:$(id).checked}}));
+for(const [id,key] of [["match-quotes","quotes"],["match-context","context"],["match-common-names","commonNames"]]){
+  $(id)?.addEventListener("change",()=>chrome.storage.local.set({matchingSettings:{...matching,[key]:$(id).checked}}));
 }
 for(const [id,key] of [["pdf-higher","higher"],["pdf-density","density"],["pdf-link-style","linkStyle"]]){
   $(id).addEventListener("change",()=>chrome.storage.local.set({displaySettings:{...display,[key]:$(id).value}}));

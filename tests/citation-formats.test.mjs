@@ -108,6 +108,7 @@ test("buildLiteratureLinks emits BHL, Wikipedia, and synonym-to-BHL links separa
     { written: "Panchax polychromus", uncertain: false },
     { written: "Aphyosemion australe", uncertain: false },
     { written: "Fundulus gardneri", uncertain: true },
+    { written: "Largemouth bass", form: "common-name", uncertain: false },
   ]);
   assert.equal(lit.length, 3);
   assert.deepEqual(lit.map((l) => l.sourceKey), ["bhl", "wikipedia", "bhl-synonym"]);

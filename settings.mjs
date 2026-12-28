@@ -35,7 +35,7 @@ function sync(settings){
  $("settings-toolbar-mode").value=normalizeToolbarMode(settings[TOOLBAR_MODE]);
  if($("settings-theme"))$("settings-theme").value=["system","light","dark"].includes(settings.uiTheme)?settings.uiTheme:"system";
  const m=normalizeMatching(settings.matchingSettings);
- $("settings-quotes").checked=m.quotes;$("settings-context").checked=m.context;$("settings-lookup").checked=settings[LOOKUP_SETTING]!==false;
+ $("settings-quotes").checked=m.quotes;$("settings-context").checked=m.context;if($("settings-common-names"))$("settings-common-names").checked=m.commonNames;$("settings-lookup").checked=settings[LOOKUP_SETTING]!==false;
 }
 const keys=["matchingSettings",LOOKUP_SETTING,TOOLBAR_MODE,"uiTheme",BASINMAP_ENABLED_KEY,BASINMAP_SYNC_KEY,BASINMAP_TARGET_KEY,BASINMAP_CACHE_KEY];
 chrome.storage.local.get(keys).then(async settings=>{sync(settings);await syncBasinMapUi(settings);});
@@ -98,7 +98,7 @@ if(isBasinMapFeatureAvailable()){
   }finally{btn.disabled=false;}
  });
 }
-for(const [id,key] of [["settings-quotes","quotes"],["settings-context","context"]])$(id).addEventListener("change",async()=>{
+for(const [id,key] of [["settings-quotes","quotes"],["settings-context","context"],["settings-common-names","commonNames"]])$(id)?.addEventListener("change",async()=>{
  const stored=await chrome.storage.local.get("matchingSettings");await chrome.storage.local.set({matchingSettings:{...normalizeMatching(stored.matchingSettings),[key]:$(id).checked}});
 });
 $("settings-toolbar-mode").addEventListener("change",()=>chrome.storage.local.set({[TOOLBAR_MODE]:$("settings-toolbar-mode").value}));

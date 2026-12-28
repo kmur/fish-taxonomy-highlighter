@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { JSDOM } from "jsdom";
 import { createLookupIndex, singularizeToken } from "../quick-lookup.mjs";
+import { createCommonNameMatcher } from "../common-name-matcher.mjs";
 import { createMatcher } from "../taxonomy.mjs";
 import { createSummary } from "../summary.mjs";
 
@@ -189,4 +190,86 @@ test("createSummary displays aquarium common names and filters Matches by common
     globalThis.fetch = prevFetch;
     dom.window.close();
   }
+});
+
+test("opt-in common-name highlighting is off by default and matches unambiguous game-fish names without traps", () => {
+  const matcher = createMatcher(fish, { vernaculars: vernacular, aquariumAliases: aquarium });
+  const gameFishExcerpt =
+    "Large freshwater fish such as alligator gar, lake sturgeon and flathead catfish are prized alongside " +
+    "common snook, northern pike, muskellunge, walleye, sauger, swordfish, bluegills, tench, dolphinfish, " +
+    "yellow perch, rock bass, largemouth bass, striped bass, rainbow trout, brown trout, golden dorado, arapaima and barramundi. " +
+    "Ambiguous traps like anglers, black bass, rough fish, American Angler, freshwater eel, redfish, bass guitar, drum kit and char array must stay unmatched.";
+
+  // Default (off): 0 hits on common names
+  const offScan = matcher.scanBlocks([gameFishExcerpt]);
+  assert.equal(offScan.results[0].length, 0);
+
+  // Enabled: clean unambiguous hits, zero traps
+  const onScan = matcher.scanBlocks([gameFishExcerpt], { commonNames: true });
+  const matchedPhrases = onScan.results[0].map((h) => h.written.toLowerCase());
+  const matchedSpecies = new Set(onScan.results[0].map((h) => onScan.records[h.ids[0]].name));
+
+  for (const expectedPhrase of [
+    "alligator gar",
+    "lake sturgeon",
+    "flathead catfish",
+    "common snook",
+    "northern pike",
+    "muskellunge",
+    "walleye",
+    "sauger",
+    "swordfish",
+    "bluegills",
+    "tench",
+    "dolphinfish",
+    "yellow perch",
+    "rock bass",
+    "largemouth bass",
+    "striped bass",
+    "rainbow trout",
+    "brown trout",
+    "golden dorado",
+    "arapaima",
+    "barramundi",
+  ]) {
+    assert.ok(matchedPhrases.includes(expectedPhrase), `expected common-name match for "${expectedPhrase}", got: ${matchedPhrases.join(", ")}`);
+  }
+
+  for (const trap of [
+    "anglers",
+    "black bass",
+    "rough fish",
+    "american angler",
+    "freshwater eel",
+    "redfish",
+    "bass",
+    "drum",
+    "char",
+  ]) {
+    assert.ok(!matchedPhrases.includes(trap), `trap "${trap}" should NOT match`);
+  }
+
+  assert.ok(matchedSpecies.has("Atractosteus spatula"));
+  assert.ok(matchedSpecies.has("Salmo trutta"));
+  assert.ok(matchedSpecies.has("Salminus brasiliensis"));
+  assert.ok(matchedSpecies.has("Lepomis macrochirus"));
+  assert.ok(onScan.results[0].every((h) => h.form === "common-name" && h.match_method === "common-name" && !h.uncertain));
+
+  // Latin scientific names always win and never overlap common-name hits
+  const mixed = matcher.scanBlocks(["Salmo trutta (brown trout) and Atractosteus spatula."], { commonNames: true });
+  assert.deepEqual(
+    mixed.results[0].map((h) => [h.written, h.form === "common-name" ? "common-name" : "latin", mixed.records[h.ids[0]].name]),
+    [
+      ["Salmo trutta", "latin", "Salmo trutta"],
+      ["brown trout", "common-name", "Salmo trutta"],
+      ["Atractosteus spatula", "latin", "Atractosteus spatula"],
+    ]
+  );
+
+  // Direct trie sanity
+  const cm = createCommonNameMatcher(
+    { taxa: fish.taxa.map((r) => [r.accepted_name, ["order", "family", "genus", "species"].indexOf(r.rank), r.parent_id, r.flags]) },
+    { vernaculars: vernacular, aquariumAliases: aquarium }
+  );
+  assert.ok(cm.size > 4000);
 });

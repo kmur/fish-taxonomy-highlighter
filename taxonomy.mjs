@@ -1,6 +1,8 @@
 import {scanWithPdfHyphens} from "./pdf-hyphens.mjs";
 import {REVIEWED_SPELLINGS,REVIEWED_COMBINATIONS} from "./spelling-variants.mjs";
 import {createContextScanner} from "./context-matcher.mjs";
+import {createCommonNameMatcher} from "./common-name-matcher.mjs";
+import {normalizeMatching} from "./matching-options.mjs";
 import {EXTRA_FILTERS, referenceMatches, environmentText, effectiveEnvironment} from "./reference-filters.mjs";
 import {buildTaxonExternalLinks} from "./taxon-external-links.mjs";
 export const RANKS = ["order", "family", "genus", "species"];
@@ -25,7 +27,7 @@ export function describe(index, id) {
   };
 }
 
-export function createMatcher(source) {
+export function createMatcher(source, extras = {}) {
   // The persisted canonical objects own identifiers; compact rows are an
   // internal scan optimization. Aliases only reference accepted record IDs.
   const canonical = source.taxa.map((row, id) => Array.isArray(row) ? {
@@ -96,13 +98,27 @@ export function createMatcher(source) {
   }
 
   const scanner = createContextScanner({index,names,aliasStatuses,formerGenera,reviewedSpellings});
+  let commonMatcher = null;
+  function getCommonMatcher() {
+    if (!commonMatcher && (extras?.vernaculars || extras?.aquariumAliases)) {
+      commonMatcher = createCommonNameMatcher(index, extras);
+    }
+    return commonMatcher;
+  }
   function scan(text, options, context) {
-    return scanner.scan(text,options,context).hits;
+    const hits = scanner.scan(text,options,context).hits;
+    if (normalizeMatching(options).commonNames) {
+      const cm = getCommonMatcher();
+      if (cm) return [...hits, ...cm.scan(text, hits)].sort((a, b) => a.start - b.start);
+    }
+    return hits;
   }
 
   function scanBlocks(blocks, options, context = {}, hints = [], pdfHyphens = []) {
     const records = {};
     let next = context;
+    const matchOpts = normalizeMatching(options);
+    const cm = matchOpts.commonNames ? getCommonMatcher() : null;
     // Genera named so far on the page, most recent last (see context-matcher).
     const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-12);
     const results = blocks.map((text,i) => {
@@ -110,7 +126,8 @@ export function createMatcher(source) {
       const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice()};
       const result=Array.isArray(pdfHyphens[i])?scanWithPdfHyphens(scanner,text,options,incoming,pdfHyphens[i]):scanner.scan(text,options,incoming);
       next = result.context;
-      for (const hit of result.hits) {
+      const blockHits = cm ? [...result.hits, ...cm.scan(text, result.hits)].sort((a, b) => a.start - b.start) : result.hits;
+      for (const hit of blockHits) {
         for (const id of hit.ids) {
           if (records[id]) continue;
           records[id] = describe(index,id);
@@ -118,7 +135,7 @@ export function createMatcher(source) {
             if (!records[ancestor.id]) records[ancestor.id] = describe(index,ancestor.id);
           }
         }
-        if (hit.uncertain || hit.ids.length !== 1) continue;
+        if (hit.uncertain || hit.ids.length !== 1 || hit.form === "common-name") continue;
         // A subgenus or synonym genus counts as its accepted genus too.
         const record = records[hit.ids[0]];
         const genera = [record?.rank === "genus" ? record.name : record?.rank === "species" ? String(record.name).split(" ")[0] : "",
@@ -126,7 +143,7 @@ export function createMatcher(source) {
         for (const g of genera) if (/^\p{Lu}\p{Ll}{2,}$/u.test(g)) { const at = pageGenera.indexOf(g); if (at >= 0) pageGenera.splice(at, 1); pageGenera.push(g); }
         if (pageGenera.length > 12) pageGenera.splice(0, pageGenera.length - 12);
       }
-      return result.hits;
+      return blockHits;
     });
     return {results, records, context:next, pageGenera};
   }

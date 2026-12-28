@@ -170,7 +170,7 @@ function buildTaxonExternalLinks(taxon) {
       const seenSyn = new Set([name.toLowerCase()]);
       let synCount = 0;
       for (const m of mentions) {
-        if (!m || m.uncertain) continue;
+        if (!m || m.uncertain || m.form === "common-name") continue;
         for (const raw of [m.written, m.inferred_name]) {
           const clean = String(raw || "").trim().replace(/\s+/g, " ");
           if (!/^[A-Z][a-zA-Z-]+\s+[a-z][a-z-]+$/.test(clean)) continue;

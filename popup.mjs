@@ -105,6 +105,7 @@ function renderSettings(stored) {
   const matching=normalizeMatching(stored.matchingSettings);
   $("match-quotes").checked=matching.quotes;
   $("match-context").checked=matching.context;
+  if($("match-common-names"))$("match-common-names").checked=matching.commonNames;
   $("auto-open-pdf").checked=stored.autoOpenPdf===true;
   $("auto-underline").checked=display.autoUnderline;
   const filter = normalizeFilter(stored.taxonFilter);
@@ -345,8 +346,8 @@ $("clear").addEventListener("click", () => {
     .catch(() => notice("There are no badges on this page."));
 });
 
-for(const [id,key] of [["match-quotes","quotes"],["match-context","context"]]) {
-  $(id).addEventListener("change",async()=>{
+for(const [id,key] of [["match-quotes","quotes"],["match-context","context"],["match-common-names","commonNames"]]) {
+  $(id)?.addEventListener("change",async()=>{
     const stored=await chrome.storage.local.get("matchingSettings");
     await chrome.storage.local.set({matchingSettings:{...normalizeMatching(stored.matchingSettings),[key]:$(id).checked}});
   });

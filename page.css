@@ -26,6 +26,7 @@
   cursor: pointer !important;
 }
 [data-fth-managed-badge].fth-alternative { background: #285a91 !important; }
+[data-fth-managed-badge].fth-common { background: #1f7a7a !important; }
 [data-fth-managed-badge].fth-higher { background: #765297 !important; }
 [data-fth-managed-badge].fth-review { color: #fff !important; background: #c45a0a !important; border-color: #a84b06 !important; cursor: help !important; }
 [data-fth-managed-badge].fth-review.fth-subtle:not(.fth-emphasized) { color: #c45a0a !important; background: transparent !important; border-color: transparent !important; }
@@ -59,6 +60,7 @@
 
 /* Underline style: names underlined in the badge colours, no badges. */
 ::highlight(fth-u-species) { text-decoration: underline dotted #2463b4 2px; background-color: #2463b414; }
+::highlight(fth-u-common) { text-decoration: underline dashed #1f7a7a 2px; background-color: #1f7a7a14; }
 ::highlight(fth-u-aka) { text-decoration: underline dotted #187647 2px; background-color: #18764714; }
 ::highlight(fth-u-higher) { text-decoration: underline dotted #765297 2px; background-color: #76529712; }
 ::highlight(fth-u-review) { text-decoration: underline dotted #c45a0a 2px; background-color: #c45a0a14; }

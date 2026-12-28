@@ -112,11 +112,14 @@ chrome.storage.onChanged?.addListener((changes,area)=>{
 refreshIcon(false);
 let matcherPromise;
 function getMatcher() {
-  if (!matcherPromise) matcherPromise = fetch(chrome.runtime.getURL("data/fish.json"))
-    .then(response => {
+  if (!matcherPromise) matcherPromise = Promise.all([
+    fetch(chrome.runtime.getURL("data/fish.json")).then(response => {
       if (!response.ok) throw new Error("Unable to load the local taxonomy index");
       return response.json();
-    }).then(createMatcher).then(async matcher => {
+    }),
+    fetch(chrome.runtime.getURL("data/vernacular.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(chrome.runtime.getURL("data/aquarium-aliases.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
+  ]).then(([source, vernaculars, aquariumAliases]) => createMatcher(source, { vernaculars, aquariumAliases })).then(async matcher => {
       // Restore verified IDs without new requests; never override the release.
       const cached = await chrome.storage.local.get(null);
       for (const [key, value] of Object.entries(cached)) {

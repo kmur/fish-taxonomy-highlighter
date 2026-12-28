@@ -11,7 +11,7 @@ export function documentExportFilename(title,extension="csv",{page,kind="taxonom
 }
 export function matchExplanation(hit,record){
   const methods={"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","parenthesized-subgenus":"Parenthesized subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate",
-    abbreviation:"Contextual abbreviation",context:"Genus context",accepted:"Accepted name",alternative:"Historical synonym / alternative name","former-genus":"Historical genus split"};
+    "common-name":"Common name",abbreviation:"Contextual abbreviation",context:"Genus context",accepted:"Accepted name",alternative:"Historical synonym / alternative name","former-genus":"Historical genus split"};
   const label=methods[hit.match_method]||methods[hit.form]||hit.form||"Name match";
   return [label,hit.inferred_name&&hit.inferred_name!==hit.written?"Inferred: "+hit.inferred_name:"",
     hit.spelling_variant?"Indexed spelling: "+hit.spelling_variant:"",hit.historical_combination?"Historical: "+hit.historical_combination:"",

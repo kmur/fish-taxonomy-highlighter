@@ -141,6 +141,7 @@ a { color: #2463b4; }
 
 .reference-traits { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
 .environment-pill,.conservation-pill { display:inline-block; font-size:11px; font-weight:600; padding:2px 6px; border-radius:5px; border:1px solid #cbd7e5; background:#e9f2ff; color:#204878; }
+.common-name-pill { display:inline-block; font-size:11px; font-weight:600; padding:1px 5px; border-radius:5px; border:1px solid #b3d8d8; background:#e8f6f6; color:#185d5d; }
 .conservation-pill.iucn-LC { background:#e5f4e5; color:#225b31; border-color:#b1d5b3; }
 .conservation-pill.iucn-NT,.conservation-pill.iucn-VU { background:#fff1cf; color:#745011; border-color:#dfc07a; }
 .conservation-pill.iucn-EN,.conservation-pill.iucn-CR { background:#fde3e7; color:#8c2439; border-color:#df9da7; }

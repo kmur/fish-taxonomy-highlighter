@@ -482,11 +482,15 @@ display=normalizeDisplay(storedStartup.displaySettings);
 paintWhatsNewTitle();
 paintUnderline();
 let bmControlState={available:isBasinMapFeatureAvailable(),enabled:false,target:"staging",siteOrigin:"https://staging.basinmap.org"};
+let commonNamesOn=false;
 async function refreshBasinMapControlState(){
+  const stored=await chrome.storage.local.get("matchingSettings").catch(()=>({}));
+  commonNamesOn=stored?.matchingSettings?.commonNames===true;
   if(!isBasinMapFeatureAvailable()){bmControlState={available:false,enabled:false,target:"production",siteOrigin:"https://basinmap.org"};return;}
   bmControlState=await loadBasinMapState(chrome).catch(()=>bmControlState);
 }
 chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==="local"&&changes.matchingSettings)commonNamesOn=changes.matchingSettings.newValue?.commonNames===true;
   if(area==="local"&&(changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_TARGET_KEY]))void refreshBasinMapControlState();
 });
 await Promise.all([readPanelAuto(),readSiteAuto(),refreshBasinMapControlState()]);
@@ -527,6 +531,21 @@ const palette=createCommandPalette({
         keywords:"scan highlight refresh rescan",
         hidden:!canScanPanelTab(tabKind)||readerMode,
         run:()=>{showView("matches");void scanFlow.scan();},
+      },
+      {
+        id:"toggle-common-names",
+        group:"Scan & inspect",
+        category:"Controls",
+        title:commonNamesOn?"Turn common-name highlighting off":"Highlight unambiguous common names",
+        description:"Highlight unambiguous English common names on webpages and PDFs",
+        keywords:"common names vernacular game fish english highlighting toggle",
+        run:async()=>{
+          const stored=await chrome.storage.local.get("matchingSettings").catch(()=>({}));
+          const prev=stored?.matchingSettings||{};
+          const nextCommon=prev.commonNames!==true;
+          commonNamesOn=nextCommon;
+          await chrome.storage.local.set({matchingSettings:{quotes:prev.quotes!==false,context:prev.context!==false,commonNames:nextCommon}}).catch(()=>{});
+        },
       },
       {
         id:"bm-mapped",

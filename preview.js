@@ -392,7 +392,7 @@
         if (hit.code) fragment.append(element("div", "written", "Code " + hit.code + " matches more than one species. Choose one below."));
       } else {
         const head = element("div", "card-head");
-        head.append(element("div", "rank", first.provider_only ? "AKA record" : "Accepted " + first.rank));
+        head.append(element("div", "rank", first.provider_only ? "AKA record" : hit.form === "common-name" ? "Common name" : "Accepted " + first.rank));
         if (first.rank === "species" && globalThis.chrome?.storage?.local) {
           const bmKey = bookmarkKey(first);
           if (bmKey) {
@@ -443,18 +443,26 @@
         if (!first.provider_only && writtenClean && writtenClean !== first.name) {
           const map = element("div", "synonym-map");
           map.dataset.noI18n = "";
-          const tag = first.rank === "species" || first.rank === "genus" ? "i" : "span";
-          map.append(element(tag, "synonym-old", writtenClean), element("span", "synonym-arrow", " → "), element(tag, "synonym-current", first.name));
+          const curTag = first.rank === "species" || first.rank === "genus" ? "i" : "span";
+          const oldTag = hit.form === "common-name" ? "span" : curTag;
+          map.append(element(oldTag, "synonym-old", writtenClean), element("span", "synonym-arrow", " → "), element(curTag, "synonym-current", first.name));
           fragment.append(map);
         }
         if (first.provider_only) fragment.append(element("div", "written", "AKA record, not in this Catalogue of Life edition"));
         if (hit.form !== "accepted" || hit.written.replace(/\s+/g, " ") !== first.name) {
-          fragment.append(element("div", "written", (hit.alias_status === "historical_superseded" ? "Historical synonym: " : "Matched as ") + hit.written.replace(/\s+/g, " ")));
+          const cleanWritten = hit.written.replace(/\s+/g, " ");
+          if (hit.form === "common-name") {
+            const cnLine = element("div", "written", (globalThis.fthI18n?.t?.("Common name: {name}", { name: cleanWritten })) ?? ("Common name: " + cleanWritten));
+            cnLine.dataset.noI18n = "";
+            fragment.append(cnLine);
+          } else {
+            fragment.append(element("div", "written", (hit.alias_status === "historical_superseded" ? "Historical synonym: " : "Matched as ") + cleanWritten));
+          }
         }
         if (hit.context_genus) fragment.append(element("div", "written",
           (hit.form === "abbreviation" ? "Abbreviation" : "Genus context") + ": " + hit.context_genus +
           (hit.inferred_name ? " → " + hit.inferred_name : "")));
-        if(hit.match_method)fragment.append(element("div","written",({"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","parenthesized-subgenus":"Parenthesized subgenus","species-code":"Three-letter species code","abbreviated-subgenus":"Abbreviated subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate"})[hit.match_method]||hit.match_method));
+        if(hit.match_method)fragment.append(element("div","written",({"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","parenthesized-subgenus":"Parenthesized subgenus","species-code":"Three-letter species code","abbreviated-subgenus":"Abbreviated subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate","common-name":"Matched by common name"})[hit.match_method]||hit.match_method));
         if(hit.author_tentative)fragment.append(element("div","written","Author’s placement is tentative"));
         if(hit.alias_status==="reader_verified_combination")fragment.append(element("div","written","Reader-verified historical combination"));
         if(hit.spelling_variant)fragment.append(element("div","written","Spelling variant of "+hit.spelling_variant));

@@ -402,16 +402,19 @@ export function createSummary(root, callbacks) {
     if (currentFocus === record.id) box.classList.add("active-card");
     const otherNames = [...entry.written].filter(written => written !== record.name);
     box.append(row);
+    const commonOnly = entry.hits.length > 0 && entry.hits.every(h => h.form === "common-name");
     if (otherNames.length) {
       const map = make("div", "synonym-map");
       map.dataset.noI18n = "";
-      const tag = record.rank === "species" || record.rank === "genus" ? "i" : "span";
-      map.append(make(tag, "synonym-old", otherNames.join(" · ")), make("span", "synonym-arrow", " → "), make(tag, "synonym-current", record.name));
+      const curTag = record.rank === "species" || record.rank === "genus" ? "i" : "span";
+      const oldTag = commonOnly ? "span" : curTag;
+      map.append(make(oldTag, "synonym-old", otherNames.join(" · ")), make("span", "synonym-arrow", " → "), make(curTag, "synonym-current", record.name));
       box.append(map);
     }
     // Mention count sits with the habitat and Red List pills.
     const traits = make("div", "reference-traits");
     traits.append(make("span", "counts", entry.hits.length + (entry.hits.length === 1 ? " mention" : " mentions")));
+    if (commonOnly) traits.append(make("span", "common-name-pill", "Common name"));
     box.append(traits);
     if(interactive&&record.rank==="species"){
       const family=record.lineage?.find(n=>n.rank==="family");

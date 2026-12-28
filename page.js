@@ -27,8 +27,8 @@
   let autoInitialized = false;
   let display = {linkStyle: "badge", density: "every", higher: "all"};
   const changedSettings = new Set();
-  let matching = {quotes:true,context:true};
-  const readMatching = value => ({quotes:value?.quotes !== false, context:value?.context !== false});
+  let matching = {quotes:true,context:true,commonNames:false};
+  const readMatching = value => ({quotes:value?.quotes !== false, context:value?.context !== false, commonNames:value?.commonNames === true});
 
   function isBasinMapDocument() {
     return Boolean(document.querySelector('meta[name="basinmap-taxonomy"]'));
@@ -63,7 +63,7 @@
   // Underline style (like the AKA Species Linker): names are underlined in
   // the badge colours, no badges are inserted, and hovering or clicking a
   // name opens the card.
-  const underlineKinds = ["species", "aka", "higher", "review"];
+  const underlineKinds = ["species", "common", "aka", "higher", "review"];
   function clearHighlights() {
     for (const category of categories) CSS.highlights.delete("fth-" + category);
     for (const kind of underlineKinds) CSS.highlights.delete("fth-u-" + kind);
@@ -72,7 +72,8 @@
     if (hit.uncertain) return "review";
     const record = snapshot.records[hit.ids[0]];
     if (record?.rank !== "species") return "higher";
-    return globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary?.isAKA ? "aka" : "species";
+    if (globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary?.isAKA) return "aka";
+    return hit.form === "common-name" ? "common" : "species";
   }
   // Pointer over an underlined name: find it with the caret under the pointer.
   let underlineFrame = 0, underlineActive = null;
@@ -233,7 +234,8 @@
     badge.setAttribute("data-fth-managed-badge", "1");
     badge.className = "fth-badge " + (hit.uncertain ? "fth-review" :
       record.rank !== "species" ? "fth-higher" :
-      hit.form === "accepted" ? "fth-species" : "fth-alternative");
+      hit.form === "accepted" ? "fth-species" :
+      hit.form === "common-name" ? "fth-common" : "fth-alternative");
     badge.textContent = hit.form === "former-genus" ? "Split" : hit.uncertain ? "?" : "CoL ↗";
     if (hit.uncertain) {
       badge.title = hit.form === "former-genus"

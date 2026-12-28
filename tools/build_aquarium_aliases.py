@@ -190,6 +190,44 @@ MULTILINGUAL_ALIASES = [
     ("Xiphophorus maculatus", "species", "Plati", "pt"),
 ]
 
+# Well-known English freshwater & marine game fish missing from FishBase 1010.
+GAME_FISH_ALIASES = [
+    ("Salmo trutta", "species", "Brown trout"),
+    ("Salminus brasiliensis", "species", "Golden dorado"),
+    ("Pangasianodon gigas", "species", "Mekong giant catfish"),
+    ("Clarias gariepinus", "species", "African sharptooth catfish"),
+    ("Tor putitora", "species", "Golden mahseer"),
+    ("Squalius cephalus", "species", "Common chub"),
+    ("Macquaria ambigua", "species", "Golden perch"),
+    ("Pomoxis annularis", "species", "White crappie"),
+    ("Lepomis microlophus", "species", "Redear sunfish"),
+    ("Lepomis gulosus", "species", "Warmouth"),
+    ("Salvelinus malma", "species", "Dolly Varden trout"),
+    ("Catlocarpio siamensis", "species", "Giant barb"),
+    ("Arapaima gigas", "species", "Arapaima"),
+    ("Channa striata", "species", "Common snakehead"),
+    ("Channa marulius", "species", "Bullseye snakehead"),
+    ("Hucho taimen", "species", "Siberian taimen"),
+    ("Oncorhynchus clarkii", "species", "Cutthroat trout"),
+    ("Esox reicherti", "species", "Amur pike"),
+    ("Silurus asotus", "species", "Amur catfish"),
+    ("Hepsetus odoe", "species", "African pike"),
+    ("Bagarius yarrelli", "species", "Goonch catfish"),
+    ("Siniperca chuatsi", "species", "Mandarin fish"),
+    ("Megalops atlanticus", "species", "Atlantic tarpon"),
+    ("Epinephelus itajara", "species", "Atlantic goliath grouper"),
+    ("Istiophorus platypterus", "species", "Pacific sailfish"),
+    ("Istiophorus albicans", "species", "Atlantic sailfish"),
+    ("Kajikia albida", "species", "White marlin"),
+    ("Lutjanus griseus", "species", "Mangrove snapper"),
+    ("Seriola lalandi", "species", "California yellowtail"),
+    ("Platycephalus fuscus", "species", "Dusky flathead"),
+    ("Pollachius pollachius", "species", "European pollock"),
+    ("Centropomus parallelus", "species", "Fat snook"),
+    ("Centropomus viridis", "species", "Pacific snook"),
+    ("Sphyraena afra", "species", "Guinean barracuda"),
+]
+
 
 def norm(text):
     return unicodedata.normalize("NFC", " ".join(str(text or "").split())).casefold()
@@ -459,7 +497,7 @@ def build_aquarium_aliases(html_list, out_path, offline_merge=False):
                             merged[k] = [tid, label, 1]
 
     missing_curated = []
-    for sci_name, expected_rank, label in CURATED_ALIASES:
+    for sci_name, expected_rank, label in CURATED_ALIASES + GAME_FISH_ALIASES:
         tid = resolve(sci_name, expected_rank)
         if tid is None:
             missing_curated.append((sci_name, expected_rank, label))
