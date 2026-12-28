@@ -106,10 +106,12 @@ test("golden common-name queries: exact, plurals, hyphens, trade aliases, groups
   assert.equal(names("Lebiste")[0], "Poecilia reticulata");
   assert.ok(names("Peixe-palhaço").some(n => n === "Amphiprion ocellaris" || n === "Amphiprion"));
 
-  // Strictly freshwater killifish genera do not report Marine-only environment
-  const chroma = index.search("Chromaphyosemion").rows[0];
-  assert.equal(chroma.record.name, "Chromaphyosemion");
-  assert.equal(chroma.record.environment_text, "Freshwater");
+  // Strictly freshwater genera across freshwater families do not report Marine-only environment
+  for (const fwGenus of ["Chromaphyosemion", "Duboisialestes", "Somileptus", "Anaspidoglanis", "Neotropius", "Edelia"]) {
+    const rec = index.search(fwGenus).rows[0]?.record;
+    assert.equal(rec?.name, fwGenus);
+    assert.equal(rec?.environment_text, "Freshwater", `expected Freshwater for ${fwGenus}, got ${rec?.environment_text}`);
+  }
 
   // Speed check across keystrokes (<15ms avg warm search)
   const queries = ["goldfish", "guppies", "red-tailed shark", "german blue ram", "molly", "clownfish", "goldfsh", "Poecilia reticulata"];

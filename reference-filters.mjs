@@ -13,15 +13,32 @@ export const EXTRA_FILTERS = {
 };
 export const ENV_BITS = {freshwater:1,brackish:2,marine:4,terrestrial:8};
 const STRICTLY_FRESHWATER_FAMILIES = new Set([
-  "Nothobranchiidae",
-  "Rivulidae",
+  "Alestidae",
+  "Aphredoderidae",
   "Aplocheilidae",
+  "Apteronotidae",
+  "Claroteidae",
+  "Cobitidae",
+  "Esocidae",
+  "Goodeidae",
+  "Nothobranchiidae",
+  "Osteoglossidae",
+  "Pantodontidae",
+  "Percichthyidae",
+  "Percidae",
+  "Percopsidae",
+  "Polypteridae",
+  "Psilorhynchidae",
+  "Rivulidae",
+  "Schilbeidae",
   "Valenciidae",
 ]);
 export function effectiveEnvironment(record, lineage = []) {
   const raw = record?.environment;
+  const isExtinct = Boolean(Number(record?.flags || 0) & 2) || Boolean(record?.extinct);
   if (
     raw === ENV_BITS.marine &&
+    !isExtinct &&
     String(record?.rank || "").toLowerCase() === "genus" &&
     Array.isArray(lineage) &&
     lineage.some((n) => n?.rank === "family" && STRICTLY_FRESHWATER_FAMILIES.has(n.name))

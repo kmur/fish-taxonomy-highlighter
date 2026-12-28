@@ -16,7 +16,19 @@ test("URL, email and breadcrumb text is ignored without altering adjacent name o
  for(const hit of r.results[0])assert.equal(text.slice(hit.start,hit.end),hit.written);
 });
 test("geography is not elevated into taxonomic evidence by nearby species matches",()=>{
- const blocks=["Aphyosemion australe from Sierra Leone.","Species collected in the Niger River, Morocco and Sierra Leone.","Sierra","Niger Delta","Republic of the Niger","The genus Sierra is a synonym.","desde Guinea hasta Angola.","Argentina and Oman.","Angola ansorgii. The genus Angola is a synonym."];
+ const blocks=[
+   "Aphyosemion australe from Sierra Leone.",
+   "Species collected in the Niger River, Morocco and Sierra Leone.",
+   "Sierra",
+   "Niger Delta",
+   "Republic of the Niger",
+   "The genus Sierra is a synonym.",
+   "desde Guinea hasta Angola.",
+   "Argentina and Oman.",
+   "Angola ansorgii. The genus Angola is a synonym.",
+   "British Columbia, Patagonia, Peter, Media, Lotus, UCLA, Victor and Yoga are ordinary words.",
+   "The genus Columbia and the genus Patagonia are listed.",
+ ];
  const r=matcher.scanBlocks(blocks);
  assert.deepEqual(r.results[0].map(h=>h.written),["Aphyosemion australe"]);
  assert.ok(r.results.slice(1,5).every(h=>h.length===0));
@@ -25,8 +37,20 @@ test("geography is not elevated into taxonomic evidence by nearby species matche
  assert.equal(r.results[6].length,0);
  assert.equal(r.results[7].length,0);
  assert.deepEqual(r.results[8].map(h=>h.written),["Angola ansorgii","Angola"]);
- const chromaScan=matcher.scanBlocks(["Chromaphyosemion"]);
- assert.equal(chromaScan.records[chromaScan.results[0][0].ids[0]].environment_text,"Freshwater");
+ assert.equal(r.results[9].length,0);
+ assert.deepEqual(r.results[10].map(h=>h.written),["Columbia","Patagonia"]);
+ const chromaScan=matcher.scanBlocks(["Chromaphyosemion Duboisialestes Edelia"]);
+ for(const hit of chromaScan.results[0])assert.equal(chromaScan.records[hit.ids[0]].environment_text,"Freshwater");
+ const subScan=matcher.scanBlocks([
+   "Aphyosemion australe. Austrolebias nigripinnis. A. (Mesoaphyosemion) cameronense. A. (Mes.) cameronense.",
+   "Aphyosemion (Chromaphyosemion) bitaeniatum. Aphyosemion (Diapteron) georgiae. Fp. (Paludopanchax) arnoldi.",
+   "Aphyosemion australe var. gold. Fundulopanchax gardneri ssp. nigerianus. Aphyosemion sp. aff. striatum. Aphyosemion cf. cameronense.",
+ ]);
+ assert.deepEqual(subScan.results[0].map(h=>subScan.records[h.ids[0]].name),["Aphyosemion australe","Austrolebias nigripinnis","Aphyosemion cameronense","Aphyosemion cameronense"]);
+ assert.deepEqual(subScan.results[1].map(h=>subScan.records[h.ids[0]].name),["Aphyosemion bitaeniatum","Aphyosemion georgiae","Fundulopanchax arnoldi"]);
+ assert.deepEqual(subScan.results[2].map(h=>subScan.records[h.ids[0]].name),["Aphyosemion australe","Fundulopanchax gardneri","Aphyosemion striatum","Aphyosemion cameronense"]);
+ assert.equal(subScan.results[2][2].uncertain,true);
+ assert.equal(subScan.results[2][3].uncertain,true);
  const lookup=matcher.scanBlocks(["Roloffia Berkenkamp. Callopanchax occidentalis."]);
  assert.ok(lookup.results[0].some(h=>h.form==="former-genus"&&h.uncertain));
  assert.ok(lookup.results[0].some(h=>h.written==="Callopanchax occidentalis"&&!h.uncertain));

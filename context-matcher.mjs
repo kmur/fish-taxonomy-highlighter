@@ -176,7 +176,10 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     prefixes.get(key).push(genus);
   }
   prefixes.set("fp",genera.has("Fundulopanchax")?["Fundulopanchax"]:[]);
-  const geo = new Set(["Angola","Argentina","Mars","Morocco","Niger","Oman","Sierra"]);
+  const geo = new Set([
+    "Angola","Argentina","Columbia","Ego","Liza","Lotus","Mars","Media","Morocco",
+    "Niger","Oman","Patagonia","Peter","Rita","Satan","Sierra","Ucla","Victor","Yoga","Zeus",
+  ]);
   const explicitTaxonContext=(text,start,end)=>/\b(?:genus|genera|taxon|synonym)\s+(?:of\s+)?$/i.test(text.slice(Math.max(0,start-50),start))||/^\s*\(\s*(?:genus|taxon|synonym)\s*\)/i.test(text.slice(end,end+40));
   function headingGenus(text) {
     if (typeof text!=="string" || text.length>300) return "";
@@ -320,8 +323,10 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         // authorities or unrelated parentheses.
         const sub=masked.slice(genusEnd,genusEnd+180).match(/^\s*\(\s*([\p{Lu}][\p{L}\p{M}-]+)\s*\)\s+([\p{Ll}][\p{L}\p{M}-]+)/u);
         if(sub&&known(sub[1])&&!STOP.has(sub[2])&&(!abbr?known(word):true)){
-          const preferred=abbr?[last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)):[];
-          const parents=abbr?(preferred.length?[preferred[0]]:[...genera].filter(g=>matchesAbbrev(word,g))):[word];
+          const preferred=abbr?[...new Set([last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)))]:[];
+          const subFam=genusFamilies(sub[1]);
+          const famPreferred=preferred.filter(g=>[...genusFamilies(g)].some(f=>subFam.has(f)));
+          const parents=abbr?(famPreferred.length?[famPreferred[0]]:[...genera].filter(g=>matchesAbbrev(word,g))):[word];
           const result=resolveSubgenus({parents,subgenus:sub[1],epithet:sub[2],find:name=>find(name,3),genusFamilies});
           if(result){
             let end=genusEnd+sub[0].length;
@@ -347,10 +352,11 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         // than one resulting taxon goes to review.
         const subAbbr=!(sub&&known(sub[1]))&&masked.slice(genusEnd,genusEnd+70).match(/^(\s*(?:[/|]\s*)?)\(\s*([\p{Lu}][\p{L}\p{M}]{0,15})[\s.?]{0,4}\)(\s*(?:[/|]\s*)?)([\p{Ll}][\p{L}\p{M}-]+)/u);
         if(subAbbr&&!STOP.has(subAbbr[4])&&(abbr||known(word))&&(!/[/|]/.test(subAbbr[1]+subAbbr[3])||shortRow(t.start))){
-          const preferred=abbr?[last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)):[];
-          const parent=abbr?preferred[0]:word;
-          if(parent){
-            const a=subAbbr[2],epithet=subAbbr[4],families=genusFamilies(parent);
+          const preferred=abbr?[...new Set([last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)))]:[word];
+          const a=subAbbr[2],epithet=subAbbr[4];
+          let matchedSubAbbr=false;
+          for(const parent of preferred){
+            const families=genusFamilies(parent);
             const expansions=known(a)?[a]:parent.toLowerCase().startsWith(a.toLowerCase())?[parent]:
               [...genera].filter(g=>g!==parent&&matchesAbbrev(a,g)&&[...genusFamilies(g)].some(f=>families.has(f)));
             const ids=[...new Set([...expansions,parent].flatMap(g=>find(g+" "+epithet,3)))];
@@ -361,9 +367,11 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
                 review:ids.length>1,reason:ids.length>1?"Ambiguous subgenus abbreviation":undefined,method:"abbreviated-subgenus"});
               markGenus(parent,end);listEnd=end;previousSpecies=true;
               while(i+1<tokens.length&&tokens[i+1].end<=end)i++;
-              continue;
+              matchedSubAbbr=true;
+              break;
             }
           }
+          if(matchedSubAbbr)continue;
         }
         const parenthetical=masked.slice(genusEnd).match(/^\s*\(\s*=\s*([\p{Lu}][\p{L}\p{M}-]+)\s*\)\s*/u);
         if(parenthetical&&known(parenthetical[1])) {
