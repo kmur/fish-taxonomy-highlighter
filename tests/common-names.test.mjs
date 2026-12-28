@@ -92,6 +92,25 @@ test("golden common-name queries: exact, plurals, hyphens, trade aliases, groups
   // Abbreviated genus lookup prefers common/active-page species over obscure marine alphabetical matches
   assert.equal(names("A. australe")[0], "Aphyosemion australe");
 
+  // Multilingual everyday aquarium & killifish names (fr / de / es / pt)
+  assert.equal(names("Cap Lopez")[0], "Aphyosemion australe");
+  assert.equal(names("Queue de lyre")[0], "Aphyosemion australe");
+  assert.equal(names("Kap Lopez")[0], "Aphyosemion australe");
+  assert.equal(names("Prachtkärpfling")[0], "Aphyosemion");
+  assert.ok(names("Hechtling").some(n => n === "Epiplatys" || n === "Aplocheilus"));
+  assert.equal(names("Fartet")[0], "Apricaphanius iberus");
+  assert.equal(names("Samaruc")[0], "Valencia hispanica");
+  assert.equal(names("Pez lira")[0], "Aphyosemion australe");
+  assert.equal(names("Pez dorado")[0], "Carassius auratus");
+  assert.equal(names("Kinguio")[0], "Carassius auratus");
+  assert.equal(names("Lebiste")[0], "Poecilia reticulata");
+  assert.ok(names("Peixe-palhaço").some(n => n === "Amphiprion ocellaris" || n === "Amphiprion"));
+
+  // Strictly freshwater killifish genera do not report Marine-only environment
+  const chroma = index.search("Chromaphyosemion").rows[0];
+  assert.equal(chroma.record.name, "Chromaphyosemion");
+  assert.equal(chroma.record.environment_text, "Freshwater");
+
   // Speed check across keystrokes (<15ms avg warm search)
   const queries = ["goldfish", "guppies", "red-tailed shark", "german blue ram", "molly", "clownfish", "goldfsh", "Poecilia reticulata"];
   const t0 = performance.now();

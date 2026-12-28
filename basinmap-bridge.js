@@ -512,14 +512,19 @@
     };
   }
 
+  function formatNumber(value) {
+    const n = Number(value) || 0;
+    return globalThis.fthI18n?.number ? globalThis.fthI18n.number(n) : n.toLocaleString();
+  }
+
   function formatBasinMapSummary(info, translate) {
     if (!info) return "";
     const t = typeof translate === "function" ? translate : (s) => s;
     const records = Number(info.records) || 0;
     const basins = Number(info.basins) || 0;
     if (records <= 0) return t("BasinMap checklist · 0 GBIF records");
-    const recFmt = records.toLocaleString();
-    const basFmt = basins.toLocaleString();
+    const recFmt = formatNumber(records);
+    const basFmt = formatNumber(basins);
     if (records === 1 && basins === 1) {
       return t("{records} GBIF record · 1 basin").replace("{records}", recFmt);
     }
@@ -544,8 +549,8 @@
     if (info.viaFamily && !spCount) {
       return t("BasinMap genus page");
     }
-    const spFmt = spCount.toLocaleString();
-    const recFmt = records.toLocaleString();
+    const spFmt = formatNumber(spCount);
+    const recFmt = formatNumber(records);
     if (records > 0) {
       return t("{species} mapped species · {records} GBIF records")
         .replace("{species}", spFmt)

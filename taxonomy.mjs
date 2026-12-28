@@ -1,7 +1,7 @@
 import {scanWithPdfHyphens} from "./pdf-hyphens.mjs";
 import {REVIEWED_SPELLINGS,REVIEWED_COMBINATIONS} from "./spelling-variants.mjs";
 import {createContextScanner} from "./context-matcher.mjs";
-import {EXTRA_FILTERS, referenceMatches, environmentText} from "./reference-filters.mjs";
+import {EXTRA_FILTERS, referenceMatches, environmentText, effectiveEnvironment} from "./reference-filters.mjs";
 import {buildTaxonExternalLinks} from "./taxon-external-links.mjs";
 export const RANKS = ["order", "family", "genus", "species"];
 export const CITATION = "Catalogue of Life (2026). Catalogue of Life, 2026-10-16 XR. https://doi.org/10.48580/dgzlf. CC BY 4.0. Adapted local index; FishBase, ChecklistBank 1010, 2026-11-01, https://doi.org/10.48580/d37v (CC BY 4.0); IUCN Red List 2026-1, https://doi.org/10.15468/0qnb58 (CC BY 4.0); iNaturalist taxonomy snapshot 2026-11-01, https://www.inaturalist.org/pages/developers (taxon IDs).";
@@ -21,7 +21,7 @@ export function describe(index, id) {
     provisional: Boolean(row[3] & 1), extinct: Boolean(row[3] & 2),
     col: url("col"), direct: Boolean(url("col")), gbif: url("gbif"),
     fishbase: url("fishbase"), inat: url("inat"), iucn: url("iucn"),
-    environment_text: environmentText(canonical.environment), iucn_version: index.sources?.iucn?.version || ""
+    environment_text: environmentText(effectiveEnvironment(canonical, lineage)), iucn_version: index.sources?.iucn?.version || ""
   };
 }
 

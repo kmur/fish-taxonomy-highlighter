@@ -16,12 +16,17 @@ test("URL, email and breadcrumb text is ignored without altering adjacent name o
  for(const hit of r.results[0])assert.equal(text.slice(hit.start,hit.end),hit.written);
 });
 test("geography is not elevated into taxonomic evidence by nearby species matches",()=>{
- const blocks=["Aphyosemion australe from Sierra Leone.","Species collected in the Niger River, Morocco and Sierra Leone.","Sierra","Niger Delta","Republic of the Niger","The genus Sierra is a synonym."];
+ const blocks=["Aphyosemion australe from Sierra Leone.","Species collected in the Niger River, Morocco and Sierra Leone.","Sierra","Niger Delta","Republic of the Niger","The genus Sierra is a synonym.","desde Guinea hasta Angola.","Argentina and Oman.","Angola ansorgii. The genus Angola is a synonym."];
  const r=matcher.scanBlocks(blocks);
  assert.deepEqual(r.results[0].map(h=>h.written),["Aphyosemion australe"]);
  assert.ok(r.results.slice(1,5).every(h=>h.length===0));
  assert.equal(r.results[5][0].written,"Sierra");
  assert.equal(r.records[r.results[5][0].ids[0]].name,"Scomberomorus");
+ assert.equal(r.results[6].length,0);
+ assert.equal(r.results[7].length,0);
+ assert.deepEqual(r.results[8].map(h=>h.written),["Angola ansorgii","Angola"]);
+ const chromaScan=matcher.scanBlocks(["Chromaphyosemion"]);
+ assert.equal(chromaScan.records[chromaScan.results[0][0].ids[0]].environment_text,"Freshwater");
  const lookup=matcher.scanBlocks(["Roloffia Berkenkamp. Callopanchax occidentalis."]);
  assert.ok(lookup.results[0].some(h=>h.form==="former-genus"&&h.uncertain));
  assert.ok(lookup.results[0].some(h=>h.written==="Callopanchax occidentalis"&&!h.uncertain));

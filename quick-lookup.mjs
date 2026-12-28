@@ -1,6 +1,6 @@
 // Popup-only index. Nothing in the passive document matcher calls this module.
 import {resolveSubgenus,latinEndingForms} from "./subgenus-matcher.mjs";
-import {ENV_BITS, environmentText} from "./reference-filters.mjs";
+import {ENV_BITS, environmentText, effectiveEnvironment} from "./reference-filters.mjs";
 import {buildTaxonExternalLinks} from "./taxon-external-links.mjs";
 import {REVIEWED_SPELLINGS,REVIEWED_COMBINATIONS} from "./spelling-variants.mjs";
 
@@ -185,7 +185,7 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     if(source.sources?.fishbase)record.fishbase_checked=true;
     const lineage=[];for(let cursor=id;cursor>=0;cursor=rowParent(cursor))lineage.unshift({id:cursor,name:rowName(cursor),rank:rowRank(cursor)});
     return {...record,id,name:record.accepted_name,lineage,provisional:Boolean(rowFlags(id)&1),extinct:Boolean(rowFlags(id)&2),
-      environment_text:environmentText(record.environment),iucn_version:source.sources?.iucn?.version||"",external_links:buildTaxonExternalLinks(record)};
+      environment_text:environmentText(effectiveEnvironment(record,lineage)),iucn_version:source.sources?.iucn?.version||"",external_links:buildTaxonExternalLinks(record)};
   }
   function candidates(queryKeys) {
     const ids=new Set();

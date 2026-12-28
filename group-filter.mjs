@@ -137,8 +137,9 @@ export function createGroupFilter(onChange) {
     }
     const open = document.activeElement === search && list.childElementCount > 0 && !(picked && search.value === labelFor(picked));
     list.hidden = !open; search.setAttribute("aria-expanded", String(open));
+    const fmtNum = n => globalThis.fthI18n?.number ? globalThis.fthI18n.number(n) : Number(n).toLocaleString();
     note.textContent = matching.length > 250
-      ? matching.length.toLocaleString() + " matches. Search to narrow the list."
+      ? fmtNum(matching.length) + " matches. Search to narrow the list."
       : "Applies to webpages and PDFs until cleared.";
     note.classList.remove("error");
   }

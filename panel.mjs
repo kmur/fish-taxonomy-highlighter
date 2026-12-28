@@ -75,7 +75,7 @@ function paintPanelAuto(){
         :"Common-name lookup, literature links, BibTeX/RIS & Darwin Core exports, and Quick Actions (Ctrl+K).";
       wnSum.textContent=(globalThis.fthI18n?.t?.(key))??key;
     }
-    whatsNew.hidden=whatsNewDismissedVersion===appVersion||showWelcome||view!=="matches"||readerMode||!canScanPanelTab(tabKind);
+    whatsNew.hidden=whatsNewDismissedVersion===appVersion||showWelcome||currentPageState==="ready"||view!=="matches"||readerMode||!canScanPanelTab(tabKind);
   }
 }
 async function readSiteAuto(){

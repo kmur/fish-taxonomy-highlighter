@@ -91,14 +91,17 @@ export function createSummary(root, callbacks) {
   let reviewDocKey = "";
   let reviewLoadToken = 0;
   let bookmarksMap = {};
-  const vernacularById = new Map();
+  const vernacularByIdByLang = new Map();
   const vernacularSearchById = new Map();
   if (typeof globalThis.chrome?.runtime?.getURL === "function" && typeof globalThis.fetch === "function") {
     const ingestVernacular = (data) => {
       for (const pair of data?.names || []) {
         if (!Array.isArray(pair) || typeof pair[0] !== "number" || typeof pair[1] !== "string") continue;
         const id = pair[0], label = pair[1];
-        if (!vernacularById.has(id)) vernacularById.set(id, label);
+        const lang = typeof pair[3] === "string" && pair[3].trim() ? pair[3].trim().toLowerCase() : "en";
+        let langMap = vernacularByIdByLang.get(lang);
+        if (!langMap) { langMap = new Map(); vernacularByIdByLang.set(lang, langMap); }
+        if (!langMap.has(id)) langMap.set(id, label);
         const low = label.toLocaleLowerCase();
         const spaced = /[-–—]/.test(low) ? low.replace(/[-–—]/g, " ") : "";
         const prev = vernacularSearchById.get(id);
@@ -111,7 +114,7 @@ export function createSummary(root, callbacks) {
     ]).then(([aquariumData, vernData]) => {
       ingestVernacular(aquariumData);
       ingestVernacular(vernData);
-      if (vernacularById.size && current.hits?.length) render(current, currentFocus);
+      if (vernacularByIdByLang.size && current.hits?.length) render(current, currentFocus);
     }).catch(() => {});
   }
   if (globalThis.chrome?.storage?.local) {
@@ -143,6 +146,9 @@ export function createSummary(root, callbacks) {
       }
     });
   }
+  const offI18n = globalThis.fthI18n?.onChange?.(() => {
+    if (current.hits?.length) render(current, currentFocus);
+  });
   // Highlight scope "AKA only": the list opens on the AKA pack pill.
   const akaPack=()=>packIndex.packs.find(p=>/^aka-kmi/.test(p.pack_id))?.pack_id||null;
   const packClient=callbacks.packClient??createPackClient();
@@ -352,13 +358,20 @@ export function createSummary(root, callbacks) {
     render(current, id);
   }
 
+  function fmtNum(number) {
+    const n = Number(number) || 0;
+    return globalThis.fthI18n?.number ? globalThis.fthI18n.number(n) : n.toLocaleString();
+  }
+
   function metric(number, label, onClick = null) {
     const box = onClick ? make("button", "metric-item metric-button") : make("span", "metric-item");
     if (onClick) {
       box.type = "button";
       box.addEventListener("click", onClick);
     }
-    box.append(make("strong", "", number.toLocaleString()), " ", make("span", "", label));
+    const labelEl = make("span", "", label);
+    labelEl.dataset.noI18n = "";
+    box.append(make("strong", "", fmtNum(number)), " ", labelEl);
     return box;
   }
 
@@ -378,7 +391,8 @@ export function createSummary(root, callbacks) {
       row.append(auth);
     }
     if (record.rank === "species") {
-      const common = vernacularById.get(record.id);
+      const uiBase = String(globalThis.fthI18n?.locale || "en").split("_")[0].toLowerCase();
+      const common = vernacularByIdByLang.get(uiBase)?.get(record.id);
       if (common) {
         const cn = make("span", "card-common-name", common);
         cn.dataset.noI18n = "";
@@ -675,13 +689,19 @@ export function createSummary(root, callbacks) {
       bmSelect.value = basinMapFilter;
       render(current, currentFocus);
     } : null;
+    const tMetric = (n, singularKey, pluralKey, fallback) => {
+      const key = n === 1 ? singularKey : pluralKey;
+      const val = globalThis.fthI18n?.t?.(key);
+      return val && val !== key ? val : fallback;
+    };
+    const higherTotal = summary.higher.reduce((count, entry) => count + entry.hits.length, 0);
     const metricEntries = [
-      [tree.species, "Species"],
-      [tree.mentions, "Mentions"],
-      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"],
+      [tree.species, tMetric(tree.species, "Species", "summary.species.plural", "Species")],
+      [tree.mentions, tMetric(tree.mentions, "Mention", "Mentions", tree.mentions === 1 ? "Mention" : "Mentions")],
+      [higherTotal, tMetric(higherTotal, "Higher-rank", "summary.higher.plural", "Higher-rank")],
     ];
-    if (mappedCount > 0) metricEntries.push([mappedCount, "on BasinMap", toggleMapped, "basinmap"]);
-    metricEntries.push([pendingReviewCount, "Review", openReview, "review"]);
+    if (mappedCount > 0) metricEntries.push([mappedCount, tMetric(mappedCount, "on BasinMap", "on BasinMap", "on BasinMap"), toggleMapped, "basinmap"]);
+    metricEntries.push([pendingReviewCount, tMetric(pendingReviewCount, "Review", "Review", "Review"), openReview, "review"]);
     metricEntries.forEach(([number, label, onClick, kind], i) => {
       if (i) metrics.append(make("span", "sep", "·"));
       const item = metric(number, label, onClick);
@@ -1032,5 +1052,5 @@ export function createSummary(root, callbacks) {
         multiUrl: lastMultiMapUrl,
       };
     },
-    dispose(){packClient.dispose();},setVisible(keys){const next=new Set(keys||[]);if(next.size===visibleKeys.size&&[...next].every(k=>visibleKeys.has(k)))return;visibleKeys=next;if(web&&scope==="visible"&&!pinnedKeys)render(current,currentFocus);},needsViewport(){return web&&scope==="visible"&&!pinnedKeys;},resetPage(){pageNumber=1;pinned=null;occurrences.clear();},setPage(number){if(number===pageNumber)return;pageNumber=number;if(callbacks.pageViews&&scope==="current"&&pinned===null)render(current,currentFocus);}};
+    dispose(){offI18n?.();packClient.dispose();},setVisible(keys){const next=new Set(keys||[]);if(next.size===visibleKeys.size&&[...next].every(k=>visibleKeys.has(k)))return;visibleKeys=next;if(web&&scope==="visible"&&!pinnedKeys)render(current,currentFocus);},needsViewport(){return web&&scope==="visible"&&!pinnedKeys;},resetPage(){pageNumber=1;pinned=null;occurrences.clear();},setPage(number){if(number===pageNumber)return;pageNumber=number;if(callbacks.pageViews&&scope==="current"&&pinned===null)render(current,currentFocus);}};
 }

@@ -130,6 +130,66 @@ CURATED_ALIASES = [
     ("Syngnathidae", "family", "Seahorse"),
 ]
 
+# Everyday hobbyist & killifish vernaculars for French (fr), German (de),
+# Spanish (es), and Portuguese (pt) users. Stored with [tid, label, 2, lang]
+# so Quick Lookup searches all languages while Matches subtitles match UI lang.
+MULTILINGUAL_ALIASES = [
+    # French (KCF + aquarium hobby)
+    ("Aphyosemion australe", "species", "Cap Lopez", "fr"),
+    ("Aphyosemion australe", "species", "Queue de lyre", "fr"),
+    ("Carassius auratus", "species", "Poisson rouge", "fr"),
+    ("Betta splendens", "species", "Combattant", "fr"),
+    ("Paracheirodon innesi", "species", "Néon bleu", "fr"),
+    ("Paracheirodon axelrodi", "species", "Cardinalis", "fr"),
+    ("Amphiprion ocellaris", "species", "Poisson-clown", "fr"),
+    ("Amphiprion", "genus", "Poisson-clown", "fr"),
+    ("Pterophyllum scalare", "species", "Scalaire", "fr"),
+    ("Epiplatys annulatus", "species", "Epiplatys clown", "fr"),
+    ("Cyprinodontiformes", "order", "Killi", "fr"),
+    # German (DKG + aquarium hobby)
+    ("Aphyosemion australe", "species", "Kap Lopez", "de"),
+    ("Aphyosemion", "genus", "Prachtkärpfling", "de"),
+    ("Epiplatys", "genus", "Hechtling", "de"),
+    ("Aplocheilus", "genus", "Hechtling", "de"),
+    ("Epiplatys annulatus", "species", "Ringelhechtling", "de"),
+    ("Cyprinodontiformes", "order", "Killifisch", "de"),
+    ("Carassius auratus", "species", "Goldfisch", "de"),
+    ("Betta splendens", "species", "Kampffisch", "de"),
+    ("Paracheirodon innesi", "species", "Neonsalmler", "de"),
+    ("Amphiprion ocellaris", "species", "Clownfisch", "de"),
+    ("Amphiprion", "genus", "Clownfisch", "de"),
+    ("Pterophyllum scalare", "species", "Skalar", "de"),
+    ("Symphysodon", "genus", "Diskus", "de"),
+    ("Xiphophorus hellerii", "species", "Schwertträger", "de"),
+    ("Ancistrus", "genus", "Antennenwels", "de"),
+    ("Corydoras", "genus", "Panzerwels", "de"),
+    # Spanish (SEK + aquarium hobby)
+    ("Apricaphanius iberus", "species", "Fartet", "es"),
+    ("Valencia hispanica", "species", "Samaruc", "es"),
+    ("Aphyosemion australe", "species", "Pez lira", "es"),
+    ("Carassius auratus", "species", "Pez dorado", "es"),
+    ("Amphiprion ocellaris", "species", "Pez payaso", "es"),
+    ("Amphiprion", "genus", "Pez payaso", "es"),
+    ("Betta splendens", "species", "Pez luchador", "es"),
+    ("Paracheirodon innesi", "species", "Tetra neón", "es"),
+    ("Pterophyllum scalare", "species", "Pez ángel", "es"),
+    ("Symphysodon", "genus", "Pez disco", "es"),
+    ("Xiphophorus hellerii", "species", "Pez espada", "es"),
+    ("Cyprinodontiformes", "order", "Killi", "es"),
+    # Portuguese (APK + Brazilian/Portuguese hobby)
+    ("Carassius auratus", "species", "Kinguio", "pt"),
+    ("Carassius auratus", "species", "Peixinho dourado", "pt"),
+    ("Poecilia reticulata", "species", "Lebiste", "pt"),
+    ("Amphiprion ocellaris", "species", "Peixe-palhaço", "pt"),
+    ("Amphiprion", "genus", "Peixe-palhaço", "pt"),
+    ("Rivulidae", "family", "Peixe anual", "pt"),
+    ("Symphysodon", "genus", "Acará-disco", "pt"),
+    ("Pterophyllum scalare", "species", "Acará-bandeira", "pt"),
+    ("Paracheirodon innesi", "species", "Tetra neon", "pt"),
+    ("Xiphophorus hellerii", "species", "Espadinha", "pt"),
+    ("Xiphophorus maculatus", "species", "Plati", "pt"),
+]
+
 
 def norm(text):
     return unicodedata.normalize("NFC", " ".join(str(text or "").split())).casefold()
@@ -320,7 +380,7 @@ def find_columns(header_row):
     return common_idx, sci_idx
 
 
-def build_aquarium_aliases(html_list, out_path):
+def build_aquarium_aliases(html_list, out_path, offline_merge=False):
     if isinstance(html_list, str):
         html_list = [html_list]
     fish = json.loads((ROOT / "data/fish.json").read_text(encoding="utf-8"))
@@ -353,9 +413,18 @@ def build_aquarium_aliases(html_list, out_path):
                 return hits[0]
         return None
 
-    merged = {}  # (tid, lower_label) -> [tid, label, priority]
+    merged = {}  # (tid, lower_label, lang) -> [tid, label, priority] or [tid, label, priority, lang]
     wiki_rows = 0
     wiki_resolved = 0
+
+    if offline_merge and Path(out_path).exists():
+        existing = json.loads(Path(out_path).read_text(encoding="utf-8"))
+        for row in existing.get("names", []):
+            if not isinstance(row, list) or len(row) < 3:
+                continue
+            tid, label, prio = int(row[0]), str(row[1]), int(row[2])
+            if prio == 1 and len(row) == 3 and 0 <= tid < len(taxa):
+                merged[(tid, norm(label), "")] = [tid, label, 1]
 
     for html in html_list:
         parser = WikiTableParser()
@@ -385,7 +454,7 @@ def build_aquarium_aliases(html_list, out_path):
                 wiki_resolved += 1
                 for tid in resolved_ids:
                     for label in commons:
-                        k = (tid, norm(label))
+                        k = (tid, norm(label), "")
                         if k not in merged or merged[k][2] < 1:
                             merged[k] = [tid, label, 1]
 
@@ -395,13 +464,21 @@ def build_aquarium_aliases(html_list, out_path):
         if tid is None:
             missing_curated.append((sci_name, expected_rank, label))
             continue
-        k = (tid, norm(label))
+        k = (tid, norm(label), "")
         merged[k] = [tid, label, 2]
+
+    for sci_name, expected_rank, label, lang in MULTILINGUAL_ALIASES:
+        tid = resolve(sci_name, expected_rank)
+        if tid is None:
+            missing_curated.append((sci_name, expected_rank, label, lang))
+            continue
+        k = (tid, norm(label), lang)
+        merged[k] = [tid, label, 2, lang]
 
     if missing_curated:
         raise RuntimeError(f"Curated aliases failed to resolve: {missing_curated}")
 
-    names = sorted(merged.values(), key=lambda x: (-x[2], x[0], x[1].casefold(), x[1]))
+    names = sorted(merged.values(), key=lambda x: (-x[2], len(x), x[0], x[1].casefold(), x[1]))
     taxa_covered = len({row[0] for row in names})
     payload = {
         "schema": 1,
@@ -429,9 +506,10 @@ def build_aquarium_aliases(html_list, out_path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "data/aquarium-aliases.json"))
+    parser.add_argument("--offline-merge", action="store_true", help="Reuse cached Wikipedia entries from existing --out file instead of fetching Wikipedia.")
     args = parser.parse_args()
-    html_list = [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
-    stats = build_aquarium_aliases(html_list, args.out)
+    html_list = [] if args.offline_merge else [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
+    stats = build_aquarium_aliases(html_list, args.out, offline_merge=args.offline_merge)
     print(json.dumps(stats, indent=2))
 
 

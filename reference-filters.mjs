@@ -12,6 +12,24 @@ export const EXTRA_FILTERS = {
   environment:ENV_CHOICES.map(([code,name],id)=>({id,code,name,rank:"environment",parent:""}))
 };
 export const ENV_BITS = {freshwater:1,brackish:2,marine:4,terrestrial:8};
+const STRICTLY_FRESHWATER_FAMILIES = new Set([
+  "Nothobranchiidae",
+  "Rivulidae",
+  "Aplocheilidae",
+  "Valenciidae",
+]);
+export function effectiveEnvironment(record, lineage = []) {
+  const raw = record?.environment;
+  if (
+    raw === ENV_BITS.marine &&
+    String(record?.rank || "").toLowerCase() === "genus" &&
+    Array.isArray(lineage) &&
+    lineage.some((n) => n?.rank === "family" && STRICTLY_FRESHWATER_FAMILIES.has(n.name))
+  ) {
+    return ENV_BITS.freshwater;
+  }
+  return raw;
+}
 export function environmentText(bits) {
   return Object.entries(ENV_BITS).filter(([,bit])=>bits & bit).map(([name])=>name[0].toUpperCase()+name.slice(1)).join(" / ");
 }

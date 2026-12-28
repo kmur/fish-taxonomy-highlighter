@@ -213,7 +213,7 @@ button,.setting-label,.notice,.rank-pill,.reference,.lookup-note,.metric span{ov
 /* Side panel is the main work surface, with a lazily loaded controls view. */
 .panel-toolbar {padding:10px 12px 0;display:grid;gap:8px;}
 .panel-views {display:flex;}
-.panel-views button {flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;}
+.panel-views button {flex:1;min-width:0;white-space:normal;overflow-wrap:break-word;}
 .panel-actions {display:flex;gap:7px;align-items:center;flex-wrap:wrap;}
 .panel-actions .primary {flex:1;}
 .panel-actions a {padding:5px;}
@@ -347,7 +347,7 @@ button.secondary:hover{background:#f1f6fc}
 
 /* Filter + sort row; sticks to the top while scrolling the list. */
 .filter-row{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:6px;align-items:center;margin:6px 0 8px;position:sticky;top:0;z-index:6;background:var(--panel-bg,#f3f6fa);padding:4px 0}
-.filter-row.has-basinmap{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+.filter-row.has-basinmap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .filter-row.has-basinmap .match-search{grid-column:1/-1}
 .filter-row:has(> :only-child){grid-template-columns:1fr}
 .active-filters-bar{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:2px 0 4px}
@@ -380,7 +380,7 @@ body.panel > .brand {padding:7px 10px;gap:7px}
 body.panel > .brand img {width:24px;height:24px}
 body.panel > .brand h1 {font-size:15px}
 body.panel > .brand p {font-size:11px;margin-top:0}
-body.panel > .brand .fth-language-picker select {max-width:104px;font-size:11px;padding:2px 4px}
+body.panel > .brand .fth-language-picker select {max-width:124px;font-size:11px;padding:2px 4px}
 body.panel > .summary {flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0 10px 0}
 body.panel > .summary[hidden] {display:none!important}
 .summary-workspace {flex:1;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column}

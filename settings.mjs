@@ -59,12 +59,13 @@ async function syncBasinMapUi(settings){
   const date=(state?.syncedAt||doc?.generated_at||"").slice(0,10);
   const mapsCount=Array.isArray(doc?.maps)?doc.maps.length:0;
   const speciesCount=doc?.species?Object.keys(doc.species).length:0;
+  const fmtNum=v=>i.number?i.number(v):Number(v).toLocaleString();
   if(enabled&&doc){
    statusEl.textContent=i.t("BasinMap active ({host}) · {date} · {maps} freshwater groups mapped ({species} species)")
-    .replace("{host}",host).replace("{date}",date||"2026-12-25").replace("{maps}",String(mapsCount)).replace("{species}",speciesCount.toLocaleString());
+    .replace("{host}",host).replace("{date}",date||"2026-12-25").replace("{maps}",String(mapsCount)).replace("{species}",fmtNum(speciesCount));
   }else if(doc){
    statusEl.textContent=i.t("Disabled. Bundled snapshot ready: {date} · {species} species across {maps} groups.")
-    .replace("{date}",date||"2026-12-25").replace("{species}",speciesCount.toLocaleString()).replace("{maps}",String(mapsCount));
+    .replace("{date}",date||"2026-12-25").replace("{species}",fmtNum(speciesCount)).replace("{maps}",String(mapsCount));
   }
  }catch{}
 }

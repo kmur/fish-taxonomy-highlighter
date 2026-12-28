@@ -17,13 +17,17 @@ with open(root/'src/i18n/phrases.tsv') as src:
             assert value,(i,lang)
             assert sorted(re.findall(r'\{\w+\}',key))==sorted(re.findall(r'\{\w+\}',value)), (i,lang,key,value)
             data[lang][key]=value
+EN_DISPLAY_OVERRIDES={'summary.species.plural':'Species','summary.higher.plural':'Higher-rank'}
+for key,value in EN_DISPLAY_OVERRIDES.items():
+    if key in data['en']:
+        data['en'][key]=value
 # Exact rank code aliases — descriptors only, not scientific data.
 for lang in langs:
     for rank in ['Species','Genus','Family','Order']:
         for key in [rank.lower(),rank.upper()]:
             data[lang][key] = key if lang=='en' else data[lang][rank]
 # Derive European Portuguese with reviewed orthography and terminology substitutions.
-pt_pairs=[('gênero','género'),('Gênero','Género'),('taxonôm','taxonóm'),('taxôn','taxón'),('táxons','táxones'),('sinônimo','sinónimo'),('Sinônimo','Sinónimo'),('usuário','utilizador'),('usuário','utilizador'),('aceito','aceite'),('aceita','aceite'),('Aceito','Aceite'),('Baixar','Descarregar'),('baixar','descarregar'),('baixado','descarregado'),('baixadas','descarregadas'),('tela','ecrã'),('seção','secção'),('Seção','Secção'),('selecionad','selecionad'),('aba','separador'),('Aba','Separador'),('site','sítio'),('Site','Sítio'),('arquivo','ficheiro'),('Arquivo','Ficheiro'),('prévia','pré-visualização'),('Prévia','Pré-visualização'),('salvar','guardar'),('Salvar','Guardar'),('busca','pesquisa'),('Busca','Pesquisa'),('configurações','definições'),('Configurações','Definições'),('compartilhar','partilhar'),('compartilhamento','partilha'),('concessão','concessão')]
+pt_pairs=[('gênero','género'),('Gênero','Género'),('taxonôm','taxonóm'),('taxôn','taxón'),('táxons','táxones'),('sinônimo','sinónimo'),('Sinônimo','Sinónimo'),('usuário','utilizador'),('aceito','aceite'),('aceita','aceite'),('Aceito','Aceite'),('Baixar','Descarregar'),('baixar','descarregar'),('baixado','descarregado'),('baixadas','descarregadas'),('tela','ecrã'),('seção','secção'),('Seção','Secção'),('selecionad','selecionad'),('aba','separador'),('Aba','Separador'),('site','sítio'),('Site','Sítio'),('arquivo','ficheiro'),('Arquivo','Ficheiro'),('prévias','pré-visualizações'),('Prévias','Pré-visualizações'),('prévia','pré-visualização'),('Prévia','Pré-visualização'),('salvar','guardar'),('Salvar','Guardar'),('busca','pesquisa'),('Busca','Pesquisa'),('configurações','definições'),('Configurações','Definições'),('compartilhar','partilhar'),('compartilhamento','partilha'),('concessão','concessão'),('Controles','Controlos'),('controles','controlos'),('Controle','Controlo'),('controle','controlo'),('Registros','Registos'),('registros','registos'),('Registro','Registo'),('registro','registo'),('Fazer tour','Visita guiada')]
 def regional(s,pairs):
     for a,b in pairs:
         if a in ('aba','Aba','site','Site'): s=re.sub(r'\b'+re.escape(a)+r'\b',b,s)

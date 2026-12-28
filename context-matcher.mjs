@@ -176,7 +176,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     prefixes.get(key).push(genus);
   }
   prefixes.set("fp",genera.has("Fundulopanchax")?["Fundulopanchax"]:[]);
-  const geo = new Set(["Mars","Morocco","Niger","Sierra"]);
+  const geo = new Set(["Angola","Argentina","Mars","Morocco","Niger","Oman","Sierra"]);
   const explicitTaxonContext=(text,start,end)=>/\b(?:genus|genera|taxon|synonym)\s+(?:of\s+)?$/i.test(text.slice(Math.max(0,start-50),start))||/^\s*\(\s*(?:genus|taxon|synonym)\s*\)/i.test(text.slice(end,end+40));
   function headingGenus(text) {
     if (typeof text!=="string" || text.length>300) return "";

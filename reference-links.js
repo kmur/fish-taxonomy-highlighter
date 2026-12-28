@@ -151,6 +151,9 @@ function buildTaxonExternalLinks(taxon) {
     const name = String(accepted.accepted_name || accepted.name || "").trim();
     if (!name || !["species", "genus"].includes(rank)) return [];
     const encode = encodeURIComponent;
+    const rawLocale = String(globalThis.fthI18n?.locale || "en");
+    const uiLang = rawLocale.split("_")[0].toLowerCase();
+    const wikiLang = ["en", "es", "fr", "de", "pt", "zh", "ru"].includes(uiLang) ? uiLang : "en";
     const links = [
       {
         label: "BHL",
@@ -159,7 +162,7 @@ function buildTaxonExternalLinks(taxon) {
       },
       {
         label: "Wikipedia",
-        url: "https://en.wikipedia.org/w/index.php?search=" + encode(name),
+        url: "https://" + wikiLang + ".wikipedia.org/w/index.php?search=" + encode(name),
         sourceKey: "wikipedia",
       },
     ];

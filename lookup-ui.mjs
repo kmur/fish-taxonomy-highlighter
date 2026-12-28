@@ -537,6 +537,11 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       }).catch(()=>{});
     }
   });
+  const offI18n=globalThis.fthI18n?.onChange?.(()=>{
+    syncSavedToggle();
+    if(savedPanel&&!savedPanel.hidden)renderSavedPanel();
+    if(results.length)render({rows:[...results],total:results.length,offset:0,limited:!more.hidden},false);
+  });
   void packClient.start(next=>{
     const had=packIndex.packs.length;
     packIndex=next;
@@ -554,5 +559,5 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     await ready;
     if(typeof value!=="string"||!value.trim()||value.length>180)return;
     await enable(true,false);input.value=value;input.focus();input.select();schedule(true);
-  },dispose(){packClient.dispose();loadController?.abort();clearTimeout(timer);}};
+  },dispose(){offI18n?.();packClient.dispose();loadController?.abort();clearTimeout(timer);}};
 }

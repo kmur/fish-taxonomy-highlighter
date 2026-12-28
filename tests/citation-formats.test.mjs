@@ -114,6 +114,23 @@ test("buildLiteratureLinks emits BHL, Wikipedia, and synonym-to-BHL links separa
   assert.equal(lit[0].url, "https://www.biodiversitylibrary.org/name/Aphyosemion_australe");
   assert.equal(lit[1].url, "https://en.wikipedia.org/w/index.php?search=Aphyosemion%20australe");
   assert.equal(lit[2].url, "https://www.biodiversitylibrary.org/name/Panchax_polychromus");
+
+  const prevI18n = globalThis.fthI18n;
+  try {
+    for (const [locale, host] of [
+      ["fr", "fr.wikipedia.org"],
+      ["de", "de.wikipedia.org"],
+      ["es", "es.wikipedia.org"],
+      ["pt_BR", "pt.wikipedia.org"],
+      ["pt_PT", "pt.wikipedia.org"],
+    ]) {
+      globalThis.fthI18n = { locale };
+      const wiki = globalThis.fthBuildLiteratureLinks(taxon).find((l) => l.sourceKey === "wikipedia");
+      assert.equal(wiki.url, `https://${host}/w/index.php?search=Aphyosemion%20australe`);
+    }
+  } finally {
+    globalThis.fthI18n = prevI18n;
+  }
 });
 
 test("createLookupIndex.formerlyPlacedInGenus lists historical species reassignments cleanly", () => {
