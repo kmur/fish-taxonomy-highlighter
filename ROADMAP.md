@@ -246,6 +246,11 @@ without uninstalling the pack. Future packs use the same mechanism.
 - **Opt-in non-fish BasinMap groups (`species-names.json`):** Add an off-by-default toggle in Settings/Controls to include mapped non-fish freshwater groups (amphibians and freshwater invertebrates such as poison dart frogs, crayfish, and mussels) synced via `https://data.basinmap.org/releases/species-names.json`, while keeping the bundled core Catalogue of Life fish matcher updated at extension build time.
 - **GRIIS introduced & climate/habitat snippets:** Surface GRIIS introduced indicators and compact habitat/climate range snippets on hover and Side Panel cards once added to `species-maps.json`.
 - **Large multi-species links (`#species=` hash):** Support `basinmap.org`'s upcoming `#species=` multi-map hash (up to ~200 species) beyond the current 40-key query cap.
+- **BasinMap `/river` linking (three targeted options, no inline prose highlighting):** Once `/river` supports query parameters (`?q=`, `?lat=&lon=`, `?hybas=<HYBAS_ID>`):
+  1. *Right-click river/locality search:* Add a context-menu search routing highlighted river or locality text to `/river?q=<text>`.
+  2. *Page-level Side Panel button:* Show an **Explore this river on BasinMap ↗** button on geo-tagged river pages (e.g., Wikipedia river articles with `<span class="geo">` coordinates) linking to `/river?lat=<lat>&lon=<lon>` or `/river?q=<title>`.
+  3. *Species-anchored basin links:* Surface clickable river-basin pills on species cards linking to `/river?hybas=<HYBAS_ID>` once top basin IDs/names are published in `species-maps.json`.
+  - *Explicitly out of scope:* Automatic inline DOM highlighting of river names inside webpage/PDF prose due to heavy disambiguation and false-positive noise (*Amazon*, *Congo*, *Niger*, *Colorado*, *Rio Negro*, etc.).
 
 ## Future common-name & lookup ideas (post-v1.2.0)
 
