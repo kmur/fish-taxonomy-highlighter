@@ -918,6 +918,9 @@
         if (!isBasinMapDefaultPrimary()) return false;
         const state = typeof getState === "function" ? getState() : null;
         if (!state?.enabled || !state?.doc) return false;
+        if (String(accepted?.rank || "").toLowerCase() === "genus") {
+          return Boolean(accepted?.is_fish !== false && lookupBasinMapTaxon(state.doc, accepted));
+        }
         if (!isFreshwaterFishRecord(accepted)) return false;
         return Boolean(lookupBasinMapSpecies(state.doc, colId || accepted?.col_id));
       },

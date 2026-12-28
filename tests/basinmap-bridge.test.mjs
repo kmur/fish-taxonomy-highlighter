@@ -506,11 +506,38 @@ test("freshwater covered fish promote BasinMap to primary link in basinmap-test 
     assert.equal(packPres.primary.isPack, true);
     assert.equal(packPres.primary.shortLabel, "AKA");
 
-    // 5. Disabled runtime state reverts to CoL primary
+    // 5. Covered genus promotes BasinMap; unmapped/marine genus stays CoL
+    const aphyoGenus = {
+      id: 4,
+      rank: "genus",
+      name: "Aphyosemion",
+      accepted_name: "Aphyosemion",
+      col_id: "Y5Q",
+      col: "https://www.catalogueoflife.org/data/taxon/Y5Q",
+      is_fish: true,
+    };
+    const gadusGenus = {
+      id: 5,
+      rank: "genus",
+      name: "Gadus",
+      accepted_name: "Gadus",
+      col_id: "4LNF",
+      col: "https://www.catalogueoflife.org/data/taxon/4LNF",
+      is_fish: true,
+    };
+    const genusPres = globalThis.fthReferencePresentation(aphyoGenus, "preferred");
+    assert.equal(genusPres.primary.sourceKey, "basinmap");
+    assert.equal(genusPres.primary.shortLabel, "BasinMap");
+    assert.equal(genusPres.primary.url, "https://staging.basinmap.org/genus?name=Aphyosemion");
+    assert.equal(globalThis.fthReferencePresentation(aphyoGenus, "col").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(gadusGenus, "preferred").primary.sourceKey, "col");
+
+    // 6. Disabled runtime state reverts to CoL primary
     state = { enabled: false, doc };
     assert.equal(globalThis.fthReferencePresentation(killiFresh, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(aphyoGenus, "preferred").primary.sourceKey, "col");
 
-    // 6. Store build flag (basinMapDefaultPrimary: false) keeps CoL primary
+    // 7. Store build flag (basinMapDefaultPrimary: false) keeps CoL primary
     state = { enabled: true, doc };
     globalThis.fthBuildConfig = Object.freeze({
       profile: "store",
@@ -521,6 +548,7 @@ test("freshwater covered fish promote BasinMap to primary link in basinmap-test 
     });
     assert.equal(isBasinMapDefaultPrimary(), false);
     assert.equal(globalThis.fthReferencePresentation(killiFresh, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(aphyoGenus, "preferred").primary.sourceKey, "col");
   } finally {
     globalThis.fthBuildConfig = prevConfig;
     globalThis.fthExternalProviders = prevProviders;
