@@ -13,6 +13,7 @@ export function filterPaletteActions(actions, query) {
     const haystack = [
       item.title,
       item.description,
+      item.group,
       item.category,
       item.keywords,
     ]
@@ -47,7 +48,17 @@ export function createCommandPalette({
       return;
     }
     if (activeIndex < 0 || activeIndex >= filtered.length) activeIndex = 0;
+    let lastGroup = "";
     filtered.forEach((item, idx) => {
+      const groupName = String(item.group || item.category || "").trim();
+      if (groupName && groupName !== lastGroup) {
+        lastGroup = groupName;
+        const header = doc.createElement("div");
+        header.className = "cmd-palette-group-label";
+        header.setAttribute("role", "presentation");
+        header.textContent = tr(groupName);
+        listEl.append(header);
+      }
       const btn = doc.createElement("button");
       btn.type = "button";
       btn.className = "cmd-palette-item" + (idx === activeIndex ? " is-active" : "");

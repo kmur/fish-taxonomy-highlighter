@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 16) return;
-  globalThis.fthPreviewVersion = 16;
+  if (globalThis.fthPreviewVersion === 17) return;
+  globalThis.fthPreviewVersion = 17;
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -87,6 +87,7 @@
     .reference.aka-reference {background:var(--aka-bg);border-color:var(--aka-border);color:var(--aka-text);}
     .reference.aka-reference.primary {background:#187647;border-color:#187647;color:#fff;}
     .reference.copy-link {background:transparent;border-style:dashed;color:var(--copy-text);border-color:var(--copy-border);}
+    .reference.literature-reference {background:var(--trait-bg);border-color:var(--trait-border);color:var(--muted);font-weight:550;font-size:11px;padding:3px 7px;}
     .card.split-card {max-height:min(360px,calc(100vh - 20px));}
     .split-links {gap:3px;margin-top:5px;padding-top:5px;}
     .split-candidate {display:grid;gap:2px;padding:3px 0;border-bottom:1px solid var(--split-line);}
@@ -189,6 +190,18 @@
       }
     }
     if(split)return group;
+    if(typeof globalThis.fthBuildLiteratureLinks==="function"){
+      for(const {label,url,sourceKey,synonym} of globalThis.fthBuildLiteratureLinks(record,mentions)){
+        const anchor=element("a","reference literature-reference",label+" ↗");
+        anchor.setAttribute("data-source-key",sourceKey);
+        anchor.dataset.noI18n="";
+        anchor.href=url;
+        anchor.target="_blank";
+        anchor.rel="noopener noreferrer";
+        anchor.setAttribute("aria-label","Search "+(synonym||record.accepted_name||record.name)+" on "+(sourceKey==="wikipedia"?"Wikipedia":"Biodiversity Heritage Library"));
+        group.append(anchor);
+      }
+    }
     // Copy the main link (as in the AKA Species Linker card).
     const main=(globalThis.fthReferencePresentation?.(record,"preferred",mentions).primary)||null;
     if(main?.url){

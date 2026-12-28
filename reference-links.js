@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthReferenceVersion === 9) return;
-  globalThis.fthReferenceVersion = 9;
+  if (globalThis.fthReferenceVersion === 10) return;
+  globalThis.fthReferenceVersion = 10;
 const COL_XR_CHECKLIST = "7ddf754f-d193-4cc9-b351-99906754a03b";
 
 function buildTaxonExternalLinks(taxon) {
@@ -131,6 +131,51 @@ function buildTaxonExternalLinks(taxon) {
     return {primary:primary?{...primary,shortLabel:primary.shortLabel||"CoL"}:null,
       links:links.sort((a,b)=>Number(b===primary)-Number(a===primary)).map(l=>({...l,primary:l===primary}))};
   }
+  function buildLiteratureLinks(taxon, mentions) {
+    const accepted = taxon?.accepted_taxon ?? taxon;
+    if (!accepted) return [];
+    const rank = String(accepted.rank || "").toLowerCase();
+    const name = String(accepted.accepted_name || accepted.name || "").trim();
+    if (!name || !["species", "genus"].includes(rank)) return [];
+    const encode = encodeURIComponent;
+    const links = [
+      {
+        label: "BHL",
+        url: "https://www.biodiversitylibrary.org/name/" + encode(name.replace(/\s+/g, "_")),
+        sourceKey: "bhl",
+      },
+      {
+        label: "Wikipedia",
+        url: "https://en.wikipedia.org/w/index.php?search=" + encode(name),
+        sourceKey: "wikipedia",
+      },
+    ];
+    if (rank === "species" && Array.isArray(mentions) && mentions.length) {
+      const seenSyn = new Set([name.toLowerCase()]);
+      let synCount = 0;
+      for (const m of mentions) {
+        if (!m || m.uncertain) continue;
+        for (const raw of [m.written, m.inferred_name]) {
+          const clean = String(raw || "").trim().replace(/\s+/g, " ");
+          if (!/^[A-Z][a-zA-Z-]+\s+[a-z][a-z-]+$/.test(clean)) continue;
+          const lower = clean.toLowerCase();
+          if (seenSyn.has(lower)) continue;
+          seenSyn.add(lower);
+          links.push({
+            label: "BHL (" + clean + ")",
+            url: "https://www.biodiversitylibrary.org/name/" + encode(clean.replace(/\s+/g, "_")),
+            sourceKey: "bhl-synonym",
+            synonym: clean,
+          });
+          synCount += 1;
+          if (synCount >= 2) return links;
+        }
+      }
+    }
+    return links;
+  }
+
+  globalThis.fthBuildLiteratureLinks=buildLiteratureLinks;
   globalThis.fthReferencePresentation=referencePresentation;
   globalThis.fthBuildTaxonExternalLinks=buildTaxonExternalLinks;
   globalThis.fthColXrChecklist=COL_XR_CHECKLIST;

@@ -1,5 +1,16 @@
 # Fish Taxonomy Highlighter — v1.2.0
 
+## Dual-Profile Builds & Upcoming Release Updates
+
+- **Two build profiles from one codebase (`tools/build_release.py`):**
+  - `--profile store` (`...-chrome.zip`, unpacked `dist/store/`): sets `basinMapFeatureAvailable: false` in `build-config.js` and excludes `data/basinmap-species.json` so the Chrome Web Store build ships cleanly without unfinished BasinMap UI/links while retaining all standalone researcher features.
+  - `--profile basinmap-test` (`...-basinmap-test.zip`, unpacked `dist/basinmap-test/`): enables BasinMap coverage (`51` maps, `19,634` species), defaults to `staging.basinmap.org`, and provides instant On/Off and Staging/Production (`staging.basinmap.org` vs `basinmap.org`) switches in **Settings → BasinMap**, **Controls**, and **Quick Actions** (`Ctrl/Cmd+K`), plus `/genus?name=`, `/habitat?species=`, `/compare?species=`, and `all_fishes` multi-map links.
+- **Standalone Pass 1 researcher tools (in both `store` and `basinmap-test` builds):**
+  - **Literature links (`BHL` & `Wikipedia`) + synonym → BHL search:** Added compact Biodiversity Heritage Library and Wikipedia links on species and genus cards (Side Panel, Quick Lookup, and hover popovers), plus historical synonym BHL links when older binomials appear on the page.
+  - **"Formerly placed in this genus":** Genus lookup cards in Quick Lookup list species historically placed in that genus (`source.aliases`) with one-click jump to the accepted name.
+  - **Citation & export formats:** Added **Copy BibTeX**, **Copy RIS**, one-paragraph **Copy summary**, and **Darwin Core CSV** export in the Side Panel, Quick Lookup, and Export drawer.
+  - **Goal-grouped Quick Actions & Scope strip:** Grouped `Ctrl/Cmd+K` actions by task goal, added collapsible **Scope & limits** in the provenance footer, clickable Family jump pills on cards, and clickable Order jump pills in the Taxonomy tree.
+
 ## v1.2.0 — BasinMap biogeography, multi-species bridge, Quick tour & citations
 
 - **BasinMap biogeography (enabled by default, offline-first):** Uses a bundled snapshot (`data/basinmap-species.json`, `3,349` species across `5` CoL XR maps from `https://data.basinmap.org/releases/species-maps.json`, toggleable in **Settings**) to display `BasinMap ↗` links (opening full Species Reports on both default and non-default maps via `report=species`), GBIF occurrence & HydroBASINS river-basin counts, `1 basin (GBIF)`, `Invasive watch ↗`, `Sensitive`, and secondary `Also in {map} ↗` pills across Side Panel cards, Quick Lookup, and in-page Hover Popovers, plus covered genus/family links and **Mapped on BasinMap** / **Invasive watch only** filters. Optional daily sync (off by default) reads only `https://data.basinmap.org/*` via `optional_host_permissions` without sending pages or species read.

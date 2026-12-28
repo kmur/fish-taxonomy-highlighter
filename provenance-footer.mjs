@@ -42,6 +42,19 @@ export function mountProvenanceFooter(root){
       bmLine.append(bmAlertsLink);
       block.append(bmLine);
     }
+    const scopeDetails=doc.createElement("details");
+    scopeDetails.className="scope-limits";
+    const scopeSummary=doc.createElement("summary");
+    scopeSummary.textContent=globalThis.fthI18n?.t("Scope & limits")||"Scope & limits";
+    scopeDetails.append(scopeSummary);
+    for(const bullet of [
+      "Covers 44,230 fish species (ray-finned fishes, sharks & rays, lungfishes, coelacanths, hagfishes, and lampreys) via Catalogue of Life 2026-10-16 XR.",
+      "Scanning runs locally offline with zero page telemetry; external links open only when you click them.",
+      "Non-fish groups require an optional pack. Common-name search works in Quick Lookup and right-click search, not automatic page highlighting."
+    ]){
+      const p=doc.createElement("p");p.textContent=bullet;scopeDetails.append(p);
+    }
+    block.append(scopeDetails);
     const copy=doc.createElement("button");copy.type="button";copy.textContent="Copy citation";
     copy.addEventListener("click",async()=>{
       try{

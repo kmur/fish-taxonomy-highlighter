@@ -1,8 +1,29 @@
 import "./reference-links.js";
 export const COL_XR_CHECKLIST=globalThis.fthColXrChecklist;
 export const buildTaxonExternalLinks=globalThis.fthBuildTaxonExternalLinks;
+export const buildLiteratureLinks=globalThis.fthBuildLiteratureLinks;
 
 export const referencePresentation=globalThis.fthReferencePresentation;
+
+export function renderLiteratureLinks(container, taxon, mentions) {
+  if (!container || typeof buildLiteratureLinks !== "function") return;
+  const accepted = taxon?.accepted_taxon ?? taxon;
+  const items = buildLiteratureLinks(taxon, mentions);
+  for (const { label, url, sourceKey, synonym } of items) {
+    const anchor = container.ownerDocument.createElement("a");
+    anchor.className = "taxon-reference literature-reference";
+    anchor.dataset.noI18n = "";
+    anchor.dataset.sourceKey = sourceKey;
+    anchor.textContent = label + " ↗";
+    anchor.href = url;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    const subject = synonym || accepted?.accepted_name || accepted?.name || "";
+    const site = sourceKey === "wikipedia" ? "Wikipedia" : "Biodiversity Heritage Library";
+    anchor.setAttribute("aria-label", "Search " + subject + " on " + site);
+    container.append(anchor);
+  }
+}
 
 // Reusable DOM renderer for any browser UI; no HTML injection or inline JS.
 export function renderTaxonExternalLinks(container, taxon, mentions) {

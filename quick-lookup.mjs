@@ -84,7 +84,7 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
   const rowParent=id=>Array.isArray(taxa[id])?taxa[id][2]:taxa[id]?.parent_id;
   const rowFlags=id=>(Array.isArray(taxa[id])?taxa[id][3]:taxa[id]?.flags)||0;
   const entries=[], buckets=new Map(), words=new Map(), exactNames=new Map();
-  const acceptedIds=new Set(), historicalGenera=new Map();
+  const acceptedIds=new Set(), historicalGenera=new Map(), formerInGenus=new Map();
   const exactList=key=>{const value=exactNames.get(key);return value===undefined?[]:typeof value==="number"?[value]:value;};
   const genusOf=id=>{for(let cursor=id;cursor>=0;cursor=rowParent(cursor))if(rowRank(cursor)==="genus")return cursor;return -1;};
   function add(name,id,kind="synonym",known="",priority=0){
@@ -118,7 +118,15 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
   }
   for(const [name,id] of source.aliases||[]){
     if(rowRank(id)!=="species"||(rowFlags(id)&1))continue;
-    const group=historicalGenera.get(name.split(" ")[0]);if(!group)continue;
+    const aliasGenus=name.split(" ")[0]||"";
+    const acceptedName=rowName(id)||"", acceptedGenus=acceptedName.split(" ")[0]||"";
+    if(aliasGenus&&acceptedGenus&&aliasGenus.toLowerCase()!==acceptedGenus.toLowerCase()&&/^[A-Z][a-zA-Z-]+$/.test(aliasGenus)){
+      const gKey=aliasGenus.toLowerCase();
+      if(!formerInGenus.has(gKey))formerInGenus.set(gKey,new Map());
+      const bucket=formerInGenus.get(gKey);
+      if(!bucket.has(id))bucket.set(id,{historicalName:name,acceptedId:id,acceptedName});
+    }
+    const group=historicalGenera.get(aliasGenus);if(!group)continue;
     const genus=genusOf(id);if(genus>=0&&!(rowFlags(genus)&1))group.add(genus);
   }
   for(const [name,ids] of historicalGenera)if(ids.size>1)for(const id of ids)add(name,id,"former_genus");
@@ -328,6 +336,13 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     });
     return {rows,total,offset,limited:offset+rows.length<total,suggestionsLimited:unique.length>total};
   }
-  return {search,recordFor,stats:{records:taxa.length,names:entries.length,buckets:buckets.size,
+  function formerlyPlacedInGenus(genusName) {
+    const key = rawKey(genusName);
+    const bucket = formerInGenus.get(key);
+    if (!bucket || !bucket.size) return { total: 0, items: [] };
+    const items = [...bucket.values()].sort((a, b) => sortNames.compare(a.historicalName, b.historicalName) || a.acceptedId - b.acceptedId);
+    return { total: items.length, items };
+  }
+  return {search,recordFor,formerlyPlacedInGenus,stats:{records:taxa.length,names:entries.length,buckets:buckets.size,
     prefixBytes:[...buckets.values()].reduce((n,a)=>n+a.byteLength,0)}};
 }

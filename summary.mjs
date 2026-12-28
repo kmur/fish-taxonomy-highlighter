@@ -6,7 +6,13 @@ import {summarize, buildTree, csvFor, isVisibleHit} from "./taxonomy.mjs";
 import {IUCN_LABELS} from "./reference-filters.mjs";
 import {createGroupFilter} from "./group-filter.mjs";
 import {wireColLink} from "./col-links.mjs";
-import {referencePresentation,renderTaxonExternalLinks} from "./taxon-external-links.mjs";
+import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
+import {
+  formatBibtexCitation,
+  formatRisCitation,
+  formatDocumentSummaryParagraph,
+  formatDarwinCoreCsv,
+} from "./citation-formats.mjs";
 import {
   normalizeDocumentKey,
   reviewItemKey,
@@ -58,6 +64,7 @@ function addLinks(container, record, packIndex=emptyPackIndex(), mentions) {
     references.replaceChildren();
     if (!record.col) references.append(wireColLink(make("button", "taxon-primary", "Resolve CoL ID"), record, render));
     renderTaxonExternalLinks(references, packIndex.decorate(record),mentions);
+    renderLiteratureLinks(references, record, mentions);
   };
   render();
   container.append(references);
@@ -344,6 +351,11 @@ export function createSummary(root, callbacks) {
     row.className = "match-row";
     if(!interactive||record.rank!=="species")row.append(rank);
     row.append(name);
+    if (record.authorship) {
+      const auth = make("span", "card-authorship", record.authorship);
+      auth.dataset.noI18n = "";
+      row.append(auth);
+    }
     if (record.rank === "species") {
       const common = vernacularById.get(record.id);
       if (common) {
@@ -368,7 +380,19 @@ export function createSummary(root, callbacks) {
     box.append(traits);
     if(interactive&&record.rank==="species"){
       const family=record.lineage?.find(n=>n.rank==="family");
-      if(family){const familyLabel=make("span","card-family",family.name);familyLabel.dataset.noI18n="";traits.append(familyLabel);}
+      if(family){
+        const famLower=family.name.toLocaleLowerCase();
+        const famBtn=action(family.name,()=>{
+          query=query===famLower?"":famLower;
+          const searchEl=filterRow.querySelector(".match-search");
+          if(searchEl)searchEl.value=query;
+          render(current,currentFocus);
+        },"taxonomy-jump-pill card-family-btn");
+        famBtn.dataset.noI18n="";
+        famBtn.setAttribute("aria-pressed",String(query===famLower));
+        famBtn.title=((globalThis.fthI18n?.t?.("Filter to family {name}"))??"Filter to family {name}").replace("{name}",family.name);
+        traits.append(famBtn);
+      }
     }
     if (record.rank === "species") {
       if (record.environment_text) traits.append(make("span", "environment-pill", record.environment_text));
@@ -450,8 +474,10 @@ export function createSummary(root, callbacks) {
   function copyMenu(links, record, bmTarget){
     const anchors=[...links.querySelectorAll("a.taxon-reference[href]")];
     const citation=formatTaxonCitation(record);
+    const bibtex=formatBibtexCitation(record);
+    const ris=formatRisCitation(record);
     const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
-    if(!anchors.length&&!citation&&!embedHtml)return null;
+    if(!anchors.length&&!citation&&!bibtex&&!ris&&!embedHtml)return null;
     const menu=make("details","copy-menu"),summary=make("summary","","⧉");
     const copyHint=isBasinMapFeatureAvailable()
       ?((globalThis.fthI18n?.t?.("Copy link, citation & BasinMap embed"))??"Copy link, citation & BasinMap embed")
@@ -468,6 +494,8 @@ export function createSummary(root, callbacks) {
       if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
     }
     if(citation)copy("Copy citation",()=>citation);
+    if(bibtex)copy("Copy BibTeX",()=>bibtex);
+    if(ris)copy("Copy RIS",()=>ris);
     if(embedHtml)copy("Copy BasinMap embed",()=>embedHtml);
     menu.append(summary,items);return menu;
   }
@@ -749,11 +777,23 @@ export function createSummary(root, callbacks) {
         try{await navigator.clipboard.writeText(exportCsv());event.target.textContent="Copied";}
         catch{event.target.textContent="Copy unavailable";}
       }));
+      if(displayed.species.length)copyActions.append(action("Copy summary",async event=>{
+        try{
+          const text=formatDocumentSummaryParagraph(displayed.species,{title:current.title,totalMentions:tree.mentions});
+          if(!text)return;
+          await navigator.clipboard.writeText(text);
+          event.target.textContent="Copied";
+        }catch{event.target.textContent="Copy unavailable";}
+      }));
       const copyGroup = make("div", "export-group");
       copyGroup.append(make("span", "export-group-title", "Quick copy"), copyActions);
 
       const fileActions = make("div", "actions export-group-buttons");
       fileActions.append(action("Download CSV", () => downloadCsv(exportCsv(),csvName())));
+      if(displayed.species.length)fileActions.append(action("Darwin Core CSV",()=>downloadCsv(
+        formatDarwinCoreCsv(searchedHits(),current.records,{title:current.title,includeReview:includeReview.checked||scope==="review"}),
+        documentExportFilename(current.title,"csv",{kind:"darwincore"})
+      )));
       const showBmFiles = isBasinMapFeatureAvailable() && displayed.species.length > 0;
       if(showBmFiles)fileActions.append(action("BasinMap localities CSV",()=>downloadCsv(
         basinMapLocalitiesCsv(searchedHits(),current.records,{title:current.title}),
@@ -814,8 +854,24 @@ export function createSummary(root, callbacks) {
         a.record.name.localeCompare(b.record.name))) list.append(card(entry));
       if (list.children.length) fragment.append(section("Matches", "", list));
     } else if ((scope==="document"||web&&scope==="taxonomy")&&displayedTree.species) {
+      const sortedOrders=[...displayedTree.children.values()].sort((a,b)=>a.name.localeCompare(b.name));
       const nodes = make("div", "tree");
-      for (const node of [...displayedTree.children.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+      if(sortedOrders.length>=3){
+        const jumpBar=make("div","taxonomy-jump-bar");
+        jumpBar.setAttribute("role","navigation");
+        jumpBar.setAttribute("aria-label",(globalThis.fthI18n?.t?.("Jump to order"))??"Jump to order");
+        for(const orderNode of sortedOrders){
+          const pill=action(orderNode.name,()=>{
+            openNodes.add(orderNode.id);collapsedNodes.delete(orderNode.id);
+            const targetEl=[...nodes.children].find(el=>el.tagName==="DETAILS"&&Number(el.dataset.id)===orderNode.id);
+            if(targetEl){targetEl.open=true;targetEl.scrollIntoView?.({block:"nearest"});}
+          },"taxonomy-jump-pill");
+          pill.dataset.noI18n="";
+          jumpBar.append(pill);
+        }
+        fragment.append(jumpBar);
+      }
+      for (const node of sortedOrders) {
         nodes.append(nodeElement(node, 0));
       }
       fragment.append(section("Taxonomic summary", "Expand a group or highlight its matches without hiding other badges.", nodes));
@@ -927,6 +983,23 @@ export function createSummary(root, callbacks) {
         exportTools.open = true;
         exportTools.scrollIntoView?.({ block: "nearest" });
       }
+    },
+    async copySummaryParagraph(){
+      const hits=searchedHits();
+      const disp=summarize(hits,current.records||{});
+      const text=formatDocumentSummaryParagraph(disp.species,{title:current.title,totalMentions:hits.length});
+      if(!text)return false;
+      await navigator.clipboard.writeText(text);
+      return true;
+    },
+    downloadDarwinCoreCsv(){
+      const hits=searchedHits();
+      if(!hits.length)return false;
+      downloadCsv(
+        formatDarwinCoreCsv(hits,current.records,{title:current.title,includeReview:includeReview.checked||scope==="review"}),
+        documentExportFilename(current.title,"csv",{kind:"darwincore"})
+      );
+      return true;
     },
     getBasinMapInfo(){
       return {
