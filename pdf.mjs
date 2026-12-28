@@ -1142,5 +1142,6 @@ else if(parameters.get("local")){
 }
 else if(parameters.get("open")==="url"){$("web-form").hidden=false;$("url").focus();}
 
+document.addEventListener("fth-basinmap-updated",()=>{if(data.hits.length){preview.hide();for(const entry of pages)updateOverlays(entry);}});
 const provenance=mountProvenanceFooter(document.querySelector("footer"));
 window.addEventListener("pagehide",()=>provenance?.dispose(),{once:true});

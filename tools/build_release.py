@@ -22,6 +22,7 @@ PROFILES = {
             "basinMapFeatureAvailable": False,
             "basinMapDefaultEnabled": False,
             "basinMapDefaultTarget": "production",
+            "basinMapDefaultPrimary": False,
         },
     },
     "basinmap-test": {
@@ -34,6 +35,7 @@ PROFILES = {
             "basinMapFeatureAvailable": True,
             "basinMapDefaultEnabled": True,
             "basinMapDefaultTarget": "staging",
+            "basinMapDefaultPrimary": True,
         },
     },
 }
@@ -46,6 +48,7 @@ def render_build_config_js(cfg):
         f'    basinMapFeatureAvailable: {json.dumps(cfg["basinMapFeatureAvailable"])},\n'
         f'    basinMapDefaultEnabled: {json.dumps(cfg["basinMapDefaultEnabled"])},\n'
         f'    basinMapDefaultTarget: {json.dumps(cfg["basinMapDefaultTarget"])},\n'
+        f'    basinMapDefaultPrimary: {json.dumps(cfg["basinMapDefaultPrimary"])},\n'
         "  });\n"
         "})();\n"
     )
@@ -191,10 +194,14 @@ def build(path, production, profile="store", unpacked_dir=None):
             assert json.loads(z.read("manifest.json"))["version"]==VERSION
             if profile == "store":
                 assert "data/basinmap-species.json" not in names
-                assert b"basinMapFeatureAvailable: false" in z.read("build-config.js")
+                cfg_bytes = z.read("build-config.js")
+                assert b"basinMapFeatureAvailable: false" in cfg_bytes
+                assert b"basinMapDefaultPrimary: false" in cfg_bytes
             elif profile == "basinmap-test":
                 assert "data/basinmap-species.json" in names
-                assert b"basinMapFeatureAvailable: true" in z.read("build-config.js")
+                cfg_bytes = z.read("build-config.js")
+                assert b"basinMapFeatureAvailable: true" in cfg_bytes
+                assert b"basinMapDefaultPrimary: true" in cfg_bytes
                 assert json.loads(z.read("manifest.json"))["name"] == PROFILES["basinmap-test"]["manifest_name"]
     return len(names)
 

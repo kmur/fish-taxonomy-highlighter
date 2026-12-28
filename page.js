@@ -741,6 +741,10 @@
     notify();
   }
 
+  document.addEventListener("fth-basinmap-updated", () => {
+    if (snapshot.hits.length) paint();
+  });
+
   chrome.runtime.onMessage.addListener((message, _, respond) => {
     if (message.type === "get-viewport") {
       const keys=[];

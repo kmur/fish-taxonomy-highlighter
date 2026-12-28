@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 17) return;
-  globalThis.fthPreviewVersion = 17;
+  if (globalThis.fthPreviewVersion === 18) return;
+  globalThis.fthPreviewVersion = 18;
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -116,7 +116,8 @@
     node.target="_blank";node.rel="noopener noreferrer";
     node.classList.toggle("fth-pack-primary",Boolean(primary?.isPack));
     node.classList.toggle("fth-aka-primary",Boolean(primary?.isAKA));
-    node.setAttribute("aria-label","View "+record.name+" on "+(primary?.isPack?primary.label:"Catalogue of Life"));
+    node.classList.toggle("fth-basinmap-primary",primary?.sourceKey==="basinmap");
+    node.setAttribute("aria-label","View "+record.name+" on "+((primary?.isPack||primary?.sourceKey==="basinmap")?primary.label:"Catalogue of Life"));
   };
   globalThis.wireFishTaxonomyPrimary = function(node, record, onResolved, mentions) {
     node.setAttribute("aria-label", (record.col ? "View " : "Resolve the CoL ID for ") +
@@ -298,6 +299,7 @@
                 syncedAt: ans.syncedAt || null,
                 source: ans.source || "disabled",
               };
+              document.dispatchEvent(new CustomEvent("fth-basinmap-updated"));
             }
           }).catch(() => {});
         }

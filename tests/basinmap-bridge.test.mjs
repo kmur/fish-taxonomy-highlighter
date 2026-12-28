@@ -15,6 +15,8 @@ import {
   DEFAULT_PAUSED_ORIGINS,
   DEFAULT_PAUSED_APPLIED_KEY,
   isBasinMapFeatureAvailable,
+  isBasinMapDefaultPrimary,
+  isFreshwaterFishRecord,
   normalizeBasinMapTarget,
   getBasinMapSiteOrigin,
   setActiveBasinMapTarget,
@@ -416,5 +418,111 @@ test("target switching (staging vs production), new deep-link builders, and stor
     assert.equal(storeState.doc, null);
   } finally {
     globalThis.fthBuildConfig = prevConfig;
+    setActiveBasinMapTarget("staging");
+  }
+});
+
+test("freshwater covered fish promote BasinMap to primary link in basinmap-test profile only", () => {
+  const prevProviders = globalThis.fthExternalProviders;
+  const prevConfig = globalThis.fthBuildConfig;
+  try {
+    const doc = loadJson("data/basinmap-species.json");
+    let state = { enabled: true, doc };
+    installBasinMapExternalProvider(() => state);
+
+    const killiFresh = {
+      id: 1,
+      rank: "species",
+      name: "Aphyosemion australe",
+      accepted_name: "Aphyosemion australe",
+      col_id: "FL4M",
+      col: "https://www.catalogueoflife.org/data/taxon/FL4M",
+      environment: 1,
+      environment_text: "Freshwater",
+    };
+    const marineCoveredId = {
+      id: 2,
+      rank: "species",
+      name: "Atherinopsis californiensis",
+      accepted_name: "Atherinopsis californiensis",
+      col_id: "FL4M",
+      col: "https://www.catalogueoflife.org/data/taxon/FL4M",
+      environment: 4,
+      environment_text: "Marine",
+    };
+    const unmappedFresh = {
+      id: 3,
+      rank: "species",
+      name: "Unmapped freshwater fish",
+      accepted_name: "Unmapped freshwater fish",
+      col_id: "UNKNOWN",
+      col: "https://www.catalogueoflife.org/data/taxon/UNKNOWN",
+      environment: 1,
+      environment_text: "Freshwater",
+    };
+
+    assert.equal(isBasinMapDefaultPrimary(), true);
+    assert.equal(isFreshwaterFishRecord(killiFresh), true);
+    assert.equal(isFreshwaterFishRecord({ ...killiFresh, environment: 3, environment_text: "Freshwater / Brackish" }), true);
+    assert.equal(isFreshwaterFishRecord(marineCoveredId), false);
+    assert.equal(isFreshwaterFishRecord({ rank: "genus", name: "Aphyosemion", environment: 1 }), false);
+
+    // 1. Freshwater covered species promotes BasinMap over CoL in basinmap-test
+    const pres = globalThis.fthReferencePresentation(killiFresh, "preferred");
+    assert.equal(pres.primary.sourceKey, "basinmap");
+    assert.equal(pres.primary.shortLabel, "BasinMap");
+    assert.equal(pres.primary.url, "https://staging.basinmap.org/?species=FL4M");
+    assert.equal(pres.links[0].sourceKey, "basinmap");
+    assert.equal(pres.links[0].primary, true);
+    assert.equal(pres.links.find((l) => l.sourceKey === "col").primary, false);
+
+    // 2. Explicit mode="col" keeps CoL primary
+    const colPres = globalThis.fthReferencePresentation(killiFresh, "col");
+    assert.equal(colPres.primary.sourceKey, "col");
+    assert.equal(colPres.primary.shortLabel, "CoL");
+
+    // 3. Marine fish and unmapped freshwater fish keep CoL primary
+    assert.equal(globalThis.fthReferencePresentation(marineCoveredId, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(unmappedFresh, "preferred").primary.sourceKey, "col");
+
+    // 4. Explicit preferred reference pack (e.g. AKA KMI) still overrides BasinMap
+    const withPack = {
+      ...killiFresh,
+      preferred_provider: "aka-kmi-local-review",
+      pack_references: [
+        {
+          pack_id: "aka-kmi-local-review",
+          record_id: "AKA-1",
+          title: "AKA KMI",
+          name: "Aphyosemion australe",
+          col_id: "FL4M",
+          col_name: "Aphyosemion australe",
+          url: "https://aka.org/fish/AKA-1",
+          reference_origin: "https://aka.org",
+        },
+      ],
+    };
+    const packPres = globalThis.fthReferencePresentation(withPack, "preferred", [{ written: "Aphyosemion australe" }]);
+    assert.equal(packPres.primary.isPack, true);
+    assert.equal(packPres.primary.shortLabel, "AKA");
+
+    // 5. Disabled runtime state reverts to CoL primary
+    state = { enabled: false, doc };
+    assert.equal(globalThis.fthReferencePresentation(killiFresh, "preferred").primary.sourceKey, "col");
+
+    // 6. Store build flag (basinMapDefaultPrimary: false) keeps CoL primary
+    state = { enabled: true, doc };
+    globalThis.fthBuildConfig = Object.freeze({
+      profile: "store",
+      basinMapFeatureAvailable: false,
+      basinMapDefaultEnabled: false,
+      basinMapDefaultTarget: "production",
+      basinMapDefaultPrimary: false,
+    });
+    assert.equal(isBasinMapDefaultPrimary(), false);
+    assert.equal(globalThis.fthReferencePresentation(killiFresh, "preferred").primary.sourceKey, "col");
+  } finally {
+    globalThis.fthBuildConfig = prevConfig;
+    globalThis.fthExternalProviders = prevProviders;
   }
 });

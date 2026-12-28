@@ -4,5 +4,6 @@
     basinMapFeatureAvailable: true,
     basinMapDefaultEnabled: true,
     basinMapDefaultTarget: "staging",
+    basinMapDefaultPrimary: true,
   });
 })();

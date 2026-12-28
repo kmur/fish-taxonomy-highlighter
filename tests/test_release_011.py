@@ -26,10 +26,14 @@ class ReleaseTests(unittest.TestCase):
             release.build(test_zip,True,profile="basinmap-test")
             with zipfile.ZipFile(store_zip) as z:
                 self.assertNotIn("data/basinmap-species.json",z.namelist())
-                self.assertIn("basinMapFeatureAvailable: false",z.read("build-config.js").decode("utf-8"))
+                cfg = z.read("build-config.js").decode("utf-8")
+                self.assertIn("basinMapFeatureAvailable: false",cfg)
+                self.assertIn("basinMapDefaultPrimary: false",cfg)
             with zipfile.ZipFile(test_zip) as z:
                 self.assertIn("data/basinmap-species.json",z.namelist())
-                self.assertIn("basinMapFeatureAvailable: true",z.read("build-config.js").decode("utf-8"))
+                cfg = z.read("build-config.js").decode("utf-8")
+                self.assertIn("basinMapFeatureAvailable: true",cfg)
+                self.assertIn("basinMapDefaultPrimary: true",cfg)
                 self.assertEqual(json.loads(z.read("manifest.json"))["name"],"Fish Taxonomy Highlighter (BasinMap Test)")
 if __name__=="__main__":
     unittest.main()

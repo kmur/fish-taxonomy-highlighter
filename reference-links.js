@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.fthReferenceVersion === 10) return;
-  globalThis.fthReferenceVersion = 10;
+  if (globalThis.fthReferenceVersion === 11) return;
+  globalThis.fthReferenceVersion = 11;
 const COL_XR_CHECKLIST = "7ddf754f-d193-4cc9-b351-99906754a03b";
 
 function buildTaxonExternalLinks(taxon) {
@@ -126,6 +126,19 @@ function buildTaxonExternalLinks(taxon) {
       // An aggregate row must not redirect all of its differently written
       // mentions to one provider profile. Keep CoL and the separate links.
       if(first&&evidence.every(m=>decide(m)?.sourceKey===first.sourceKey))primary=first;
+    }
+    if(mode==="preferred"&&primary===col&&Array.isArray(globalThis.fthExternalProviders)){
+      for(const provider of globalThis.fthExternalProviders){
+        try{
+          if(typeof provider?.isDefaultPrimary!=="function"||!provider.isDefaultPrimary(record,record.col_id))continue;
+          const matched=base.find(l=>l.sourceKey===(provider.sourceKey||"external"));
+          if(matched){
+            if(provider.shortLabel)matched.shortLabel=String(provider.shortLabel);
+            primary=matched;
+            break;
+          }
+        }catch{}
+      }
     }
     const links=[...base,...packs];
     return {primary:primary?{...primary,shortLabel:primary.shortLabel||"CoL"}:null,

@@ -29,6 +29,18 @@
     return globalThis.fthBuildConfig?.basinMapFeatureAvailable !== false;
   }
 
+  function isBasinMapDefaultPrimary() {
+    return isBasinMapFeatureAvailable() && globalThis.fthBuildConfig?.basinMapDefaultPrimary === true;
+  }
+
+  function isFreshwaterFishRecord(record) {
+    if (!record || typeof record !== "object" || record.is_fish === false) return false;
+    if (String(record.rank || "").toLowerCase() !== "species") return false;
+    if (typeof record.environment === "number") return (record.environment & 1) !== 0;
+    if (typeof record.environment_text === "string") return /\bfreshwater\b/i.test(record.environment_text);
+    return false;
+  }
+
   function normalizeBasinMapTarget(value) {
     if (value === "production") return "production";
     if (value === "staging") return "staging";
@@ -900,6 +912,15 @@
     const filtered = existing.filter((p) => p?.id !== "basinmap");
     filtered.push({
       id: "basinmap",
+      sourceKey: "basinmap",
+      shortLabel: "BasinMap",
+      isDefaultPrimary(accepted, colId) {
+        if (!isBasinMapDefaultPrimary()) return false;
+        const state = typeof getState === "function" ? getState() : null;
+        if (!state?.enabled || !state?.doc) return false;
+        if (!isFreshwaterFishRecord(accepted)) return false;
+        return Boolean(lookupBasinMapSpecies(state.doc, colId || accepted?.col_id));
+      },
       buildLink(accepted, colId) {
         if (!isBasinMapFeatureAvailable()) return null;
         const state = typeof getState === "function" ? getState() : null;
@@ -934,6 +955,8 @@
     DEFAULT_PAUSED_ORIGINS,
     DEFAULT_PAUSED_APPLIED_KEY,
     isBasinMapFeatureAvailable,
+    isBasinMapDefaultPrimary,
+    isFreshwaterFishRecord,
     normalizeBasinMapTarget,
     getBasinMapSiteOrigin,
     setActiveBasinMapTarget,
