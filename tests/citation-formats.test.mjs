@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 
 import "../reference-links.js";
 import { createLookupIndex } from "../quick-lookup.mjs";
+import { createMatcher } from "../taxonomy.mjs";
+import { documentCsv } from "../document-export.mjs";
+import { formatWaterRange } from "../reference-filters.mjs";
 import {
+  formatBbcodeLink,
   formatBibtexCitation,
   formatRisCitation,
   formatDocumentSummaryParagraph,
@@ -148,4 +152,41 @@ test("createLookupIndex.formerlyPlacedInGenus lists historical species reassignm
     );
   }
   assert.equal(index.formerlyPlacedInGenus("Nonexistentgenus").total, 0);
+});
+
+test("formatBbcodeLink, context snippets in CSV/Darwin Core, synonymsFor, speciesCountFor, and water-ranges.json", () => {
+  const fish = loadFishJson();
+  const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
+  assert.equal(waterRanges.schema, 1);
+  assert.equal(waterRanges.license, "CC-BY-SA-4.0");
+  assert.ok(Object.keys(waterRanges.ranges).length >= 80);
+
+  // formatBbcodeLink
+  const spRec = { rank: "species", accepted_name: "Aphyosemion australe", col_id: "FL4M" };
+  assert.equal(formatBbcodeLink(spRec), "[url=https://www.catalogueoflife.org/data/taxon/FL4M][i]Aphyosemion australe[/i][/url]");
+  assert.equal(formatBbcodeLink(spRec, "https://basinmap.org/?species=FL4M"), "[url=https://basinmap.org/?species=FL4M][i]Aphyosemion australe[/i][/url]");
+  assert.equal(formatBbcodeLink({ rank: "family", accepted_name: "Nothobranchiidae", col_id: "KVQHY" }), "[url=https://www.catalogueoflife.org/data/taxon/KVQHY]Nothobranchiidae[/url]");
+
+  // synonymsFor, speciesCountFor, and water_range in Quick Lookup
+  const index = createLookupIndex(fish, null, null, waterRanges);
+  const res = index.search("Aphyosemion australe").rows[0].record;
+  assert.ok(Array.isArray(res.water_range));
+  assert.match(formatWaterRange(res.water_range), /21–24 °C \(70–75 °F\) · pH 6\.0–7\.0/);
+  assert.ok(index.synonymsFor(res.id).includes("Panchax polychromus"));
+  const genusNode = res.lineage.find((n) => n.rank === "genus");
+  assert.ok(index.speciesCountFor(genusNode.id) > 80);
+
+  // context_snippet emitted by scanBlocks and included in documentCsv & formatDarwinCoreCsv
+  const matcher = createMatcher(fish, { waterRanges });
+  const scan = matcher.scanBlocks(["Collected specimens of Aphyosemion australe from coastal Gabon streams."]);
+  const hit = scan.results[0][0];
+  assert.match(hit.context_snippet, /Collected specimens of Aphyosemion australe/);
+  assert.ok(Array.isArray(scan.records[hit.ids[0]].water_range));
+
+  const docCsv = documentCsv(scan.results[0], scan.records, { title: "Survey" });
+  assert.match(docCsv, /"Taxonomy source","Context snippet"/);
+  assert.match(docCsv, /Collected specimens of Aphyosemion australe/);
+
+  const dwcCsv = formatDarwinCoreCsv(scan.results[0], scan.records, { title: "Survey" });
+  assert.match(dwcCsv, /Survey; 1 mention; Context: Collected specimens of Aphyosemion australe/);
 });

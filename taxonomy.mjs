@@ -7,7 +7,7 @@ import {EXTRA_FILTERS, referenceMatches, environmentText, effectiveEnvironment} 
 import {buildTaxonExternalLinks} from "./taxon-external-links.mjs";
 export const RANKS = ["order", "family", "genus", "species"];
 export const CITATION = "Catalogue of Life (2026). Catalogue of Life, 2026-10-16 XR. https://doi.org/10.48580/dgzlf. CC BY 4.0. Adapted local index; FishBase, ChecklistBank 1010, 2026-11-01, https://doi.org/10.48580/d37v (CC BY 4.0); IUCN Red List 2026-1, https://doi.org/10.15468/0qnb58 (CC BY 4.0); iNaturalist taxonomy snapshot 2026-11-01, https://www.inaturalist.org/pages/developers (taxon IDs).";
-export function describe(index, id) {
+export function describe(index, id, extras = null) {
   const row = index.taxa[id];
   if (!row) return null;
   const lineage = [];
@@ -18,12 +18,14 @@ export function describe(index, id) {
   const canonical = index.canonical[id];
   const external_links = buildTaxonExternalLinks(canonical);
   const url = key => external_links.find(link => link.sourceKey === key)?.url || "";
+  const water_range = extras?.waterRanges?.ranges?.[String(id)] || null;
   return {
     ...canonical, id, name: canonical.accepted_name, lineage, external_links,
     provisional: Boolean(row[3] & 1), extinct: Boolean(row[3] & 2),
     col: url("col"), direct: Boolean(url("col")), gbif: url("gbif"),
     fishbase: url("fishbase"), inat: url("inat"), iucn: url("iucn"),
-    environment_text: environmentText(effectiveEnvironment(canonical, lineage)), iucn_version: index.sources?.iucn?.version || ""
+    environment_text: environmentText(effectiveEnvironment(canonical, lineage)), iucn_version: index.sources?.iucn?.version || "",
+    ...(water_range ? { water_range } : {})
   };
 }
 
@@ -114,6 +116,25 @@ export function createMatcher(source, extras = {}) {
     return hits;
   }
 
+  function contextSnippet(text, start, end) {
+    if (typeof text !== "string" || !text) return "";
+    const pad = 45;
+    let lo = Math.max(0, start - pad);
+    let hi = Math.min(text.length, end + pad);
+    if (lo > 0) {
+      const ws = text.slice(lo, start).search(/\s+/);
+      if (ws > 0 && ws < 16) lo += ws + 1;
+    }
+    if (hi < text.length) {
+      const tail = text.slice(end, hi);
+      const lastWs = tail.lastIndexOf(" ");
+      if (lastWs > 0 && tail.length - lastWs < 16) hi = end + lastWs;
+    }
+    const core = text.slice(lo, hi).replace(/\s+/g, " ").trim();
+    if (!core) return "";
+    return (lo > 0 ? "… " : "") + core + (hi < text.length ? " …" : "");
+  }
+
   function scanBlocks(blocks, options, context = {}, hints = [], pdfHyphens = []) {
     const records = {};
     let next = context;
@@ -128,11 +149,15 @@ export function createMatcher(source, extras = {}) {
       next = result.context;
       const blockHits = cm ? [...result.hits, ...cm.scan(text, result.hits)].sort((a, b) => a.start - b.start) : result.hits;
       for (const hit of blockHits) {
+        if (!hit.context_snippet && typeof text === "string" && text.length > hit.end - hit.start) {
+          const snip = contextSnippet(text, hit.start, hit.end);
+          if (snip) hit.context_snippet = snip;
+        }
         for (const id of hit.ids) {
           if (records[id]) continue;
-          records[id] = describe(index,id);
+          records[id] = describe(index,id,extras);
           for (const ancestor of records[id].lineage) {
-            if (!records[ancestor.id]) records[ancestor.id] = describe(index,ancestor.id);
+            if (!records[ancestor.id]) records[ancestor.id] = describe(index,ancestor.id,extras);
           }
         }
         if (hit.uncertain || hit.ids.length !== 1 || hit.form === "common-name") continue;
@@ -162,10 +187,10 @@ export function createMatcher(source, extras = {}) {
     return groups.sort((a, b) => a.name.localeCompare(b.name) || a.parent.localeCompare(b.parent) || a.id - b.id);
   }
 
-  return {scan, scanBlocks, groupOptions, getRecord: id => describe(index, id),
+  return {scan, scanBlocks, groupOptions, getRecord: id => describe(index, id, extras),
     setResolvedColId(id, colId) {
       if (canonical[id] && typeof colId === "string" && /^[A-Z0-9]+$/.test(colId)) canonical[id].col_id ||= colId;
-      return describe(index, id);
+      return describe(index, id, extras);
     }};
 }
 

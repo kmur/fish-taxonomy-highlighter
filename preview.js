@@ -475,6 +475,15 @@
       if (!hit.uncertain && first.rank === "species") {
         const traits = element("div", "trait-row");
         if (first.environment_text) traits.append(element("span", "trait", first.environment_text));
+        if (first.water_range && typeof globalThis.fthFormatWaterRange === "function") {
+          const wrText = globalThis.fthFormatWaterRange(first.water_range);
+          if (wrText) {
+            const wr = element("span", "trait", wrText);
+            wr.dataset.noI18n = "";
+            wr.title = globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)") || "Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
+            traits.append(wr);
+          }
+        }
         if (first.iucn_category) {
           const labels = {LC:"Least Concern",NT:"Near Threatened",VU:"Vulnerable",EN:"Endangered",CR:"Critically Endangered",DD:"Data Deficient",EX:"Extinct",EW:"Extinct in the Wild",NE:"Not Evaluated"};
           const category = element("span", "trait" + (["VU","EN","CR"].includes(first.iucn_category) ? " threatened" : ""),

@@ -1,3 +1,4 @@
+import "./reference-links.js";
 // Additional filters use the existing single active filter and display mode.
 export const IUCN_LABELS = {LC:"Least Concern", NT:"Near Threatened", VU:"Vulnerable",
   EN:"Endangered", CR:"Critically Endangered", DD:"Data Deficient",
@@ -49,6 +50,9 @@ export function effectiveEnvironment(record, lineage = []) {
 }
 export function environmentText(bits) {
   return Object.entries(ENV_BITS).filter(([,bit])=>bits & bit).map(([name])=>name[0].toUpperCase()+name.slice(1)).join(" / ");
+}
+export function formatWaterRange(entry) {
+  return typeof globalThis.fthFormatWaterRange === "function" ? globalThis.fthFormatWaterRange(entry) : "";
 }
 export function referenceMatches(hit, filter, records) {
   // Don't infer a status for genera, families, ambiguous or provisional hits.

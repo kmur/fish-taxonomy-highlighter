@@ -35,6 +35,15 @@ export function formatBibtexCitation(record) {
   ].join("\n");
 }
 
+export function formatBbcodeLink(record, urlOverride = "") {
+  const name = String(record?.accepted_name || record?.name || "").trim();
+  if (!name) return "";
+  const italic = ["species", "genus"].includes(String(record?.rank || "").toLowerCase());
+  const label = italic ? `[i]${name}[/i]` : name;
+  const url = String(urlOverride || colUrlFor(record) || "").trim();
+  return url ? `[url=${url}]${label}[/url]` : label;
+}
+
 export function formatRisCitation(record) {
   const title = titleTextFor(record);
   if (!title) return "";
@@ -126,6 +135,8 @@ export function formatDarwinCoreCsv(hits, records, { title = "", includeReview =
     if (cleanTitle) remarksParts.push(cleanTitle);
     remarksParts.push(`${group.length} ${group.length === 1 ? "mention" : "mentions"}`);
     if (pages.length) remarksParts.push(`p. ${pages.join(", ")}`);
+    const firstSnippet = group.map((h) => h.context_snippet).find(Boolean);
+    if (firstSnippet) remarksParts.push(`Context: ${firstSnippet}`);
     if (review) remarksParts.push("Needs review");
     rows.push([
       r?.col_id ? `col:${r.col_id}` : "",

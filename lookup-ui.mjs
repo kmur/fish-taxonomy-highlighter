@@ -2,9 +2,12 @@ import {createPackClient} from "./reference-packs.mjs";
 import {emptyPackIndex} from "./pack-schema.mjs";
 import {LOOKUP_SETTING,LOOKUP_LIMIT,createLookupIndex,selectionLookupText} from "./quick-lookup.mjs";
 import {lookupMentions} from "./lookup-context.mjs";
-import {IUCN_LABELS} from "./reference-filters.mjs";
+import {IUCN_LABELS, formatWaterRange} from "./reference-filters.mjs";
 import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
-import {formatBibtexCitation,formatRisCitation} from "./citation-formats.mjs";
+import {formatBbcodeLink,formatBibtexCitation,formatRisCitation,formatDarwinCoreCsv} from "./citation-formats.mjs";
+import {documentCsv,documentExportFilename} from "./document-export.mjs";
+import {summarize} from "./taxonomy.mjs";
+import {formatSpeciesChecklist} from "./review-decisions.mjs";
 import {researchExport} from "./export-ui.mjs";
 import {
   BOOKMARKS_KEY,
@@ -42,18 +45,20 @@ export function linkedNamePayload(record,mentions) {
   return {html,markdown,plain:name};
 }
 
-export function createQuickLookup(root,{context,storage=chrome.storage,packClient=createPackClient({storage}),load=async signal=>{
-  const [response,vernRes,aqRes]=await Promise.all([
+export function createQuickLookup(root,{context,storage=chrome.storage,packClient=createPackClient({storage}),matchBlocks=null,load=async signal=>{
+  const [response,vernRes,aqRes,waterRes]=await Promise.all([
     fetch(chrome.runtime.getURL("data/fish.json"),{signal}),
     fetch(chrome.runtime.getURL("data/vernacular.json"),{signal}).catch(()=>null),
     fetch(chrome.runtime.getURL("data/aquarium-aliases.json"),{signal}).catch(()=>null),
+    fetch(chrome.runtime.getURL("data/water-ranges.json"),{signal}).catch(()=>null),
   ]);
   if(!response.ok)throw new Error("Unable to load the bundled taxonomy.");
   const source=await response.json();
   const vernaculars=vernRes?.ok?await vernRes.json().catch(()=>null):null;
   const aquariumAliases=aqRes?.ok?await aqRes.json().catch(()=>null):null;
+  const waterRanges=waterRes?.ok?await waterRes.json().catch(()=>null):null;
   signal.throwIfAborted();
-  return createLookupIndex(source,vernaculars,aquariumAliases);
+  return createLookupIndex(source,vernaculars,aquariumAliases,waterRanges);
 },alwaysOn=false}={}) {
   const doc=root.ownerDocument;
   const toggle=root.querySelector("#lookup-enabled"),body=root.querySelector("#lookup-body");
@@ -64,6 +69,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   const groupBar=root.querySelector("#lookup-group"),cards=root.querySelector("#lookup-results");
   const more=root.querySelector("#lookup-more"),packResults=root.querySelector("#lookup-pack-results");
   const savedToggle=root.querySelector("#lookup-saved-toggle"),savedPanel=root.querySelector("#lookup-saved-panel");
+  const listToggle=root.querySelector("#lookup-list-toggle"),listPanel=root.querySelector("#lookup-list-panel");
   let packIndex=emptyPackIndex(),packQuery="",packLimit=40;
   let enabled=false,index=null,indexPromise=null,loadController=null,generation=0,revision=0,timer=null,group=null,results=[];
   let mentions=new Map(),selected=-1,occurrences=new Map(),storageRevision=0;
@@ -163,9 +169,125 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     savedToggle.addEventListener("click",()=>{
       savedPanel.hidden=!savedPanel.hidden;
       savedToggle.setAttribute("aria-expanded",String(!savedPanel.hidden));
-      if(!savedPanel.hidden)renderSavedPanel();
+      if(!savedPanel.hidden){
+        if(listPanel&&listToggle){listPanel.hidden=true;listToggle.setAttribute("aria-expanded","false");}
+        renderSavedPanel();
+      }
     });
     void refreshBookmarks();
+  }
+  let listState={text:"",summary:null,hits:[],records:{}};
+  function downloadTextCsv(csv,filename){
+    const url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));
+    const a=make(doc,"a");a.href=url;a.download=filename;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function renderListPanel(){
+    if(!listPanel||listPanel.hidden)return;
+    listPanel.replaceChildren();
+    const intro=make(doc,"p","notice","Paste species names to check against the offline taxonomy.");
+    const area=doc.createElement("textarea");
+    area.className="list-check-input";area.rows=4;area.value=listState.text;
+    area.placeholder=(globalThis.fthI18n?.t?.("Paste a species list, stock list, email, or paper excerpt…"))??"Paste a species list, stock list, email, or paper excerpt…";
+    area.setAttribute("aria-label",area.placeholder);
+    area.addEventListener("input",()=>{listState.text=area.value;});
+    const bar=make(doc,"div","saved-toolbar list-check-bar");
+    const runCheck=async()=>{
+      const raw=area.value.trim();listState.text=area.value;
+      if(!raw){listState={text:"",summary:null,hits:[],records:{}};renderListPanel();return;}
+      const blocks=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+      checkBtn.disabled=true;
+      try{
+        const stored=storage?.local?await storage.local.get("matchingSettings").catch(()=>({})):{};
+        const opts={...(stored?.matchingSettings||{}),sequence:true};
+        const res=matchBlocks
+          ?await matchBlocks(blocks,opts)
+          :await chrome.runtime.sendMessage({type:"match-text",blocks,options:opts,context:{sequence:true}});
+        if(res?.error)throw new Error(res.error);
+        const allHits=[];
+        for(const blockHits of (res?.results||[]))if(Array.isArray(blockHits))for(const h of blockHits)allHits.push(h);
+        const records=res?.records||{};
+        listState={text:area.value,summary:summarize(allHits,records),hits:allHits,records};
+        renderListPanel();
+      }catch(e){
+        say(e?.message||"Unable to check list",true);
+      }finally{
+        checkBtn.disabled=false;
+      }
+    };
+    const checkBtn=action(bar,"Check names",()=>{void runCheck();},"","primary");
+    action(bar,"Clear",()=>{listState={text:"",summary:null,hits:[],records:{}};renderListPanel();},"","secondary");
+    listPanel.append(intro,area,bar);
+    const sum=listState.summary;
+    if(!sum)return;
+    const totalMatches=sum.species.length+sum.higher.length;
+    if(!totalMatches&&!sum.review.length){
+      listPanel.append(make(doc,"p","notice","No fish names found in pasted text."));
+      return;
+    }
+    const stats=make(doc,"p","lookup-note","");
+    stats.dataset.noI18n="";
+    const num=v=>globalThis.fthI18n?.number?globalThis.fthI18n.number(v):v;
+    const tr=(k,fb)=>{const v=globalThis.fthI18n?.t?.(k);return v&&v!==k?v:fb;};
+    stats.textContent=[
+      num(sum.species.length)+" "+tr(sum.species.length===1?"Species":"summary.species.plural","Species"),
+      num(listState.hits.length)+" "+tr(listState.hits.length===1?"Mention":"Mentions",listState.hits.length===1?"Mention":"Mentions"),
+      ...(sum.review.length?[num(sum.review.length)+" "+tr("Review","Review")]:[])
+    ].join(" · ");
+    listPanel.append(stats);
+    const exp=make(doc,"div","saved-toolbar");
+    if(sum.species.length){
+      const copyListBtn=action(exp,"Copy checklist",async()=>{
+        const text=formatSpeciesChecklist(sum.species);
+        if(!text)return;
+        try{await navigator.clipboard.writeText(text);copyListBtn.textContent=tr("Copied","Copied");}
+        catch{copyListBtn.textContent=tr("Copy unavailable","Copy unavailable");}
+        setTimeout(()=>{copyListBtn.textContent=tr("Copy checklist","Copy checklist");},1200);
+      });
+      action(exp,"Download CSV",()=>{
+        downloadTextCsv(documentCsv(listState.hits,listState.records,{title:"Checked list",includeReview:true,packIndex,basinMapDoc:basinMapState.enabled?basinMapState.doc:null}),documentExportFilename("checked-list","csv"));
+      });
+      action(exp,"Darwin Core CSV",()=>{
+        downloadTextCsv(formatDarwinCoreCsv(listState.hits,listState.records,{title:"Checked list",includeReview:true}),documentExportFilename("checked-list","csv",{kind:"darwincore"}));
+      });
+    }
+    if(basinMapState.enabled&&basinMapState.doc){
+      const colKeys=sum.species.map(e=>e.record?.col_id).filter(Boolean);
+      const multi=buildMultiSpeciesMapUrl(basinMapState.doc,colKeys,40,basinMapState.siteOrigin);
+      if(multi){
+        const mapBtn=make(doc,"a","taxon-reference basinmap-map-all",multi.count===1?tr("Map on BasinMap ↗","Map on BasinMap ↗"):tr("Map {n} on BasinMap ↗","Map {n} on BasinMap ↗").replace("{n}",num(multi.count)));
+        mapBtn.href=multi.url;mapBtn.target="_blank";mapBtn.rel="noopener noreferrer";
+        mapBtn.dataset.noI18n="";
+        exp.append(mapBtn);
+      }
+    }
+    if(exp.childElementCount)listPanel.append(exp);
+    const out=make(doc,"div","list-check-results");
+    for(const entry of [...sum.species,...sum.higher]){
+      const rec=entry.record;
+      const row=make(doc,"button","list-check-row");row.type="button";row.dataset.noI18n="";
+      const nm=make(doc,rec.rank==="species"||rec.rank==="genus"?"i":"span","scientific",rec.name);
+      row.append(nm);
+      const firstW=[...entry.written].find(w=>w!==rec.name);
+      if(firstW)row.append(make(doc,"span","lookup-note"," ← "+firstW));
+      if(rec.iucn_category)row.append(make(doc,"span","conservation-pill iucn-"+rec.iucn_category,rec.iucn_category));
+      row.addEventListener("click",()=>{
+        if(rank.value!=="all"&&rank.value!==rec.rank){rank.value="all";syncFilterLabel();}
+        input.value=rec.name;schedule(true);input.focus();
+      });
+      out.append(row);
+    }
+    listPanel.append(out);
+  }
+  if(listToggle&&listPanel){
+    listToggle.addEventListener("click",()=>{
+      listPanel.hidden=!listPanel.hidden;
+      listToggle.setAttribute("aria-expanded",String(!listPanel.hidden));
+      if(!listPanel.hidden){
+        if(savedPanel&&savedToggle){savedPanel.hidden=true;savedToggle.setAttribute("aria-expanded","false");}
+        renderListPanel();
+      }
+    });
   }
   const say=(text,error=false)=>{status.textContent=text;status.classList.toggle("error",error);};
   const copy=async(record,format,mentions)=>{
@@ -256,10 +378,34 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     }
     if(result.known)box.append(make(doc,"p","lookup-note","Indexed spelling: "+result.known));
     if(result.historical)box.append(make(doc,"p","lookup-note","Historical combination: "+result.historical));
-    const lineage=r.lineage.filter(a=>a.id!==r.id&&a.rank!=="species").map(a=>a.name);
-    if(lineage.length)box.append(make(doc,"p","lookup-lineage",lineage.join(" › ")));
+    const ancestors=r.lineage.filter(a=>a.id!==r.id&&a.rank!=="species");
+    if(ancestors.length){
+      const nav=make(doc,"nav","lookup-lineage");
+      nav.setAttribute("aria-label","Classification");
+      nav.dataset.noI18n="";
+      ancestors.forEach((a,idx)=>{
+        if(idx)nav.append(doc.createTextNode(" › "));
+        const count=index?.speciesCountFor?index.speciesCountFor(a.id):0;
+        const btn=make(doc,"button","text-button lineage-crumb",a.name);
+        btn.type="button";btn.dataset.noI18n="";
+        const tpl=(globalThis.fthI18n?.t?.("Browse species in {name} ({n})"))??"Browse species in {name} ({n})";
+        btn.title=tpl.replace("{name}",a.name).replace("{n}",String(count));
+        btn.addEventListener("click",()=>{const rec=index?.recordFor?.(a.id);if(rec)browse(rec);});
+        nav.append(btn);
+      });
+      box.append(nav);
+    }
     const traits=make(doc,"div","reference-traits");
     if(r.environment_text)traits.append(make(doc,"span","environment-pill",r.environment_text));
+    if(r.water_range){
+      const wrText=formatWaterRange(r.water_range);
+      if(wrText){
+        const wr=make(doc,"span","water-range-pill",wrText);
+        wr.dataset.noI18n="";
+        wr.title=(globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)"))??"Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
+        traits.append(wr);
+      }
+    }
     if(r.iucn_category){
       const category=make(doc,"span","conservation-pill iucn-"+r.iucn_category,r.iucn_category+" · "+(IUCN_LABELS[r.iucn_category]||""));
       category.title="IUCN Red List "+r.iucn_version;traits.append(category);
@@ -294,6 +440,15 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(r.external_links.some(link=>link.sourceKey==="col")){
       action(copyItems,"Copy linked name",event=>copy(r,event.shiftKey?"markdown":"rich",evidence),"Copy rich text; Shift-click for Markdown");
       action(copyItems,"Markdown",()=>copy(r,"markdown",evidence),"Copy Markdown scientific-name link");
+    }
+    const primaryUrl=referencePresentation(packIndex.decorate(r),"preferred",evidence).primary?.url;
+    const bbcode=formatBbcodeLink(r,primaryUrl);
+    if(bbcode){
+      const bbBtn=action(copyItems,"Copy BBCode",async()=>{
+        try{await researchExport.copyPayload({plain:bbcode},"text");bbBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";}
+        catch{bbBtn.textContent=(globalThis.fthI18n?.t?.("Copy unavailable"))??"Copy unavailable";}
+        setTimeout(()=>{bbBtn.textContent=(globalThis.fthI18n?.t?.("Copy BBCode"))??"Copy BBCode";},1200);
+      },"Copy BBCode forum link");
     }
     const citation=formatTaxonCitation(r);
     if(citation){
@@ -388,6 +543,36 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
             former.items.slice(12).forEach(addItem);
             moreBtn.remove();
           });
+          det.append(moreBtn);
+        }
+        box.append(det);
+      }
+    }
+    if(r.rank==="species"&&index?.synonymsFor){
+      const syns=index.synonymsFor(r.id);
+      if(syns.length){
+        const det=doc.createElement("details");det.className="former-genus-box species-synonyms-box";
+        const sum=doc.createElement("summary");sum.dataset.noI18n="";
+        const tpl=(globalThis.fthI18n?.t?.("Synonyms / Also known as ({n})"))??"Synonyms / Also known as ({n})";
+        sum.textContent=tpl.replace("{n}",String(syns.length));
+        det.append(sum);
+        const listEl=make(doc,"div","former-genus-list");
+        const addSyn=syn=>{
+          const row=make(doc,"div","former-genus-item synonym-history-row");
+          const nm=make(doc,"i","former-hist",syn);nm.dataset.noI18n="";
+          const bhl=make(doc,"a","taxon-reference","BHL ↗");
+          bhl.href="https://www.biodiversitylibrary.org/name/"+encodeURIComponent(syn.replace(/\s+/g,"_"));
+          bhl.target="_blank";bhl.rel="noopener noreferrer";bhl.dataset.noI18n="";
+          row.append(nm,bhl);
+          listEl.append(row);
+        };
+        syns.slice(0,10).forEach(addSyn);
+        det.append(listEl);
+        if(syns.length>10){
+          const moreBtn=make(doc,"button","secondary former-show-all");moreBtn.type="button";moreBtn.dataset.noI18n="";
+          const moreTpl=(globalThis.fthI18n?.t?.("Show all {n}"))??"Show all {n}";
+          moreBtn.textContent=moreTpl.replace("{n}",String(syns.length));
+          moreBtn.addEventListener("click",()=>{syns.slice(10).forEach(addSyn);moreBtn.remove();});
           det.append(moreBtn);
         }
         box.append(det);
@@ -540,6 +725,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
   const offI18n=globalThis.fthI18n?.onChange?.(()=>{
     syncSavedToggle();
     if(savedPanel&&!savedPanel.hidden)renderSavedPanel();
+    if(listPanel&&!listPanel.hidden)renderListPanel();
     if(results.length)render({rows:[...results],total:results.length,offset:0,limited:!more.hidden},false);
   });
   void packClient.start(next=>{

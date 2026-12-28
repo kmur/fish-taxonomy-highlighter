@@ -3,11 +3,12 @@ import {emptyPackIndex,confirmedPackHit} from "./pack-schema.mjs";
 import {documentCsv,basinMapLocalitiesCsv,documentExportFilename,matchExplanation} from "./document-export.mjs";
 import {createExportTools,researchExport} from "./export-ui.mjs";
 import {summarize, buildTree, csvFor, isVisibleHit} from "./taxonomy.mjs";
-import {IUCN_LABELS} from "./reference-filters.mjs";
+import {IUCN_LABELS, formatWaterRange} from "./reference-filters.mjs";
 import {createGroupFilter} from "./group-filter.mjs";
 import {wireColLink} from "./col-links.mjs";
 import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
 import {
+  formatBbcodeLink,
   formatBibtexCitation,
   formatRisCitation,
   formatDocumentSummaryParagraph,
@@ -434,6 +435,15 @@ export function createSummary(root, callbacks) {
     }
     if (record.rank === "species") {
       if (record.environment_text) traits.append(make("span", "environment-pill", record.environment_text));
+      if (record.water_range) {
+        const wrText = formatWaterRange(record.water_range);
+        if (wrText) {
+          const wr = make("span", "water-range-pill", wrText);
+          wr.dataset.noI18n = "";
+          wr.title = (globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)")) ?? "Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
+          traits.append(wr);
+        }
+      }
       if (record.iucn_category) {
         const category = make("span", "conservation-pill iucn-" + record.iucn_category,
           interactive?record.iucn_category:record.iucn_category + " · " + (IUCN_LABELS[record.iucn_category] || record.iucn_category));
@@ -531,6 +541,9 @@ export function createSummary(root, callbacks) {
       copy("Copy main link",()=>main.href);
       if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
     }
+    const mainHref=links.querySelector(".taxon-primary[href]")?.href||anchors[0]?.href||"";
+    const bbcode=formatBbcodeLink(record,mainHref);
+    if(bbcode)copy("Copy BBCode",()=>bbcode);
     if(citation)copy("Copy citation",()=>citation);
     if(bibtex)copy("Copy BibTeX",()=>bibtex);
     if(ris)copy("Copy RIS",()=>ris);

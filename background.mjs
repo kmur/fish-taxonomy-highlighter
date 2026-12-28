@@ -119,7 +119,8 @@ function getMatcher() {
     }),
     fetch(chrome.runtime.getURL("data/vernacular.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
     fetch(chrome.runtime.getURL("data/aquarium-aliases.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
-  ]).then(([source, vernaculars, aquariumAliases]) => createMatcher(source, { vernaculars, aquariumAliases })).then(async matcher => {
+    fetch(chrome.runtime.getURL("data/water-ranges.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
+  ]).then(([source, vernaculars, aquariumAliases, waterRanges]) => createMatcher(source, { vernaculars, aquariumAliases, waterRanges })).then(async matcher => {
       // Restore verified IDs without new requests; never override the release.
       const cached = await chrome.storage.local.get(null);
       for (const [key, value] of Object.entries(cached)) {

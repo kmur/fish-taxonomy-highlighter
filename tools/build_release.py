@@ -68,6 +68,11 @@ def verify():
         aq_bytes = (ROOT / aq["path"]).read_bytes()
         assert hashlib.sha256(aq_bytes).hexdigest() == aq["sha256"]
         assert len(aq_bytes) == aq["byte_count"]
+    wr = prov.get("water_ranges")
+    if wr:
+        wr_bytes = (ROOT / wr["path"]).read_bytes()
+        assert hashlib.sha256(wr_bytes).hexdigest() == wr["sha256"]
+        assert len(wr_bytes) == wr["byte_count"]
     bm = prov.get("basinmap")
     if bm:
         bm_bytes = (ROOT / bm["path"]).read_bytes()
@@ -128,7 +133,7 @@ def package_files(production, profile="store"):
     include_bm_data = True if not production else bool(profile_cfg["include_basinmap_data"])
     runtime_dirs={"data","icons","_locales","vendor"}
     docs={"LICENSE","NOTICE","THIRD_PARTY_NOTICES.md","DATA-ATTRIBUTION.md","AUDIT_EVIDENCE.json","SOFTWARE_DEPENDENCIES.json","DATA_SOURCES.json","CITATION.cff","PRIVACY.md","README.md","CHANGELOG.md","REFERENCE_PACKS.md","REMOTE_PACKS.md","ISSUES.md","ROADMAP.md","QA.md"}
-    allowed_data = {"data/fish.json","data/vernacular.json","data/aquarium-aliases.json","data/source-creators.txt","data/reference-pack-demo.json","data/reference-pack-code-demo.json"}
+    allowed_data = {"data/fish.json","data/vernacular.json","data/aquarium-aliases.json","data/water-ranges.json","data/source-creators.txt","data/reference-pack-demo.json","data/reference-pack-code-demo.json"}
     if include_bm_data:
         allowed_data.add("data/basinmap-species.json")
     for p in sorted(ROOT.rglob("*")):

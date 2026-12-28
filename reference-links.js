@@ -191,6 +191,25 @@ function buildTaxonExternalLinks(taxon) {
     return links;
   }
 
+  function formatWaterRange(entry) {
+    if (!Array.isArray(entry) || entry.length < 4) return "";
+    const [tMin, tMax, phMin, phMax] = entry;
+    const parts = [];
+    if (Number.isFinite(tMin) && Number.isFinite(tMax)) {
+      const fMin = Math.round((tMin * 9) / 5 + 32);
+      const fMax = Math.round((tMax * 9) / 5 + 32);
+      const tStr = tMin === tMax ? String(tMin) : tMin + "–" + tMax;
+      const fStr = fMin === fMax ? String(fMin) : fMin + "–" + fMax;
+      parts.push(tStr + " °C (" + fStr + " °F)");
+    }
+    if (Number.isFinite(phMin) && Number.isFinite(phMax)) {
+      const fmt = n => Number.isInteger(n) ? n + ".0" : String(n);
+      parts.push(phMin === phMax ? "pH " + fmt(phMin) : "pH " + fmt(phMin) + "–" + fmt(phMax));
+    }
+    return parts.join(" · ");
+  }
+
+  globalThis.fthFormatWaterRange=formatWaterRange;
   globalThis.fthBuildLiteratureLinks=buildLiteratureLinks;
   globalThis.fthReferencePresentation=referencePresentation;
   globalThis.fthBuildTaxonExternalLinks=buildTaxonExternalLinks;

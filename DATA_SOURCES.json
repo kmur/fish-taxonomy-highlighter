@@ -236,6 +236,19 @@
     "retrieved_at": "2026-12-28T21:06:28Z",
     "license": "CC-BY-SA-4.0"
   },
+  "water_ranges": {
+    "path": "data/water-ranges.json",
+    "sha256": "9df9a05f63adaf3c9e7f317db79442f4e5694fdb6c8fb533ee97ef8d41225489",
+    "byte_count": 2578,
+    "species_count": 98,
+    "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated Wikipedia species articles",
+    "urls": [
+      "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species",
+      "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species"
+    ],
+    "retrieved_at": "2026-12-28T23:43:32Z",
+    "license": "CC-BY-SA-4.0"
+  },
   "basinmap": {
     "path": "data/basinmap-species.json",
     "sha256": "de5c6fe95a2b93f63bf36637cc058379aa04900b50c086c9c59cf30358e411c9",

@@ -29,6 +29,8 @@ export function documentCsv(hits,records,{title="",mentions=false,includeReview=
     if(!groups.has(key))groups.set(key,[]);groups.get(key).push(hit);
   }
   const headers=["Document","PDF pages","Name as written","Inferred scientific name","Accepted scientific name","Rank","Order","Family","Genus","Mentions","Match status","Matching explanations","Environment","IUCN category","Catalogue of Life URL","GBIF URL","FishBase URL","iNaturalist URL","IUCN URL","CoL ID","IUCN assessment ID","Candidate names (review)","Taxonomy source"];
+  const withContext=Boolean(hits?.some(h=>h?.context_snippet));
+  if(withContext)headers.push("Context snippet");
   const withPacks=Boolean(packIndex?.packs?.length);
   if(withPacks)headers.push("Reference pack names","Reference pack versions","Reference pack species names","Reference pack record IDs","Reference pack URLs","Reference pack attribution","Reference pack mapping notes","Primary reference provider","Primary reference URL","Reference pack IDs");
   const withBasinMap=Boolean(basinMapDoc);
@@ -44,6 +46,7 @@ export function documentCsv(hits,records,{title="",mentions=false,includeReview=
       review?"Review required":group.some(h=>h.form==="context"||h.form==="abbreviation")?"Confirmed contextual match":"Confirmed",
       collect(group,h=>matchExplanation(h,r)),r?.environment_text||"",r?.iucn_category||"",links.col||"",links.gbif||"",links.fishbase||"",links.inat||"",links.iucn||"",r?.col_id||"",r?.iucn_assessment_id||"",
       review?first.ids.map(id=>records[id]?.name).filter(Boolean).join(" | "):"",CITATION];
+    if(withContext)row.push([...new Set(group.map(h=>h.context_snippet).filter(Boolean))].slice(0,2).join(" | "));
     if(withPacks){
       const refs=review&&first.ambiguous_code?first.ids.flatMap(id=>records[id]?.pack_references||[]):!review&&r?packIndex.referencesFor(r):[];
       // Keep parallel ordered values; only explicitly labelled code candidates have review URLs.
