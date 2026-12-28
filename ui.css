@@ -388,9 +388,10 @@ body.panel > .summary[hidden] {display:none!important}
 .summary-workspace>.summary-scroll>footer {padding:8px 2px;margin-top:8px}
 .summary-workspace>.summary-export-dock {flex:none;min-width:0}
 
-.panel-toolbar {padding:6px 10px;gap:5px}
-.panel-views button {padding:6px 4px;min-width:0}
-.panel-actions button {font-size:12px;padding:5px 8px}
+.panel-toolbar {padding:5px 10px;gap:4px}
+.panel-views button {padding:5px 4px;min-width:0}
+.panel-actions {gap:5px}
+.panel-actions button {font-size:12px;padding:4px 8px}
 .panel .source-title {font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .panel .metrics-strip,.pdf-sidebar .metrics-strip {margin:4px 0 5px}
 .panel .summary-view-controls,.pdf-sidebar .summary-view-controls {margin:5px 0;gap:4px}
@@ -481,11 +482,11 @@ body.popup.embedded-controls[data-panel-view="lookup"] footer {display:none}
 .export-group-title{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .export-group-buttons{margin:0}
 .export-group-hint{font-size:11px;color:var(--muted);margin-top:1px}
-.panel-auto-scan[data-compact="true"]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;margin-bottom:2px}
-.panel-auto-scan[data-compact="true"] .quick-switch{font-size:11.5px}
+.panel-auto-scan[data-compact="true"]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:3px 7px;margin-bottom:1px}
+.panel-auto-scan[data-compact="true"] .quick-switch{font-size:11px;gap:5px}
 .panel-auto-scan[data-compact="true"] #panel-auto-help,
 .panel-auto-scan[data-compact="true"] #panel-site-host{display:none}
-.panel-auto-scan[data-compact="true"] .panel-site-allow{margin-top:0;padding-top:0;border-top:0}
+.panel-auto-scan[data-compact="true"] .panel-site-allow{margin-top:0;padding-top:0;border-top:0;gap:4px}
 .review-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
 .review-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .review-card-actions button{font-size:11px;padding:2px 6px}
@@ -850,3 +851,6 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 .scope-limits { margin: 6px 0 8px; border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; background: var(--surface-2, #f8fafc); }
 .scope-limits > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .scope-limits p { margin: 4px 0 0; line-height: 1.4; }
+.lookup-copy-menu { position: relative; display: inline-block; }
+.lookup-copy-menu > summary { font-size: 11px; padding: 3px 7px; border-radius: 6px; font-weight: 600; }
+.lookup-copy-menu .copy-items { left: 0; right: auto; min-width: 170px; }

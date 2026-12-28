@@ -45,6 +45,7 @@
 [data-fth-managed-badge].fth-badge[aria-busy="true"] { opacity: .65 !important; cursor: progress !important; }
 
 [data-fth-managed-badge].fth-pack-primary:not(.fth-subtle):not(.fth-emphasized) {box-shadow:inset 0 0 0 1px #F5B841!important;}
+[data-fth-managed-badge].fth-badge.fth-basinmap-primary:not(.fth-subtle) {font-size: 9.5px !important; padding: 1px 4px !important; letter-spacing: 0 !important;}
 
 /* AKA destination, independent of CoL taxonomic match status. */
 [data-fth-managed-badge].fth-badge.fth-aka-primary:not(.fth-review):not(.fth-subtle) {

@@ -249,10 +249,15 @@
     if (taxonIndexCache.has(doc)) return taxonIndexCache.get(doc);
     const genera = new Map();
     const families = new Map();
+    const coveredFamilies = new Set();
     const mapRecords = new Map();
 
     for (const [, row] of Object.entries(doc.species)) {
       if (!Array.isArray(row) || typeof row[0] !== "string") continue;
+      const rowFlags = row[2] && typeof row[2] === "object" ? row[2] : null;
+      if (typeof rowFlags?.family === "string" && rowFlags.family.trim()) {
+        coveredFamilies.add(rowFlags.family.trim().toLowerCase());
+      }
       const genus = row[0].trim().split(/\s+/)[0] || "";
       const gKey = /^[A-Z][a-z-]+$/.test(genus) ? genus.toLowerCase() : "";
       let g = gKey ? genera.get(gKey) : null;
@@ -303,7 +308,9 @@
       }
     }
 
-    const built = { genera, families };
+    for (const key of families.keys()) coveredFamilies.add(key);
+
+    const built = { genera, families, coveredFamilies };
     taxonIndexCache.set(doc, built);
     return built;
   }
@@ -319,7 +326,26 @@
 
     if (rank === "genus") {
       const g = idx.genera.get(rawName.toLowerCase());
-      if (!g || !g.speciesCount) return null;
+      if (!g || !g.speciesCount) {
+        const famNode = Array.isArray(record.lineage)
+          ? record.lineage.find((n) => n && n.rank === "family" && n.name)
+          : null;
+        if (famNode && idx.coveredFamilies?.has(String(famNode.name).trim().toLowerCase())) {
+          return {
+            kind: "genus",
+            name: rawName,
+            speciesCount: 0,
+            records: 0,
+            viaFamily: true,
+            primaryMapId: "default",
+            primaryMapTitle: String(famNode.name),
+            primaryUrl: buildGenusPageUrl(rawName, origin),
+            embedUrl: "",
+            maps: [],
+          };
+        }
+        return null;
+      }
       const ranked = [...g.byMap.values()].sort(
         (a, b) => b.speciesCount - a.speciesCount || b.records - a.records || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
       );
@@ -356,6 +382,7 @@
     if (!mode || mode === "all" || !isValidBasinMapDoc(doc) || !record) return true;
     const sp = record.rank === "species" ? lookupBasinMapSpecies(doc, record.col_id) : null;
     if (mode === "invasive") return Boolean(sp?.invasiveWatch);
+    if (mode === "single-basin") return Boolean(sp?.singleBasin);
     if (mode === "mapped") {
       if (sp) return true;
       return Boolean(lookupBasinMapTaxon(doc, record));
@@ -514,6 +541,9 @@
     const t = typeof translate === "function" ? translate : (s) => s;
     const spCount = Number(info.speciesCount) || 0;
     const records = Number(info.records) || 0;
+    if (info.viaFamily && !spCount) {
+      return t("BasinMap genus page");
+    }
     const spFmt = spCount.toLocaleString();
     const recFmt = records.toLocaleString();
     if (records > 0) {

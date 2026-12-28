@@ -1127,5 +1127,19 @@
   "Copy a one-paragraph overview of detected species and CoL citation": "複製包含檢出物種與 CoL 引文的一段式概述",
   "Download Darwin Core CSV": "下載 Darwin Core CSV",
   "Download standardized taxonID, scientificName, and verbatimIdentification CSV": "下載包含 taxonID、scientificName 與 verbatimIdentification 的標準 CSV",
-  "Reset search text and pack filter": "重設搜尋文字與資料包篩選"
+  "Reset search text and pack filter": "重設搜尋文字與資料包篩選",
+  "⧉ Copy…": "⧉ 複製…",
+  "Copy name, links & citations": "複製名稱、連結與引用",
+  "BasinMap genus page": "BasinMap 屬頁面",
+  "1 basin (narrow range)": "1 個流域（窄分布）",
+  "Filter species": "篩選物種",
+  "Search scientific or common names (e.g. lyretail, guppy)…": "搜尋學名或俗名（例如 孔雀魚、琴尾魚）…",
+  "Catalogue of Life — official accepted name & synonyms": "Catalogue of Life — 官方有效學名與異名",
+  "GBIF — global wild occurrence records": "GBIF — 全球野生分布紀錄",
+  "FishBase — biology, size, and habitat profile": "FishBase — 生物學、體長與棲地檔案",
+  "iNaturalist — community observations & photos": "iNaturalist — 社群觀察紀錄與照片",
+  "IUCN Red List — global conservation assessment": "IUCN 紅皮書 — 全球保育評估等級",
+  "BasinMap — river-basin distribution map": "BasinMap — 流域水系分布圖",
+  "Biodiversity Heritage Library — historical scientific papers": "Biodiversity Heritage Library — 歷史科學文獻",
+  "Wikipedia — encyclopedia overview": "維基百科 — 百科概述"
 }

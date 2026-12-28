@@ -1,6 +1,18 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 18) return;
-  globalThis.fthPreviewVersion = 18;
+  if (globalThis.fthPreviewVersion === 19) return;
+  globalThis.fthPreviewVersion = 19;
+  const sourceTooltips = {
+    col: "Catalogue of Life — official accepted name & synonyms",
+    gbif: "GBIF — global wild occurrence records",
+    fishbase: "FishBase — biology, size, and habitat profile",
+    inat: "iNaturalist — community observations & photos",
+    iucn: "IUCN Red List — global conservation assessment",
+    basinmap: "BasinMap — river-basin distribution map",
+    bhl: "Biodiversity Heritage Library — historical scientific papers",
+    "bhl-synonym": "Biodiversity Heritage Library — historical scientific papers",
+    wikipedia: "Wikipedia — encyclopedia overview",
+  };
+  const tipFor = (key) => sourceTooltips[key] ? (globalThis.fthI18n?.t?.(sourceTooltips[key]) || sourceTooltips[key]) : "";
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -185,6 +197,7 @@
       anchor.setAttribute("aria-label", "View " + record.name + " on " +
         (sourceKey === "col" ? "Catalogue of Life" : label));
       if(ref)anchor.dataset.noI18n="";
+      else{const tip=tipFor(sourceKey);if(tip)anchor.title=tip;}
       group.append(anchor);
       if(ref&&ref.name!==ref.col_name&&!ref.shared_col){
         const note=element("span","written",ref.name+" ("+label+")");note.dataset.noI18n="";group.append(note);
@@ -200,6 +213,7 @@
         anchor.target="_blank";
         anchor.rel="noopener noreferrer";
         anchor.setAttribute("aria-label","Search "+(synonym||record.accepted_name||record.name)+" on "+(sourceKey==="wikipedia"?"Wikipedia":"Biodiversity Heritage Library"));
+        const tip=tipFor(sourceKey);if(tip)anchor.title=tip;
         group.append(anchor);
       }
     }

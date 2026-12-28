@@ -84,7 +84,7 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
   const rowParent=id=>Array.isArray(taxa[id])?taxa[id][2]:taxa[id]?.parent_id;
   const rowFlags=id=>(Array.isArray(taxa[id])?taxa[id][3]:taxa[id]?.flags)||0;
   const entries=[], buckets=new Map(), words=new Map(), exactNames=new Map();
-  const acceptedIds=new Set(), historicalGenera=new Map(), formerInGenus=new Map();
+  const acceptedIds=new Set(), historicalGenera=new Map(), formerInGenus=new Map(), vernacularIds=new Set();
   const exactList=key=>{const value=exactNames.get(key);return value===undefined?[]:typeof value==="number"?[value]:value;};
   const genusOf=id=>{for(let cursor=id;cursor>=0;cursor=rowParent(cursor))if(rowRank(cursor)==="genus")return cursor;return -1;};
   function add(name,id,kind="synonym",known="",priority=0){
@@ -140,10 +140,10 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     if(ids.length===1&&!exactNames.has(rawKey(written)))add(written,ids[0],"reader_verified_combination");
   }
   for(const pair of vernaculars?.names||[]){
-    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular","",Number(pair[2])||0);
+    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string"){add(pair[1],pair[0],"vernacular","",Number(pair[2])||0);vernacularIds.add(pair[0]);}
   }
   for(const pair of aquariumAliases?.names||[]){
-    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular","",Number(pair[2])||1);
+    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string"){add(pair[1],pair[0],"vernacular","",Number(pair[2])||1);vernacularIds.add(pair[0]);}
   }
   acceptedIds.clear();historicalGenera.clear();
   const variantsOf=entry=>typeof entry.variants==="string"?[entry.variants]:entry.variants;
@@ -236,6 +236,10 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     const sub=q.match(/^([\p{L}\p{M}-]+)(\.)?\s*\(\s*([\p{L}\p{M}-]+)\s*\)\s+([\p{L}\p{M}-]+)(?:\s+\4)?$/u);
     const qkeys=keys(q,true), usable=q.length>=3 && q.length<=100 && letter.test(q);
     const results=new Map(), exactMatches=new Set();
+    const mentionedGenera=new Set();
+    if(mentions&&typeof mentions.keys==="function"){
+      for(const mid of mentions.keys()){const gId=genusOf(mid);if(gId>=0)mentionedGenera.add(gId);}
+    }
     function addMatch(i,info){
       const entry=entries[i], id=entry.id;
       if(!allowed(id,filters,group))return;
@@ -254,6 +258,8 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
         Number(Boolean(a.normal))-Number(Boolean(b.normal)) ||
         (a.distance??0)-(b.distance??0) || Number(Boolean(b.exactToken))-Number(Boolean(a.exactToken)) ||
         Number(Boolean(mentionCount(b.id)))-Number(Boolean(mentionCount(a.id))) ||
+        Number(mentionedGenera.has(genusOf(b.id)))-Number(mentionedGenera.has(genusOf(a.id))) ||
+        Number(vernacularIds.has(b.id))-Number(vernacularIds.has(a.id)) ||
         Number(Boolean(rowFlags(a.id)&1))-Number(Boolean(rowFlags(b.id)&1)) ||
         kindOrder(a.kind)-kindOrder(b.kind) ||
         sortNames.compare(rowName(a.id),rowName(b.id)) || a.id-b.id;

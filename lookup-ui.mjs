@@ -216,7 +216,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(!group)previousRank=rank.value;
     group=record;input.value="";input.placeholder="Search species in "+record.name+"…";
     groupBar.replaceChildren(make(doc,"span","",record.name+" · species"));
-    action(bar,"Clear",()=>{group=null;groupBar.hidden=true;rank.value=previousRank;syncFilterLabel();input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names…"))??"Search scientific or common names…";schedule(true);});
+    action(groupBar,"Clear",()=>{group=null;groupBar.hidden=true;rank.value=previousRank;syncFilterLabel();input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names (e.g. lyretail, guppy)…"))??"Search scientific or common names (e.g. lyretail, guppy)…";schedule(true);});
     groupBar.hidden=false;rank.value="species";syncFilterLabel();
     schedule(true);input.focus();
   }
@@ -285,14 +285,19 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       },"Save species locally with notes","secondary bookmark-btn");
       star.dataset.bmKey=bmKey;star.setAttribute("aria-pressed",String(isSaved));
     }
-    action(actions,"Copy name",()=>copy(r,"plain"));
+    const copyMenuEl=doc.createElement("details");
+    copyMenuEl.className="copy-menu lookup-copy-menu";
+    const copySummary=make(doc,"summary","","⧉ Copy…");
+    copySummary.title=(globalThis.fthI18n?.t?.("Copy name, links & citations"))??"Copy name, links & citations";
+    const copyItems=make(doc,"div","copy-items");
+    action(copyItems,"Copy name",()=>copy(r,"plain"));
     if(r.external_links.some(link=>link.sourceKey==="col")){
-      action(actions,"Copy linked name",event=>copy(r,event.shiftKey?"markdown":"rich",evidence),"Copy rich text; Shift-click for Markdown");
-      action(actions,"Markdown",()=>copy(r,"markdown",evidence),"Copy Markdown scientific-name link");
+      action(copyItems,"Copy linked name",event=>copy(r,event.shiftKey?"markdown":"rich",evidence),"Copy rich text; Shift-click for Markdown");
+      action(copyItems,"Markdown",()=>copy(r,"markdown",evidence),"Copy Markdown scientific-name link");
     }
     const citation=formatTaxonCitation(r);
     if(citation){
-      const citeBtn=action(actions,"Copy citation",async()=>{
+      const citeBtn=action(copyItems,"Copy citation",async()=>{
         try{
           await researchExport.copyPayload({plain:citation},"text");
           citeBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";
@@ -304,14 +309,14 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     }
     const bibtex=formatBibtexCitation(r), ris=formatRisCitation(r);
     if(bibtex){
-      const bibBtn=action(actions,"Copy BibTeX",async()=>{
+      const bibBtn=action(copyItems,"Copy BibTeX",async()=>{
         try{await researchExport.copyPayload({plain:bibtex},"text");bibBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";}
         catch{bibBtn.textContent=(globalThis.fthI18n?.t?.("Copy unavailable"))??"Copy unavailable";}
         setTimeout(()=>{bibBtn.textContent=(globalThis.fthI18n?.t?.("Copy BibTeX"))??"Copy BibTeX";},1200);
       },"Copy BibTeX citation");
     }
     if(ris){
-      const risBtn=action(actions,"Copy RIS",async()=>{
+      const risBtn=action(copyItems,"Copy RIS",async()=>{
         try{await researchExport.copyPayload({plain:ris},"text");risBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";}
         catch{risBtn.textContent=(globalThis.fthI18n?.t?.("Copy unavailable"))??"Copy unavailable";}
         setTimeout(()=>{risBtn.textContent=(globalThis.fthI18n?.t?.("Copy RIS"))??"Copy RIS";},1200);
@@ -319,7 +324,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     }
     const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
     if(embedHtml){
-      const embBtn=action(actions,"Copy BasinMap embed",async()=>{
+      const embBtn=action(copyItems,"Copy BasinMap embed",async()=>{
         try{
           await researchExport.copyPayload({plain:embedHtml},"text");
           embBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";
@@ -329,6 +334,8 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
         setTimeout(()=>{embBtn.textContent=(globalThis.fthI18n?.t?.("Copy BasinMap embed"))??"Copy BasinMap embed";},1200);
       },"Copy iframe embed HTML for BasinMap");
     }
+    copyMenuEl.append(copySummary,copyItems);
+    actions.append(copyMenuEl);
     if(r.rank!=="species"){
       action(actions,"Browse species",()=>browse(r));
       action(actions,"Filter document",()=>applyFilter(r),"Set the existing document filter to this group");
@@ -476,7 +483,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(enabled===value){toggle.checked=value;body.hidden=!value;return;}
     enabled=value;generation++;revision++;clearTimeout(timer);toggle.checked=value;body.hidden=!value;
     if(!value){
-      loadController?.abort();loadController=null;index=null;indexPromise=null;input.value="";group=null;groupBar.hidden=true;input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names…"))??"Search scientific or common names…";
+      loadController?.abort();loadController=null;index=null;indexPromise=null;input.value="";group=null;groupBar.hidden=true;input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names (e.g. lyretail, guppy)…"))??"Search scientific or common names (e.g. lyretail, guppy)…";
       clearResults();mentions.clear();occurrences.clear();searchState=null;rank.value="all";habitat.value="all";threatened.checked=false;if(bmFilter)bmFilter.value="all";filters.hidden=true;filterToggle.setAttribute("aria-expanded","false");syncFilterLabel();return;
     }
     say("Type at least 3 characters to look up a scientific name.");

@@ -62,7 +62,7 @@ function paintPanelAuto(){
     siteBtn.disabled=siteAutoBusy;
   }
   const welcome=$("panel-welcome");
-  const showWelcome=!welcomeDismissed&&view==="matches"&&!panelAutoOn&&!siteAutoOn&&!readerMode&&canScanPanelTab(tabKind);
+  const showWelcome=!welcomeDismissed&&view==="matches"&&currentPageState!=="ready"&&!panelAutoOn&&!siteAutoOn&&!readerMode&&canScanPanelTab(tabKind);
   if(welcome)welcome.hidden=!showWelcome;
   const whatsNew=$("panel-whats-new");
   if(whatsNew){

@@ -89,6 +89,9 @@ test("golden common-name queries: exact, plurals, hyphens, trade aliases, groups
   assert.equal(syn.record.name, "Aphyosemion bitaeniatum");
   assert.equal(syn.tier, 2);
 
+  // Abbreviated genus lookup prefers common/active-page species over obscure marine alphabetical matches
+  assert.equal(names("A. australe")[0], "Aphyosemion australe");
+
   // Speed check across keystrokes (<15ms avg warm search)
   const queries = ["goldfish", "guppies", "red-tailed shark", "german blue ram", "molly", "clownfish", "goldfsh", "Poecilia reticulata"];
   const t0 = performance.now();

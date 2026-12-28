@@ -524,6 +524,17 @@ test("freshwater covered fish promote BasinMap to primary link in basinmap-test 
       col_id: "4LNF",
       col: "https://www.catalogueoflife.org/data/taxon/4LNF",
       is_fish: true,
+      lineage: [{ rank: "family", name: "Gadidae" }, { rank: "genus", name: "Gadus" }],
+    };
+    const chromGenus = {
+      id: 6,
+      rank: "genus",
+      name: "Chromaphyosemion",
+      accepted_name: "Chromaphyosemion",
+      col_id: "D55HR",
+      col: "https://www.catalogueoflife.org/data/taxon/D55HR",
+      is_fish: true,
+      lineage: [{ rank: "family", name: "Nothobranchiidae" }, { rank: "genus", name: "Chromaphyosemion" }],
     };
     const genusPres = globalThis.fthReferencePresentation(aphyoGenus, "preferred");
     assert.equal(genusPres.primary.sourceKey, "basinmap");
@@ -531,6 +542,18 @@ test("freshwater covered fish promote BasinMap to primary link in basinmap-test 
     assert.equal(genusPres.primary.url, "https://staging.basinmap.org/genus?name=Aphyosemion");
     assert.equal(globalThis.fthReferencePresentation(aphyoGenus, "col").primary.sourceKey, "col");
     assert.equal(globalThis.fthReferencePresentation(gadusGenus, "preferred").primary.sourceKey, "col");
+
+    // Synonym/subgenus genus in a covered freshwater family also links to BasinMap /genus?name=
+    const chromPres = globalThis.fthReferencePresentation(chromGenus, "preferred");
+    assert.equal(chromPres.primary.sourceKey, "basinmap");
+    assert.equal(chromPres.primary.url, "https://staging.basinmap.org/genus?name=Chromaphyosemion");
+    const chromInfo = lookupBasinMapTaxon(doc, chromGenus);
+    assert.equal(chromInfo.viaFamily, true);
+    assert.equal(formatBasinMapTaxonSummary(chromInfo), "BasinMap genus page");
+
+    // Single-basin filter helper check
+    assert.equal(matchesBasinMapFilter(doc, { rank: "species", col_id: "339PS" }, "single-basin"), true);
+    assert.equal(matchesBasinMapFilter(doc, { rank: "species", col_id: "FL4M" }, "single-basin"), false);
 
     // 6. Disabled runtime state reverts to CoL primary
     state = { enabled: false, doc };

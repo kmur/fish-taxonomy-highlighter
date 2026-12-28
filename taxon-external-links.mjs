@@ -5,6 +5,23 @@ export const buildLiteratureLinks=globalThis.fthBuildLiteratureLinks;
 
 export const referencePresentation=globalThis.fthReferencePresentation;
 
+const SOURCE_TOOLTIPS = Object.freeze({
+  col: "Catalogue of Life — official accepted name & synonyms",
+  gbif: "GBIF — global wild occurrence records",
+  fishbase: "FishBase — biology, size, and habitat profile",
+  inat: "iNaturalist — community observations & photos",
+  iucn: "IUCN Red List — global conservation assessment",
+  basinmap: "BasinMap — river-basin distribution map",
+  bhl: "Biodiversity Heritage Library — historical scientific papers",
+  "bhl-synonym": "Biodiversity Heritage Library — historical scientific papers",
+  wikipedia: "Wikipedia — encyclopedia overview",
+});
+
+function sourceTooltip(sourceKey) {
+  const key = SOURCE_TOOLTIPS[sourceKey];
+  return key ? (globalThis.fthI18n?.t?.(key) ?? key) : "";
+}
+
 export function renderLiteratureLinks(container, taxon, mentions) {
   if (!container || typeof buildLiteratureLinks !== "function") return;
   const accepted = taxon?.accepted_taxon ?? taxon;
@@ -15,6 +32,8 @@ export function renderLiteratureLinks(container, taxon, mentions) {
     anchor.dataset.noI18n = "";
     anchor.dataset.sourceKey = sourceKey;
     anchor.textContent = label + " ↗";
+    const tip = sourceTooltip(sourceKey);
+    if (tip) anchor.title = tip;
     anchor.href = url;
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
@@ -33,6 +52,7 @@ export function renderTaxonExternalLinks(container, taxon, mentions) {
     anchor.className = "taxon-reference" + (primary ? " taxon-primary" : "")+(isPack?" pack-reference":"")+(isAKA?" aka-reference":"");
     anchor.textContent = label + (ref?.shared_col?" · "+ref.name:"") + " ↗";
     if(isPack){anchor.dataset.noI18n="";anchor.dataset.packId=ref.pack_id;anchor.title=ref.title+" · "+ref.version+" · "+ref.name+" · "+ref.record_id;}
+    else{const tip=sourceTooltip(sourceKey);if(tip)anchor.title=tip;}
     anchor.setAttribute("data-source-key",sourceKey);
     anchor.href = url;
     anchor.target = "_blank";

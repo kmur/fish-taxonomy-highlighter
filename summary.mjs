@@ -232,12 +232,27 @@ export function createSummary(root, callbacks) {
     filterRow.prepend(search);
   }
   if(callbacks.filterExtras){const extra=callbacks.filterExtras();if(extra){extra.classList.add("filter-extra");filterRow.append(extra);}}
-  const bmSelect=make("select","basinmap-filter");
-  bmSelect.setAttribute("aria-label","BasinMap filter");
-  bmSelect.hidden=true;
-  for(const [val,lbl] of [["all","All matches"],["mapped","Mapped on BasinMap"],["invasive","Invasive watch only"]]){
-    const opt=make("option","",lbl);opt.value=val;bmSelect.append(opt);
-  }
+  const bmSelect=make("select","basinmap-filter quick-match-filter");
+  bmSelect.setAttribute("aria-label","Filter species");
+  bmSelect.hidden=!interactive;
+  const syncQuickFilterOptions=(hasBasinMap)=>{
+    const options=[["all","All matches"]];
+    if(hasBasinMap)options.push(["mapped","Mapped on BasinMap"],["single-basin","1 basin (narrow range)"],["invasive","Invasive watch only"]);
+    options.push(["threatened","Threatened (VU / EN / CR)"]);
+    const sig=options.map(o=>o[0]).join(",");
+    if(bmSelect.dataset.optSig!==sig){
+      bmSelect.dataset.optSig=sig;
+      const prev=bmSelect.value||basinMapFilter||"all";
+      bmSelect.replaceChildren();
+      for(const [val,lbl] of options){
+        const opt=make("option","",lbl);opt.value=val;bmSelect.append(opt);
+      }
+      const valid=options.some(o=>o[0]===prev)?prev:"all";
+      bmSelect.value=valid;
+      basinMapFilter=valid;
+    }
+  };
+  syncQuickFilterOptions(false);
   bmSelect.addEventListener("change",()=>{basinMapFilter=bmSelect.value;render(current,currentFocus);});
   filterRow.append(bmSelect);
   const activeFiltersBar=make("div","active-filters-bar");
@@ -258,7 +273,13 @@ export function createSummary(root, callbacks) {
   }
   const scopedHits=()=> (current.hits||[]).filter(hit=>web?(scope==="review"?hit.uncertain:scope==="visible"?(pinnedKeys||visibleKeys).has(hit.key):true):!callbacks.pageViews||scope==="document"||scope==="review"&&hit.uncertain||scope==="current"&&hit.page===(pinned??pageNumber));
   const packAllowed=hit=>!packFilter||confirmedPackHit(hit,current.records,packIndex,packFilter);
-  const basinMapAllowed=hit=>basinMapFilter==="all"||!basinMapState.enabled||!basinMapState.doc||(!hit.uncertain&&hit.ids?.some(id=>matchesBasinMapFilter(basinMapState.doc,current.records[id],basinMapFilter)));
+  const basinMapAllowed=hit=>{
+    if(basinMapFilter==="all")return true;
+    if(basinMapFilter==="threatened"){
+      return !hit.uncertain&&hit.ids?.some(id=>["VU","EN","CR"].includes(current.records[id]?.iucn_category));
+    }
+    return !basinMapState.enabled||!basinMapState.doc||(!hit.uncertain&&hit.ids?.some(id=>matchesBasinMapFilter(basinMapState.doc,current.records[id],basinMapFilter)));
+  };
   const baseVisibleHits=()=>scopedHits().filter(hit=>isVisibleHit(hit,currentFilter,current.records));
   const matchesCommon=id=>{
     const text=vernacularSearchById.get(id);
@@ -624,8 +645,9 @@ export function createSummary(root, callbacks) {
       webExport.disabled=current.state==="idle"||current.state==="error"||Boolean(packFilter&&packFilter!==scopePack);
     }
     if(pdfExport)pdfExport.disabled=state!=="ready"||!current.total;
-    bmSelect.hidden=!(basinMapState.enabled&&basinMapState.doc);
-    if(bmSelect.hidden&&basinMapFilter!=="all"){basinMapFilter="all";bmSelect.value="all";}
+    const hasBm=Boolean(basinMapState.enabled&&basinMapState.doc);
+    syncQuickFilterOptions(hasBm);
+    bmSelect.hidden=!interactive;
     filterRow.classList.toggle("has-basinmap",!bmSelect.hidden);
     activeFiltersBar.hidden=emptyIdle||!(query||basinMapFilter!=="all"||packFilter);
     updatePackControls();
@@ -972,9 +994,11 @@ export function createSummary(root, callbacks) {
     render,
     setScope,
     setBasinMapFilter(value){
-      const next = ["all", "mapped", "invasive"].includes(value) ? value : "all";
-      basinMapFilter = next;
-      bmSelect.value = next;
+      const allowed=["all","threatened","mapped","single-basin","invasive"];
+      const next=allowed.includes(value)?value:"all";
+      const valid=[...bmSelect.options].some(o=>o.value===next)?next:"all";
+      basinMapFilter = valid;
+      bmSelect.value = valid;
       render(current, currentFocus);
     },
     clearFilters,
