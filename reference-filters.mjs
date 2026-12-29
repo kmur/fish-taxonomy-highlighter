@@ -18,10 +18,12 @@ const STRICTLY_FRESHWATER_FAMILIES = new Set([
   "Aphredoderidae",
   "Aplocheilidae",
   "Apteronotidae",
+  "Balitoridae",
   "Claroteidae",
   "Cobitidae",
   "Esocidae",
   "Goodeidae",
+  "Nemacheilidae",
   "Nothobranchiidae",
   "Osteoglossidae",
   "Pantodontidae",
@@ -38,7 +40,8 @@ export function effectiveEnvironment(record, lineage = []) {
   const raw = record?.environment;
   const isExtinct = Boolean(Number(record?.flags || 0) & 2) || Boolean(record?.extinct);
   if (
-    raw === ENV_BITS.marine &&
+    typeof raw === "number" &&
+    (raw & ENV_BITS.marine) !== 0 &&
     !isExtinct &&
     String(record?.rank || "").toLowerCase() === "genus" &&
     Array.isArray(lineage) &&

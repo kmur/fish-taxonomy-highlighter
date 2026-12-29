@@ -372,3 +372,42 @@ test("Florida angler & NANFA road-trip aliases and in-page matching", () => {
     assert.ok(!phrases.includes(trap), `Expected "${trap}" not to highlight in passive page scan`);
   }
 });
+
+test("Mekong Delta & SE Asian headwater fisheries aliases and freshwater loach environments", () => {
+  // Vietnamese & English Mekong fisheries Quick Lookup (cá tra must never hijack to Careproctus trachysoma)
+  const expected = [
+    ["cá tra", "Pangasianodon hypophthalmus"],
+    ["ca tra", "Pangasianodon hypophthalmus"],
+    ["cá basa", "Pangasius bocourti"],
+    ["ca basa", "Pangasius bocourti"],
+    ["cá hô", "Catlocarpio siamensis"],
+    ["ca ho", "Catlocarpio siamensis"],
+    ["cá linh", "Henicorhynchus siamensis"],
+    ["ca linh", "Henicorhynchus siamensis"],
+    ["cá lóc", "Channa striata"],
+    ["ca loc", "Channa striata"],
+    ["cá rô đồng", "Anabas testudineus"],
+    ["ca ro dong", "Anabas testudineus"],
+    ["cá bông lau", "Pangasius krempfi"],
+    ["siamese giant carp", "Catlocarpio siamensis"],
+    ["giant freshwater stingray", "Urogymnus polylepis"],
+    ["giant salmon carp", "Aaptosyax grypus"],
+    ["siamese mud carp", "Henicorhynchus siamensis"],
+    ["mekong tiger perch", "Datnioides undecimradiatus"],
+    ["elephant ear gourami", "Osphronemus exodon"],
+    ["thai mahseer", "Tor tambroides"],
+    ["copper mahseer", "Neolissochilus stracheyi"],
+    ["blue botia", "Yasuhikotakia modesta"],
+  ];
+  for (const [q, sp] of expected) {
+    assert.equal(names(q)[0], sp, `Expected ${sp} first for "${q}", got ${names(q)[0]}`);
+  }
+  assert.ok(!names("ca tra").slice(0, 3).includes("Careproctus trachysoma"));
+
+  // Strictly freshwater headwater loach genera report Freshwater only (not Marine / Brackish)
+  for (const genus of ["Schistura", "Balitora"]) {
+    const rec = index.search(genus).rows[0]?.record;
+    assert.equal(rec?.name, genus);
+    assert.equal(rec?.environment_text, "Freshwater", `Expected Freshwater for ${genus}, got ${rec?.environment_text}`);
+  }
+});

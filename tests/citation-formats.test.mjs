@@ -385,3 +385,21 @@ test("Florida angler & NANFA species have °F-first formatted water ranges", () 
     globalThis.fthTempUnit = prevTemp;
   }
 });
+
+test("Mekong fisheries and headwater species have documented water ranges", () => {
+  const fish = loadFishJson();
+  const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
+  const index = createLookupIndex(fish, null, null, waterRanges);
+  for (const sp of [
+    "Pangasianodon hypophthalmus",
+    "Pangasianodon gigas",
+    "Catlocarpio siamensis",
+    "Probarbus jullieni",
+    "Tor tambroides",
+    "Glyptothorax laosensis",
+  ]) {
+    const r = index.search(sp).rows[0].record;
+    assert.ok(r.water_range, `Missing water_range for ${sp}`);
+    assert.match(formatWaterRange(r.water_range), /°C.*pH/);
+  }
+});

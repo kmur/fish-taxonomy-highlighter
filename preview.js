@@ -497,7 +497,7 @@
           }
         }
         const bmInfo = (!hit.uncertain && basinMapState.enabled && basinMapState.doc && bmApi && first.rank === "species" && bmApi.lookupBasinMapSpecies)
-          ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first.col_id)
+          ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first)
           : null;
         const iucnCode = first.iucn_category || bmInfo?.iucn || "";
         if (iucnCode) {
@@ -512,7 +512,7 @@
         if (traits.childElementCount) fragment.append(traits);
       }
       if (!hit.uncertain && basinMapState.enabled && basinMapState.doc && bmApi) {
-        const bmInfo = first.rank === "species" && bmApi.lookupBasinMapSpecies ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first.col_id) : null;
+        const bmInfo = first.rank === "species" && bmApi.lookupBasinMapSpecies ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first) : null;
         const bmTaxon = !bmInfo && bmApi.lookupBasinMapTaxon ? bmApi.lookupBasinMapTaxon(basinMapState.doc, first) : null;
         if (bmInfo || bmTaxon) {
           const bmRow = element("div", "basinmap-row");
@@ -529,6 +529,7 @@
               inv.href = bmInfo.invasiveUrl;
               inv.target = "_blank";
               inv.rel = "noopener noreferrer";
+              inv.title = globalThis.fthI18n?.t?.("Tracked on BasinMap invasive watch (introduced outside its native range)") || "Tracked on BasinMap invasive watch (introduced outside its native range)";
               bmRow.append(inv);
             }
             if (bmInfo.sensitive) bmRow.append(element("span", "bm-pill bm-pill-sensitive", "Sensitive"));

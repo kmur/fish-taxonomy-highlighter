@@ -190,8 +190,10 @@ async function renderPopupBasinMap(result, revision) {
   for (const hit of result.hits) {
     if (!hit || hit.uncertain || hit.ids?.length !== 1) continue;
     const rec = result.records?.[hit.ids[0]];
-    if (!rec || rec.rank !== "species" || rec.provisional || !rec.col_id) continue;
-    if (!byCol.has(rec.col_id)) byCol.set(rec.col_id, rec);
+    if (!rec || rec.rank !== "species" || rec.provisional) continue;
+    const k = rec.col_id || rec.accepted_name || rec.name;
+    if (!k) continue;
+    if (!byCol.has(k)) byCol.set(k, rec);
   }
   if (!byCol.size) {
     box.replaceChildren();
@@ -207,10 +209,10 @@ async function renderPopupBasinMap(result, revision) {
   const coveredKeys = [];
   let threatCount = 0;
   let invCount = 0;
-  for (const [colId, rec] of byCol) {
-    const info = lookupBasinMapSpecies(bmState.doc, colId);
+  for (const [, rec] of byCol) {
+    const info = lookupBasinMapSpecies(bmState.doc, rec);
     if (!info) continue;
-    coveredKeys.push(colId);
+    coveredKeys.push(info.key);
     const iucn = rec.iucn_category || info.iucn;
     if (iucn === "CR" || iucn === "EN" || iucn === "VU") threatCount++;
     if (info.invasiveWatch) invCount++;

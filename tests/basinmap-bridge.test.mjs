@@ -606,3 +606,46 @@ test("freshwater covered fish promote BasinMap to primary link in basinmap-test 
     globalThis.fthExternalProviders = prevProviders;
   }
 });
+
+test("lookupBasinMapSpecies falls back by accepted binomial when col_id is null, and documentCsv inherits BasinMap IUCN fallback", () => {
+  const doc = loadJson("data/basinmap-species.json");
+
+  const tor = lookupBasinMapSpecies(doc, { col_id: null, accepted_name: "Tor tambroides", rank: "species" });
+  assert.ok(tor);
+  assert.equal(tor.key, "57FBV");
+  assert.equal(tor.records, 145);
+  assert.equal(tor.basins, 46);
+
+  const neo = lookupBasinMapSpecies(doc, "Neolissochilus stracheyi");
+  assert.ok(neo);
+  assert.equal(neo.key, "46L44");
+  assert.equal(neo.records, 225);
+  assert.equal(neo.basins, 28);
+
+  const multi = buildMultiSpeciesMapUrl(doc, ["Tor tambroides", "Neolissochilus stracheyi"]);
+  assert.ok(multi);
+  assert.equal(multi.datasetId, "cyprinidae");
+  assert.match(multi.url, /species=57FBV,46L44/);
+
+  // documentCsv inherits IUCN category from BasinMap when record.iucn_category is absent
+  const hits = [{ ids: [1], written: "Tenualosa thibaudeaui", uncertain: false, form: "accepted" }];
+  const records = {
+    1: {
+      id: 1,
+      rank: "species",
+      accepted_name: "Tenualosa thibaudeaui",
+      name: "Tenualosa thibaudeaui",
+      col_id: "55B8C",
+      environment_text: "Freshwater",
+      lineage: [
+        { rank: "order", name: "Clupeiformes" },
+        { rank: "family", name: "Dorosomatidae" },
+        { rank: "genus", name: "Tenualosa" },
+      ],
+    },
+  };
+  const csvWithBm = documentCsv(hits, records, { title: "Mekong EIA", basinMapDoc: doc });
+  const csvWithoutBm = documentCsv(hits, records, { title: "Mekong EIA" });
+  assert.match(csvWithBm, /,"Freshwater","VU",/);
+  assert.match(csvWithoutBm, /,"Freshwater","",/);
+});

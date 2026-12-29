@@ -297,7 +297,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       row.append(nm);
       const firstW=[...entry.written].find(w=>w!==rec.name);
       if(firstW)row.append(make(doc,"span","lookup-note"," ← "+firstW));
-      const rowIucn=rec.iucn_category||(basinMapState.enabled&&basinMapState.doc&&rec.rank==="species"&&rec.col_id?lookupBasinMapSpecies(basinMapState.doc,rec.col_id)?.iucn||"":"");
+      const rowIucn=rec.iucn_category||(basinMapState.enabled&&basinMapState.doc&&rec.rank==="species"?lookupBasinMapSpecies(basinMapState.doc,rec)?.iucn||"":"");
       if(rowIucn)row.append(make(doc,"span","conservation-pill iucn-"+rowIucn,rowIucn));
       row.addEventListener("click",()=>{
         if(rank.value!=="all"&&rank.value!==rec.rank){rank.value="all";syncFilterLabel();}
@@ -441,7 +441,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
         traits.append(wr);
       }
     }
-    const cardIucn=r.iucn_category||(basinMapState.enabled&&basinMapState.doc&&r.rank==="species"&&r.col_id?lookupBasinMapSpecies(basinMapState.doc,r.col_id)?.iucn||"":"");
+    const cardIucn=r.iucn_category||(basinMapState.enabled&&basinMapState.doc&&r.rank==="species"?lookupBasinMapSpecies(basinMapState.doc,r)?.iucn||"":"");
     if(cardIucn){
       const category=make(doc,"span","conservation-pill iucn-"+cardIucn,cardIucn+" · "+(IUCN_LABELS[cardIucn]||""));
       category.title=r.iucn_category?("IUCN Red List "+r.iucn_version):((globalThis.fthI18n?.t?.("IUCN Red List (via BasinMap)"))??"IUCN Red List (via BasinMap)");traits.append(category);

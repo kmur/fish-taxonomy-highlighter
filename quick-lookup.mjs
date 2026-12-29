@@ -10,7 +10,7 @@ const ranks = ["order","family","genus","species"];
 const letter = /[\p{L}\p{M}]/u;
 const rawKey = name => String(name??"").normalize("NFC").trim().toLowerCase().replace(/\s+/g," ");
 export function normalizeLookupName(name, expand = false) {
-  let value = rawKey(name).replace(/æ/g,"ae").replace(/œ/g,"oe").replace(/ß/g,"ss");
+  let value = rawKey(name).replace(/æ/g,"ae").replace(/œ/g,"oe").replace(/ß/g,"ss").replace(/đ/g,"d");
   if(expand) value = value.replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue");
   return value.normalize("NFD").replace(/\p{M}/gu,"");
 }
@@ -83,9 +83,10 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
   const rowRank=id=>Array.isArray(taxa[id])?ranks[taxa[id][1]]:taxa[id]?.rank;
   const rowParent=id=>Array.isArray(taxa[id])?taxa[id][2]:taxa[id]?.parent_id;
   const rowFlags=id=>(Array.isArray(taxa[id])?taxa[id][3]:taxa[id]?.flags)||0;
-  const entries=[], buckets=new Map(), words=new Map(), exactNames=new Map();
+  const entries=[], buckets=new Map(), words=new Map(), exactNames=new Map(), foldedExactNames=new Map();
   const acceptedIds=new Set(), historicalGenera=new Map(), formerInGenus=new Map(), vernacularIds=new Set();
   const exactList=key=>{const value=exactNames.get(key);return value===undefined?[]:typeof value==="number"?[value]:value;};
+  const foldedList=key=>{const value=foldedExactNames.get(key);return value===undefined?[]:typeof value==="number"?[value]:value;};
   const genusOf=id=>{for(let cursor=id;cursor>=0;cursor=rowParent(cursor))if(rowRank(cursor)==="genus")return cursor;return -1;};
   function add(name,id,kind="synonym",known="",priority=0){
     if(typeof name!=="string"||!taxa[id])return;
@@ -97,12 +98,16 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
       entries.push({name,id,kind,known,priority:Number(priority)||0,lower,variants:variants.length===1?variants[0]:variants});
       exactNames.set(lower,exact.length?[...exact,index]:index);
       const indexed=new Set();
-      for(const key of variants)for(const token of tokenized(key)){
-        if(token.length<3)continue;
-        const prefix=token.slice(0,3);
-        if(!indexed.has(prefix)){indexed.add(prefix);if(!buckets.has(prefix))buckets.set(prefix,[]);buckets.get(prefix).push(index);}
-        if(!words.has(token))words.set(token,[]);
-        const ids=words.get(token);if(ids.at(-1)!==index)ids.push(index);
+      for(const key of variants){
+        const fk=foldedList(key);
+        foldedExactNames.set(key,fk.length?[...fk,index]:index);
+        for(const token of tokenized(key)){
+          if(token.length<3)continue;
+          const prefix=token.slice(0,3);
+          if(!indexed.has(prefix)){indexed.add(prefix);if(!buckets.has(prefix))buckets.set(prefix,[]);buckets.get(prefix).push(index);}
+          if(!words.has(token))words.set(token,[]);
+          const ids=words.get(token);if(ids.at(-1)!==index)ids.push(index);
+        }
       }
     }else if((Number(priority)||0)>(entries[existingIdx].priority||0)){
       entries[existingIdx].priority=Number(priority)||0;
@@ -195,6 +200,7 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
       const tokens=tokenized(key).filter(t=>t.length>=3);
       for(const token of tokens){for(const i of buckets.get(token.slice(0,3))||[])ids.add(i);}
       for(const i of exactList(rawKey(key)))ids.add(i);
+      for(const i of foldedList(rawKey(key)))ids.add(i);
     }
     return ids;
   }

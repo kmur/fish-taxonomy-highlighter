@@ -303,6 +303,19 @@ MULTILINGUAL_ALIASES = [
     ("Paracheirodon innesi", "species", "Tetra neon", "pt"),
     ("Xiphophorus hellerii", "species", "Espadinha", "pt"),
     ("Xiphophorus maculatus", "species", "Plati", "pt"),
+    # Vietnamese (Mekong Delta & SE Asian fisheries)
+    ("Pangasianodon hypophthalmus", "species", "Cá tra", "vi"),
+    ("Pangasius bocourti", "species", "Cá basa", "vi"),
+    ("Pangasianodon gigas", "species", "Cá tra dầu", "vi"),
+    ("Pangasius krempfi", "species", "Cá bông lau", "vi"),
+    ("Catlocarpio siamensis", "species", "Cá hô", "vi"),
+    ("Probarbus jullieni", "species", "Cá trà sóc", "vi"),
+    ("Henicorhynchus siamensis", "species", "Cá linh", "vi"),
+    ("Channa striata", "species", "Cá lóc", "vi"),
+    ("Anabas testudineus", "species", "Cá rô đồng", "vi"),
+    ("Urogymnus polylepis", "species", "Cá đuối nước ngọt khổng lồ", "vi"),
+    ("Chitala blanci", "species", "Cá còm", "vi"),
+    ("Wallago attu", "species", "Cá leo", "vi"),
 ]
 
 # Well-known English freshwater & marine game fish missing from FishBase 1010.
@@ -354,6 +367,23 @@ GAME_FISH_ALIASES = [
     ("Cichla ocellaris", "species", "Peacock bass"),
     ("Amia calva", "species", "Mudfish"),
     ("Lepomis", "genus", "Bream"),
+    # Mekong & SE Asian fisheries common names
+    ("Catlocarpio siamensis", "species", "Siamese giant carp"),
+    ("Pangasianodon hypophthalmus", "species", "Tra catfish"),
+    ("Pangasianodon hypophthalmus", "species", "Iridescent shark catfish"),
+    ("Pangasius bocourti", "species", "Basa"),
+    ("Pangasius bocourti", "species", "Basa catfish"),
+    ("Urogymnus polylepis", "species", "Giant freshwater stingray"),
+    ("Aaptosyax grypus", "species", "Giant salmon carp"),
+    ("Henicorhynchus siamensis", "species", "Siamese mud carp"),
+    ("Datnioides undecimradiatus", "species", "Mekong tiger perch"),
+    ("Osphronemus exodon", "species", "Elephant ear gourami"),
+    ("Tor tambroides", "species", "Thai mahseer"),
+    ("Tor tambroides", "species", "Malayan mahseer"),
+    ("Neolissochilus stracheyi", "species", "Copper mahseer"),
+    ("Yasuhikotakia modesta", "species", "Blue botia"),
+    ("Channa striata", "species", "Striped snakehead"),
+    ("Anabas testudineus", "species", "Climbing perch"),
 ]
 
 

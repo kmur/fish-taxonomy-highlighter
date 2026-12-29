@@ -39,12 +39,13 @@ export function documentCsv(hits,records,{title="",mentions=false,includeReview=
   for(const group of groups.values()){
     const first=group[0],review=first.uncertain,r=review?null:records[first.ids[0]];
     if(!review&&!r)continue;
+    const bmInfo=withBasinMap&&!review&&r?lookupBasinMapSpecies(basinMapDoc,r):null;
     const links=r&&includeReferences?Object.fromEntries(buildTaxonExternalLinks(r).map(l=>[l.sourceKey,l.url])):{};
     const rank=k=>r?.lineage?.find(n=>n.rank===k)?.name||"";
     const pages=[...new Set(group.map(h=>h.page).filter(Boolean))].sort((a,b)=>a-b).join(", ");
     const row=[title,pages,collect(group,h=>h.source_written||h.written),collect(group,h=>h.inferred_name),r?.name||r?.accepted_name||"",r?.rank||"",rank("order"),rank("family"),rank("genus"),group.length,
       review?"Review required":group.some(h=>h.form==="context"||h.form==="abbreviation")?"Confirmed contextual match":"Confirmed",
-      collect(group,h=>matchExplanation(h,r)),r?.environment_text||"",r?.iucn_category||"",links.col||"",links.gbif||"",links.fishbase||"",links.inat||"",links.iucn||"",r?.col_id||"",r?.iucn_assessment_id||"",
+      collect(group,h=>matchExplanation(h,r)),r?.environment_text||"",r?.iucn_category||bmInfo?.iucn||"",links.col||"",links.gbif||"",links.fishbase||"",links.inat||"",links.iucn||"",r?.col_id||"",r?.iucn_assessment_id||"",
       review?first.ids.map(id=>records[id]?.name).filter(Boolean).join(" | "):"",CITATION];
     if(withContext)row.push([...new Set(group.map(h=>h.context_snippet).filter(Boolean))].slice(0,2).join(" | "));
     if(withPacks){
@@ -56,7 +57,6 @@ export function documentCsv(hits,records,{title="",mentions=false,includeReview=
       row.push(primary?.label||"",includeReferences?primary?.url||"":"",refs.map(v=>v.pack_id).join(" | "));
     }
     if(withBasinMap){
-      const bmInfo=!review&&r?lookupBasinMapSpecies(basinMapDoc,r.col_id):null;
       const bmFlags=bmInfo?[bmInfo.singleBasin?"1 basin (GBIF)":"",bmInfo.invasiveWatch?"Invasive watch":"",bmInfo.sensitive?"Sensitive":""].filter(Boolean).join("; "):"";
       row.push(bmInfo&&includeReferences?bmInfo.primaryUrl:"",bmInfo?bmInfo.records:"",bmInfo?bmInfo.basins:"",bmFlags);
     }

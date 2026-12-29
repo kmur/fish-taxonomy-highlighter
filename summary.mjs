@@ -293,8 +293,8 @@ export function createSummary(root, callbacks) {
   const effectiveIucnFor=record=>{
     if(!record)return {code:"",viaBasinMap:false};
     if(record.iucn_category)return {code:record.iucn_category,viaBasinMap:false};
-    if(basinMapState.enabled&&basinMapState.doc&&record.rank==="species"&&record.col_id){
-      const code=lookupBasinMapSpecies(basinMapState.doc,record.col_id)?.iucn||"";
+    if(basinMapState.enabled&&basinMapState.doc&&record.rank==="species"){
+      const code=lookupBasinMapSpecies(basinMapState.doc,record)?.iucn||"";
       if(code)return {code,viaBasinMap:true};
     }
     return {code:"",viaBasinMap:false};
@@ -826,8 +826,8 @@ export function createSummary(root, callbacks) {
       metricsActions.append(copyBtn);
       if (basinMapState.enabled && basinMapState.doc) {
         const colKeys = [
-          ...displayed.species.map(entry => entry.record?.col_id),
-          ...confirmedReviews.map(item => item.record?.col_id),
+          ...displayed.species.map(entry => entry.record?.col_id || entry.record?.accepted_name || entry.record?.name),
+          ...confirmedReviews.map(item => item.record?.col_id || item.record?.accepted_name || item.record?.name),
         ].filter(Boolean);
         const multi = buildMultiSpeciesMapUrl(basinMapState.doc, colKeys);
         if (multi) {

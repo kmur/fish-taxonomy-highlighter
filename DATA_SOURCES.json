@@ -224,24 +224,24 @@
   },
   "aquarium_aliases": {
     "path": "data/aquarium-aliases.json",
-    "sha256": "09e6c395079aba32b9497fe12eebc10543962b70aea90a57ea7deab33c1f48e0",
-    "byte_count": 48338,
-    "entry_count": 1662,
-    "taxon_count": 1416,
+    "sha256": "77cc77aad6247b8e62b1eee4970da3a5661090ec18edfea214a979062be6ba31",
+    "byte_count": 49124,
+    "entry_count": 1689,
+    "taxon_count": 1426,
     "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated aquarium & DATZ L-number aliases",
     "urls": [
       "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species",
       "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species"
     ],
-    "retrieved_at": "2026-12-29T14:33:11Z",
+    "retrieved_at": "2026-12-29T14:52:11Z",
     "license": "CC-BY-SA-4.0"
   },
   "water_ranges": {
     "path": "data/water-ranges.json",
-    "sha256": "e071bb50a2a38e08a0cfd3e4c6619b739370319277ff88898677b37f6772b068",
-    "byte_count": 20582,
-    "species_count": 532,
-    "wikipedia_species_count": 155,
+    "sha256": "718fae5e7a50009644ad09ded707780195bd5077581cd17a3016619289da5803",
+    "byte_count": 21120,
+    "species_count": 544,
+    "wikipedia_species_count": 167,
     "ornl_species_count": 381,
     "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated Wikipedia species articles; ORNL / DOE Thermal Tolerance Metrics for Freshwater Fish, CONUS, v1 (Welch & Jager)",
     "doi": "10.21951/GMLC_Thermal_Metric/1897392",
@@ -250,7 +250,7 @@
       "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species",
       "https://doi.org/10.21951/GMLC_Thermal_Metric/1897392"
     ],
-    "retrieved_at": "2026-12-29T14:33:12Z",
+    "retrieved_at": "2026-12-29T14:52:11Z",
     "license": "CC-BY-SA-4.0 (Wikipedia aquarium ranges); U.S. DOE/ORNL open scientific data (ORNL CONUS v1)"
   },
   "basinmap": {

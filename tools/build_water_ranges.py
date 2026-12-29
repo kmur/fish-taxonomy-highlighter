@@ -134,6 +134,19 @@ CURATED_WATER_RANGES = [
     ("Chrosomus erythrogaster", 12, 22, 6.5, 8.0),
     ("Aphredoderus sayanus", 12, 26, 6.0, 7.5),
     ("Noturus gyrinus", 14, 26, 6.5, 7.8),
+    # Mekong Delta & SE Asian headwater species
+    ("Pangasianodon hypophthalmus", 22, 28, 6.5, 7.5),
+    ("Pangasianodon gigas", 22, 28, 6.5, 7.8),
+    ("Pangasius bocourti", 22, 28, 6.5, 7.5),
+    ("Pangasius krempfi", 22, 28, 6.5, 8.0),
+    ("Catlocarpio siamensis", 22, 28, 6.5, 7.8),
+    ("Probarbus jullieni", 22, 28, 6.5, 7.8),
+    ("Channa striata", 22, 30, 6.0, 8.0),
+    ("Anabas testudineus", 22, 30, 6.0, 8.0),
+    ("Tor tambroides", 20, 26, 6.5, 7.8),
+    ("Glyptothorax laosensis", 18, 24, 6.5, 7.5),
+    ("Chitala blanci", 24, 28, 6.5, 7.5),
+    ("Yasuhikotakia modesta", 24, 30, 6.5, 7.5),
 ]
 
 

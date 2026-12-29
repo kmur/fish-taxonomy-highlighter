@@ -220,10 +220,8 @@
   function buildBasinMapSearchUrl(doc, text, matchedRecord, siteOrigin) {
     const origin = resolveSiteOrigin(siteOrigin);
     if (matchedRecord && typeof matchedRecord === "object") {
-      if (matchedRecord.col_id) {
-        const sp = lookupBasinMapSpecies(doc, matchedRecord.col_id, origin);
-        if (sp?.primaryUrl) return sp.primaryUrl;
-      }
+      const sp = lookupBasinMapSpecies(doc, matchedRecord, origin);
+      if (sp?.primaryUrl) return sp.primaryUrl;
       const tax = lookupBasinMapTaxon(doc, matchedRecord, origin);
       if (tax?.primaryUrl) return tax.primaryUrl;
       if (matchedRecord.col_id && matchedRecord.rank === "species") {
@@ -293,9 +291,20 @@
     const familyAgg = new Map();
     const coveredFamilies = new Set();
     const mapRecords = new Map();
+    const byName = new Map();
+    const ambiguousNames = new Set();
 
-    for (const [, row] of Object.entries(doc.species)) {
+    for (const [spKey, row] of Object.entries(doc.species)) {
       if (!Array.isArray(row) || typeof row[0] !== "string") continue;
+      const spNameKey = row[0].trim().toLowerCase();
+      if (spNameKey.includes(" ")) {
+        if (byName.has(spNameKey)) {
+          byName.delete(spNameKey);
+          ambiguousNames.add(spNameKey);
+        } else if (!ambiguousNames.has(spNameKey)) {
+          byName.set(spNameKey, spKey);
+        }
+      }
       const rowFlags = row[2] && typeof row[2] === "object" ? row[2] : null;
       const famName = typeof rowFlags?.family === "string" ? rowFlags.family.trim() : "";
       const famKey = famName ? famName.toLowerCase() : "";
@@ -374,7 +383,7 @@
 
     for (const key of families.keys()) coveredFamilies.add(key);
 
-    const built = { genera, families, familyAgg, coveredFamilies };
+    const built = { genera, families, familyAgg, coveredFamilies, byName };
     taxonIndexCache.set(doc, built);
     return built;
   }
@@ -467,7 +476,7 @@
 
   function matchesBasinMapFilter(doc, record, mode = "all") {
     if (!mode || mode === "all" || !isValidBasinMapDoc(doc) || !record) return true;
-    const sp = record.rank === "species" ? lookupBasinMapSpecies(doc, record.col_id) : null;
+    const sp = record.rank === "species" ? lookupBasinMapSpecies(doc, record) : null;
     if (mode === "invasive") return Boolean(sp?.invasiveWatch);
     if (mode === "single-basin") return Boolean(sp?.singleBasin);
     if (mode === "mapped") {
@@ -484,10 +493,10 @@
     const seen = new Set();
     const covered = [];
     for (const raw of colKeys) {
-      const key = String(raw || "").trim();
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      if (lookupBasinMapSpecies(doc, key, origin)) covered.push(key);
+      const info = lookupBasinMapSpecies(doc, raw, origin);
+      if (!info || seen.has(info.key)) continue;
+      seen.add(info.key);
+      covered.push(info.key);
     }
     if (!covered.length) return null;
     if (covered.length === 1) {
@@ -595,9 +604,26 @@
     };
   }
 
-  function lookupBasinMapSpecies(doc, colKey, siteOrigin) {
-    if (!isValidBasinMapDoc(doc) || !colKey) return null;
-    const key = String(colKey).trim();
+  function resolveSpeciesMapKey(doc, keyOrRecord) {
+    if (!isValidBasinMapDoc(doc) || !keyOrRecord) return "";
+    const byName = getTaxonIndex(doc)?.byName;
+    if (typeof keyOrRecord === "object") {
+      const rawCol = String(keyOrRecord.col_id || "").trim();
+      if (rawCol) return Object.hasOwn(doc.species, rawCol) ? rawCol : "";
+      const rank = String(keyOrRecord.rank || "").toLowerCase();
+      if (rank && rank !== "species") return "";
+      const name = String(keyOrRecord.accepted_name || keyOrRecord.name || "").trim().toLowerCase();
+      return name && byName ? (byName.get(name) || "") : "";
+    }
+    const raw = String(keyOrRecord).trim();
+    if (!raw) return "";
+    if (Object.hasOwn(doc.species, raw)) return raw;
+    if (raw.includes(" ") && byName) return byName.get(raw.toLowerCase()) || "";
+    return "";
+  }
+
+  function lookupBasinMapSpecies(doc, keyOrRecord, siteOrigin) {
+    const key = resolveSpeciesMapKey(doc, keyOrRecord);
     if (!key) return null;
     const row = Object.hasOwn(doc.species, key) ? doc.species[key] : null;
     if (!Array.isArray(row) || row.length < 2) return null;
@@ -693,7 +719,7 @@
   function appendBasinMapCards(ownerDoc, container, record, bmDoc, { interactive = true, translate } = {}) {
     if (!bmDoc || !record || !container || !ownerDoc) return null;
     const t = typeof translate === "function" ? translate : (k) => globalThis.fthI18n?.t?.(k) ?? k;
-    const spInfo = record.rank === "species" ? lookupBasinMapSpecies(bmDoc, record.col_id) : null;
+    const spInfo = record.rank === "species" ? lookupBasinMapSpecies(bmDoc, record) : null;
     const taxInfo = !spInfo ? lookupBasinMapTaxon(bmDoc, record) : null;
     const bmTarget = spInfo || taxInfo;
     if (!bmTarget) return null;
@@ -721,6 +747,7 @@
         inv.target = "_blank";
         inv.rel = "noopener noreferrer";
         inv.textContent = t("Invasive watch ↗");
+        inv.title = t("Tracked on BasinMap invasive watch (introduced outside its native range)");
         bmRow.append(inv);
       }
       if (spInfo.sensitive) {
@@ -1088,15 +1115,21 @@
           return Boolean(accepted?.is_fish !== false && lookupBasinMapTaxon(state.doc, accepted));
         }
         if (!isFreshwaterFishRecord(accepted)) return false;
-        return Boolean(lookupBasinMapSpecies(state.doc, colId || accepted?.col_id));
+        const target = (accepted && typeof accepted === "object")
+          ? (colId && colId !== accepted.col_id ? { ...accepted, col_id: colId } : accepted)
+          : colId;
+        return Boolean(lookupBasinMapSpecies(state.doc, target));
       },
       buildLink(accepted, colId) {
         if (!isBasinMapFeatureAvailable()) return null;
         const state = typeof getState === "function" ? getState() : null;
         if (!state?.enabled || !state?.doc) return null;
         const origin = resolveSiteOrigin(state.siteOrigin || state.target);
+        const target = (accepted && typeof accepted === "object")
+          ? (colId && colId !== accepted.col_id ? { ...accepted, col_id: colId } : accepted)
+          : colId;
         const info =
-          lookupBasinMapSpecies(state.doc, colId || accepted?.col_id, origin) ||
+          lookupBasinMapSpecies(state.doc, target, origin) ||
           lookupBasinMapTaxon(state.doc, accepted, origin);
         if (!info || !info.primaryUrl) return null;
         return { label: "BasinMap", url: info.primaryUrl, sourceKey: "basinmap" };
