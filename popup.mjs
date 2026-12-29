@@ -17,6 +17,7 @@ import {
   setActiveBasinMapTarget,
   isBasinMapSiteUrl,
   lookupBasinMapSpecies,
+  buildComparePageUrl,
   buildMultiSpeciesMapUrl,
   loadBasinMapState,
 } from "./basinmap-bridge.mjs";
@@ -234,20 +235,40 @@ async function renderPopupBasinMap(result, revision) {
   text.dataset.noI18n = "";
   text.textContent = parts.join(" · ");
 
+  const mapLabel = multi.groups?.length > 1 && multi.datasetId !== "all_fishes"
+    ? t("Map {n} ({map}) ↗", { n: multi.count, map: multi.datasetShortTitle || multi.datasetId })
+    : (multi.count === 1 ? t("Map on BasinMap ↗") : t("Map {n} on BasinMap ↗", { n: multi.count }));
   const mapAll = document.createElement("a");
   mapAll.className = "taxon-reference basinmap-map-all";
   mapAll.href = multi.url;
   mapAll.target = "_blank";
   mapAll.rel = "noopener noreferrer";
-  mapAll.textContent = multi.count === 1
-    ? t("Map on BasinMap ↗")
-    : t("Map {n} on BasinMap ↗", { n: multi.count });
-  if (multi.count > 1) mapAll.dataset.noI18n = "";
-  mapAll.title = multi.totalCovered > multi.count
-    ? t("Opens first {n} covered species on BasinMap", { n: multi.count })
-    : t("Plot covered species together on basinmap.org");
+  mapAll.textContent = mapLabel;
+  if (multi.count > 1 || multi.groups?.length > 1) mapAll.dataset.noI18n = "";
+  if (multi.groups?.length > 1) {
+    mapAll.title = (multi.datasetTitle || multi.datasetId) + " — " + t("Plot covered species together on basinmap.org");
+  } else {
+    mapAll.title = multi.totalCovered > multi.count
+      ? t("Opens first {n} covered species on BasinMap", { n: multi.count })
+      : t("Plot covered species together on basinmap.org");
+  }
 
-  box.replaceChildren(text, mapAll);
+  const els = [text, mapAll];
+  if (multi.keys.length >= 2) {
+    const cmpUrl = buildComparePageUrl(multi.keys, bmState.doc);
+    if (cmpUrl) {
+      const cmp = document.createElement("a");
+      cmp.className = "taxon-reference basinmap-compare";
+      cmp.href = cmpUrl;
+      cmp.target = "_blank";
+      cmp.rel = "noopener noreferrer";
+      cmp.dataset.noI18n = "";
+      cmp.textContent = t("Compare {n} ↗", { n: Math.min(multi.keys.length, 3) });
+      cmp.title = t("Compare up to 3 covered species side by side on BasinMap");
+      els.push(cmp);
+    }
+  }
+  box.replaceChildren(...els);
   box.hidden = false;
 }
 

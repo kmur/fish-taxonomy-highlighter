@@ -156,19 +156,60 @@
     return `${origin}/genus?name=${encodeURIComponent(clean)}`;
   }
 
-  function buildHabitatPageUrl(colKey, siteOrigin) {
+  function buildHabitatPageUrl(colKey, datasetIdOrOrigin, siteOrigin) {
     const key = String(colKey || "").trim();
     if (!key) return "";
-    const origin = resolveSiteOrigin(siteOrigin);
+    let datasetId = "";
+    let originArg = siteOrigin;
+    if (siteOrigin === undefined && typeof datasetIdOrOrigin === "string") {
+      if (datasetIdOrOrigin === "staging" || datasetIdOrOrigin === "production" || /^https?:\/\//i.test(datasetIdOrOrigin)) {
+        originArg = datasetIdOrOrigin;
+      } else {
+        datasetId = datasetIdOrOrigin.trim();
+      }
+    } else if (typeof datasetIdOrOrigin === "string") {
+      datasetId = datasetIdOrOrigin.trim();
+    }
+    const origin = resolveSiteOrigin(originArg);
+    if (datasetId && datasetId !== "default") {
+      return `${origin}/habitat?dataset=${encodeURIComponent(datasetId)}&species=${encodeURIComponent(key)}`;
+    }
     return `${origin}/habitat?species=${encodeURIComponent(key)}`;
   }
 
-  function buildComparePageUrl(colKeys, siteOrigin) {
+  function buildComparePageUrl(colKeys, docOrOrigin, siteOrigin) {
     if (!Array.isArray(colKeys)) return "";
-    const keys = [...new Set(colKeys.map((k) => String(k || "").trim()).filter(Boolean))].slice(0, 3);
-    if (keys.length < 2) return "";
-    const origin = resolveSiteOrigin(siteOrigin);
-    return `${origin}/compare?species=${keys.map((k) => encodeURIComponent(k)).join(",")}`;
+    const hasDoc = isValidBasinMapDoc(docOrOrigin);
+    const origin = resolveSiteOrigin(hasDoc ? siteOrigin : docOrOrigin);
+    const seen = new Set();
+    const items = [];
+    for (const raw of colKeys) {
+      const k = String(raw || "").trim();
+      if (!k) continue;
+      if (hasDoc) {
+        const sp = lookupBasinMapSpecies(docOrOrigin, k, origin);
+        if (!sp || seen.has(sp.key)) continue;
+        seen.add(sp.key);
+        const ds = sp.primaryMapId || "default";
+        items.push(`${encodeURIComponent(ds)}:${encodeURIComponent(sp.key)}`);
+      } else {
+        const colonIdx = k.indexOf(":");
+        if (colonIdx > 0) {
+          const ds = k.slice(0, colonIdx).trim();
+          const spKey = k.slice(colonIdx + 1).trim();
+          if (!spKey || seen.has(spKey)) continue;
+          seen.add(spKey);
+          items.push(`${encodeURIComponent(ds)}:${encodeURIComponent(spKey)}`);
+        } else {
+          if (seen.has(k)) continue;
+          seen.add(k);
+          items.push(encodeURIComponent(k));
+        }
+      }
+      if (items.length >= 3) break;
+    }
+    if (items.length < 2) return "";
+    return `${origin}/compare?species=${items.join(",")}`;
   }
 
   function buildMapsCatalogUrl(siteOrigin) {
@@ -249,15 +290,17 @@
     if (taxonIndexCache.has(doc)) return taxonIndexCache.get(doc);
     const genera = new Map();
     const families = new Map();
+    const familyAgg = new Map();
     const coveredFamilies = new Set();
     const mapRecords = new Map();
 
     for (const [, row] of Object.entries(doc.species)) {
       if (!Array.isArray(row) || typeof row[0] !== "string") continue;
       const rowFlags = row[2] && typeof row[2] === "object" ? row[2] : null;
-      if (typeof rowFlags?.family === "string" && rowFlags.family.trim()) {
-        coveredFamilies.add(rowFlags.family.trim().toLowerCase());
-      }
+      const famName = typeof rowFlags?.family === "string" ? rowFlags.family.trim() : "";
+      const famKey = famName ? famName.toLowerCase() : "";
+      if (famKey) coveredFamilies.add(famKey);
+
       const genus = row[0].trim().split(/\s+/)[0] || "";
       const gKey = /^[A-Z][a-z-]+$/.test(genus) ? genus.toLowerCase() : "";
       let g = gKey ? genera.get(gKey) : null;
@@ -267,6 +310,13 @@
       }
       if (g) g.speciesCount += 1;
 
+      let fAgg = famKey ? familyAgg.get(famKey) : null;
+      if (famKey && !fAgg) {
+        fAgg = { name: famName, speciesCount: 0, records: 0, byMap: new Map() };
+        familyAgg.set(famKey, fAgg);
+      }
+      if (fAgg) fAgg.speciesCount += 1;
+
       const pairs = Array.isArray(row[1]) ? row[1] : [];
       const seenMaps = new Set();
       let maxRec = 0;
@@ -275,42 +325,56 @@
         const m = doc.maps[Number(pair[0]) || 0];
         if (!m?.id) continue;
         const mid = String(m.id);
+        const mTitle = String(m.title || mid);
         const rec = Number(pair[1]) || 0;
         if (rec > maxRec) maxRec = rec;
         mapRecords.set(mid, (mapRecords.get(mid) || 0) + rec);
-        if (g && !seenMaps.has(mid)) {
+        if (!seenMaps.has(mid)) {
           seenMaps.add(mid);
-          const cur = g.byMap.get(mid) || { id: mid, title: String(m.title || mid), speciesCount: 0, records: 0 };
-          cur.speciesCount += 1;
-          cur.records += rec;
-          g.byMap.set(mid, cur);
+          if (g) {
+            const cur = g.byMap.get(mid) || { id: mid, title: mTitle, speciesCount: 0, records: 0 };
+            cur.speciesCount += 1;
+            cur.records += rec;
+            g.byMap.set(mid, cur);
+          }
+          if (fAgg) {
+            const curF = fAgg.byMap.get(mid) || { id: mid, title: mTitle, speciesCount: 0, records: 0 };
+            curF.speciesCount += 1;
+            curF.records += rec;
+            fAgg.byMap.set(mid, curF);
+          }
         }
       }
       if (g) g.records += maxRec;
+      if (fAgg) fAgg.records += maxRec;
     }
 
+    const byId = new Map();
     for (const m of doc.maps) {
       if (!m?.id) continue;
       const mid = String(m.id);
       const title = String(m.title || mid);
+      byId.set(mid, { id: mid, title, speciesCount: Number(m.species) || 0, records: mapRecords.get(mid) || 0 });
       const candidates = [mid.trim().toLowerCase()];
       const paren = /\(([^)]+)\)/.exec(title);
-      if (paren?.[1] && /^[A-Za-z]+$/.test(paren[1].trim())) candidates.push(paren[1].trim().toLowerCase());
-      for (const key of candidates) {
-        if (key && key.endsWith("idae")) {
-          families.set(key, {
-            id: mid,
-            title,
-            speciesCount: Number(m.species) || 0,
-            records: mapRecords.get(mid) || 0,
-          });
+      if (paren?.[1]) {
+        for (const tok of paren[1].split(/[,\s]+/)) {
+          if (/^[A-Za-z]+idae$/i.test(tok)) candidates.push(tok.toLowerCase());
         }
       }
+      for (const key of candidates) {
+        if (key && key.endsWith("idae")) {
+          families.set(key, byId.get(mid));
+        }
+      }
+    }
+    if (!families.has("cottidae") && !familyAgg.has("cottidae") && byId.has("sculpins")) {
+      families.set("cottidae", byId.get("sculpins"));
     }
 
     for (const key of families.keys()) coveredFamilies.add(key);
 
-    const built = { genera, families, coveredFamilies };
+    const built = { genera, families, familyAgg, coveredFamilies };
     taxonIndexCache.set(doc, built);
     return built;
   }
@@ -364,17 +428,40 @@
     }
 
     const fam = idx.families.get(rawName.toLowerCase());
-    if (!fam) return null;
+    if (fam) {
+      return {
+        kind: "family",
+        name: rawName,
+        speciesCount: fam.speciesCount,
+        records: fam.records,
+        primaryMapId: fam.id,
+        primaryMapTitle: fam.title,
+        primaryUrl: buildTaxonMapUrl("family", rawName, fam.id, false, origin),
+        embedUrl: buildTaxonMapUrl("family", rawName, fam.id, true, origin),
+        maps: [{ id: fam.id, title: fam.title, speciesCount: fam.speciesCount, records: fam.records }],
+      };
+    }
+
+    const agg = idx.familyAgg?.get(rawName.toLowerCase());
+    if (!agg || !agg.speciesCount) return null;
+    const rankedFam = [...agg.byMap.values()].sort(
+      (a, b) =>
+        Number(a.id === "invasive-watch") - Number(b.id === "invasive-watch") ||
+        b.speciesCount - a.speciesCount ||
+        b.records - a.records ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    );
+    const primaryFam = rankedFam[0] || { id: "default", title: "", speciesCount: agg.speciesCount, records: agg.records };
     return {
       kind: "family",
-      name: rawName,
-      speciesCount: fam.speciesCount,
-      records: fam.records,
-      primaryMapId: fam.id,
-      primaryMapTitle: fam.title,
-      primaryUrl: buildTaxonMapUrl("family", rawName, fam.id, false, origin),
-      embedUrl: buildTaxonMapUrl("family", rawName, fam.id, true, origin),
-      maps: [{ id: fam.id, title: fam.title, speciesCount: fam.speciesCount, records: fam.records }],
+      name: agg.name,
+      speciesCount: agg.speciesCount,
+      records: agg.records,
+      primaryMapId: primaryFam.id,
+      primaryMapTitle: primaryFam.title,
+      primaryUrl: buildTaxonMapUrl("family", agg.name, primaryFam.id, false, origin),
+      embedUrl: buildTaxonMapUrl("family", agg.name, primaryFam.id, true, origin),
+      maps: rankedFam,
     };
   }
 
@@ -393,6 +480,7 @@
   function buildMultiSpeciesMapUrl(doc, colKeys, maxKeys = MAX_MULTI_SPECIES, siteOrigin) {
     if (!isValidBasinMapDoc(doc) || !Array.isArray(colKeys)) return null;
     const origin = resolveSiteOrigin(siteOrigin);
+    const limit = Math.max(1, Number(maxKeys) || MAX_MULTI_SPECIES);
     const seen = new Set();
     const covered = [];
     for (const raw of colKeys) {
@@ -404,34 +492,74 @@
     if (!covered.length) return null;
     if (covered.length === 1) {
       const info = lookupBasinMapSpecies(doc, covered[0], origin);
+      const group = {
+        datasetId: info.primaryMapId || "default",
+        title: info.primaryMapTitle || info.primaryMapId || "default",
+        count: 1,
+        totalCount: 1,
+        records: info.records,
+        keys: [covered[0]],
+        url: info.primaryUrl,
+      };
       return {
         url: info.primaryUrl,
         count: 1,
+        primaryCount: 1,
         totalCovered: 1,
-        datasetId: info.primaryMapId || "default",
+        datasetId: group.datasetId,
+        datasetTitle: group.title,
         overlays: [],
+        multiMap: false,
+        groups: [group],
         keys: [covered[0]],
       };
     }
-    const chosen = covered.slice(0, Math.max(1, Number(maxKeys) || MAX_MULTI_SPECIES));
-    const counts = new Map();
-    const primaryMaps = new Set();
-    for (const key of chosen) {
+
+    const byGroup = new Map();
+    const chosen = covered.slice(0, limit);
+    for (const key of covered) {
       const info = lookupBasinMapSpecies(doc, key, origin);
       if (!info) continue;
-      if (info.primaryMapId) primaryMaps.add(info.primaryMapId);
-      const seenMap = new Set();
-      for (const m of info.maps) {
-        if (!m.id || seenMap.has(m.id)) continue;
-        seenMap.add(m.id);
-        const cur = counts.get(m.id) || { id: m.id, covered: 0, records: 0 };
-        cur.covered += 1;
-        cur.records += m.records;
-        counts.set(m.id, cur);
+      const mapObj = info.maps.find((m) => m.id && m.id !== "invasive-watch") || info.maps[0];
+      const datasetId = mapObj?.id || "default";
+      const title = mapObj?.title || datasetId;
+      let grp = byGroup.get(datasetId);
+      if (!grp) {
+        grp = { datasetId, title, keys: [], records: 0 };
+        byGroup.set(datasetId, grp);
       }
+      grp.keys.push(key);
+      grp.records += Number(mapObj?.records) || 0;
     }
+
+    const shortMapTitle = (t) => String(t || "").replace(/\s*\([^)]*\)\s*(?::.*)?$/, "").replace(/\s*:.*$/, "").trim();
+    const groups = [...byGroup.values()]
+      .sort((a, b) => b.keys.length - a.keys.length || b.records - a.records || (a.datasetId < b.datasetId ? -1 : a.datasetId > b.datasetId ? 1 : 0))
+      .map((g) => {
+        const sliced = g.keys.slice(0, limit);
+        let url;
+        if (sliced.length === 1) {
+          url = buildSpeciesMapUrl(sliced[0], g.datasetId, "", origin);
+        } else {
+          const p = [];
+          if (g.datasetId && g.datasetId !== "default") p.push(`dataset=${encodeURIComponent(g.datasetId)}`);
+          p.push(`species=${sliced.map((k) => encodeURIComponent(k)).join(",")}`);
+          url = `${origin}/?${p.join("&")}`;
+        }
+        return {
+          datasetId: g.datasetId,
+          title: g.title,
+          shortTitle: shortMapTitle(g.title) || g.datasetId,
+          count: sliced.length,
+          totalCount: g.keys.length,
+          records: g.records,
+          keys: sliced,
+          url,
+        };
+      });
+
     const hasAllFishes = doc.maps.some((m) => m && m.id === "all_fishes");
-    if (primaryMaps.size > 1 && hasAllFishes) {
+    if (groups.length > 1 && hasAllFishes) {
       const params = [
         "dataset=all_fishes",
         `species=${chosen.map((k) => encodeURIComponent(k)).join(",")}`,
@@ -439,27 +567,30 @@
       return {
         url: `${origin}/?${params.join("&")}`,
         count: chosen.length,
+        primaryCount: chosen.length,
         totalCovered: covered.length,
         datasetId: "all_fishes",
+        datasetTitle: "All fishes together",
+        datasetShortTitle: "All fishes",
         overlays: [],
+        multiMap: true,
+        groups,
         keys: chosen,
       };
     }
-    const ranked = [...counts.values()].sort(
-      (a, b) => b.covered - a.covered || b.records - a.records || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-    );
-    const datasetId = ranked[0]?.id || "default";
-    const overlays = ranked.slice(1, 5).map((m) => m.id);
-    const params = [];
-    if (datasetId && datasetId !== "default") params.push(`dataset=${encodeURIComponent(datasetId)}`);
-    if (overlays.length) params.push(`ov=${overlays.map((id) => encodeURIComponent(id)).join(",")}`);
-    params.push(`species=${chosen.map((k) => encodeURIComponent(k)).join(",")}`);
+
+    const primary = groups[0];
     return {
-      url: `${origin}/?${params.join("&")}`,
-      count: chosen.length,
+      url: primary.url,
+      count: primary.count,
+      primaryCount: primary.count,
       totalCovered: covered.length,
-      datasetId,
-      overlays,
+      datasetId: primary.datasetId,
+      datasetTitle: primary.title,
+      datasetShortTitle: primary.shortTitle,
+      overlays: [],
+      multiMap: groups.length > 1,
+      groups,
       keys: chosen,
     };
   }
@@ -502,7 +633,7 @@
       singleBasin: primary.records > 0 && primary.basins === 1,
       invasiveWatch: Boolean(invasiveEntry),
       invasiveUrl: invasiveEntry ? buildSpeciesMapUrl(key, "invasive-watch", "species", origin) : "",
-      habitatUrl: buildHabitatPageUrl(key, origin),
+      habitatUrl: buildHabitatPageUrl(key, primary.id, origin),
       sensitive: Boolean(flags.sensitive),
       iucn: typeof flags.iucn === "string" ? flags.iucn : "",
       primaryMapId: primary.id,

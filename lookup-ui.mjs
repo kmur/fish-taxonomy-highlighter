@@ -122,7 +122,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
         mapSaved.title=(globalThis.fthI18n?.t?.("Plot covered species together on basinmap.org"))??"Plot covered species together on basinmap.org";
         bar.append(mapSaved);
         if(savedMulti.keys.length>=2){
-          const cmpUrl=buildComparePageUrl(savedMulti.keys,basinMapState.siteOrigin);
+          const cmpUrl=buildComparePageUrl(savedMulti.keys,basinMapState.doc,basinMapState.siteOrigin);
           if(cmpUrl){
             const cmpLink=make(doc,"a","taxon-reference basinmap-compare",(globalThis.fthI18n?.t?.("Compare on BasinMap ↗"))??"Compare on BasinMap ↗");
             cmpLink.href=cmpUrl;cmpLink.target="_blank";cmpLink.rel="noopener noreferrer";
@@ -255,10 +255,36 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       const colKeys=sum.species.map(e=>e.record?.col_id).filter(Boolean);
       const multi=buildMultiSpeciesMapUrl(basinMapState.doc,colKeys,40,basinMapState.siteOrigin);
       if(multi){
-        const mapBtn=make(doc,"a","taxon-reference basinmap-map-all",multi.count===1?tr("Map on BasinMap ↗","Map on BasinMap ↗"):tr("Map {n} on BasinMap ↗","Map {n} on BasinMap ↗").replace("{n}",num(multi.count)));
+        const mapLabel=multi.groups?.length>1&&multi.datasetId!=="all_fishes"
+          ?tr("Map {n} ({map}) ↗","Map {n} ({map}) ↗").replace("{n}",num(multi.count)).replace("{map}",multi.datasetShortTitle||multi.datasetId)
+          :(multi.count===1?tr("Map on BasinMap ↗","Map on BasinMap ↗"):tr("Map {n} on BasinMap ↗","Map {n} on BasinMap ↗").replace("{n}",num(multi.count)));
+        const mapBtn=make(doc,"a","taxon-reference basinmap-map-all",mapLabel);
         mapBtn.href=multi.url;mapBtn.target="_blank";mapBtn.rel="noopener noreferrer";
         mapBtn.dataset.noI18n="";
         exp.append(mapBtn);
+        if(multi.groups&&multi.groups.length>1){
+          const byMap=make(doc,"details","copy-menu basinmap-map-menu");
+          const sumEl=make(doc,"summary","",tr("By map ({n})","By map ({n})").replace("{n}",num(multi.groups.length)));
+          sumEl.dataset.noI18n="";
+          const items=make(doc,"div","copy-items");
+          for(const grp of multi.groups){
+            const ga=make(doc,"a","",`${grp.shortTitle||grp.datasetId} (${num(grp.count)}) ↗`);
+            ga.href=grp.url;ga.target="_blank";ga.rel="noopener noreferrer";ga.dataset.noI18n="";
+            ga.title=grp.title||grp.datasetId;
+            items.append(ga);
+          }
+          byMap.append(sumEl,items);
+          exp.append(byMap);
+        }
+        if(multi.keys.length>=2){
+          const cmpUrl=buildComparePageUrl(multi.keys,basinMapState.doc,basinMapState.siteOrigin);
+          if(cmpUrl){
+            const cmpBtn=make(doc,"a","taxon-reference basinmap-compare",tr("Compare {n} ↗","Compare {n} ↗").replace("{n}",num(Math.min(multi.keys.length,3))));
+            cmpBtn.href=cmpUrl;cmpBtn.target="_blank";cmpBtn.rel="noopener noreferrer";cmpBtn.dataset.noI18n="";
+            cmpBtn.title=tr("Compare up to 3 covered species side by side on BasinMap","Compare up to 3 covered species side by side on BasinMap");
+            exp.append(cmpBtn);
+          }
+        }
       }
     }
     if(exp.childElementCount)listPanel.append(exp);

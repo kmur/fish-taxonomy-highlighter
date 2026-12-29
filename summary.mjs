@@ -29,6 +29,7 @@ import {
   BASINMAP_CACHE_KEY,
   isBasinMapFeatureAvailable,
   appendBasinMapCards,
+  buildComparePageUrl,
   buildMultiSpeciesMapUrl,
   formatBasinMapEmbedHtml,
   formatTaxonCitation,
@@ -799,20 +800,45 @@ export function createSummary(root, callbacks) {
         const multi = buildMultiSpeciesMapUrl(basinMapState.doc, colKeys);
         if (multi) {
           lastMultiMapUrl = multi.url;
-          const mapAll = link(
-            multi.count === 1
-              ? ((globalThis.fthI18n?.t?.("Map on BasinMap ↗")) ?? "Map on BasinMap ↗")
-              : ((globalThis.fthI18n?.t?.("Map {n} on BasinMap ↗")) ?? "Map {n} on BasinMap ↗").replace("{n}", String(multi.count)),
-            multi.url
-          );
+          const t = (k) => (globalThis.fthI18n?.t?.(k)) ?? k;
+          const mapLabel = multi.groups?.length > 1 && multi.datasetId !== "all_fishes"
+            ? t("Map {n} ({map}) ↗").replace("{n}", String(multi.count)).replace("{map}", multi.datasetShortTitle || multi.datasetId)
+            : (multi.count === 1 ? t("Map on BasinMap ↗") : t("Map {n} on BasinMap ↗").replace("{n}", String(multi.count)));
+          const mapAll = link(mapLabel, multi.url);
           mapAll.className = "taxon-reference basinmap-map-all";
-          if (multi.count > 1) mapAll.dataset.noI18n = "";
-          if (multi.totalCovered > multi.count) {
-            mapAll.title = ((globalThis.fthI18n?.t?.("Opens first {n} covered species on BasinMap")) ?? "Opens first {n} covered species on BasinMap").replace("{n}", String(multi.count));
+          if (multi.count > 1 || multi.groups?.length > 1) mapAll.dataset.noI18n = "";
+          if (multi.groups?.length > 1) {
+            mapAll.title = (multi.datasetTitle || multi.datasetId) + " — " + t("Plot covered species together on basinmap.org");
+          } else if (multi.totalCovered > multi.count) {
+            mapAll.title = t("Opens first {n} covered species on BasinMap").replace("{n}", String(multi.count));
           } else {
-            mapAll.title = (globalThis.fthI18n?.t?.("Plot covered species together on basinmap.org")) ?? "Plot covered species together on basinmap.org";
+            mapAll.title = t("Plot covered species together on basinmap.org");
           }
           metricsActions.append(mapAll);
+          if (multi.groups && multi.groups.length > 1) {
+            const byMapMenu = make("details", "copy-menu basinmap-map-menu");
+            const byMapSum = make("summary", "", t("By map ({n})").replace("{n}", String(multi.groups.length)));
+            byMapSum.dataset.noI18n = "";
+            const byMapItems = make("div", "copy-items");
+            for (const grp of multi.groups) {
+              const glink = link(`${grp.shortTitle || grp.datasetId} (${grp.count}) ↗`, grp.url);
+              glink.dataset.noI18n = "";
+              glink.title = grp.title || grp.datasetId;
+              byMapItems.append(glink);
+            }
+            byMapMenu.append(byMapSum, byMapItems);
+            metricsActions.append(byMapMenu);
+          }
+          if (multi.keys.length >= 2) {
+            const cmpUrl = buildComparePageUrl(multi.keys, basinMapState.doc);
+            if (cmpUrl) {
+              const cmpLink = link(t("Compare {n} ↗").replace("{n}", String(Math.min(multi.keys.length, 3))), cmpUrl);
+              cmpLink.className = "taxon-reference basinmap-compare";
+              cmpLink.dataset.noI18n = "";
+              cmpLink.title = t("Compare up to 3 covered species side by side on BasinMap");
+              metricsActions.append(cmpLink);
+            }
+          }
         }
       }
       metrics.append(metricsActions);

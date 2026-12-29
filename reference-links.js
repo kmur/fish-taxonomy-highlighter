@@ -229,8 +229,9 @@ function buildTaxonExternalLinks(taxon) {
     if (Array.isArray(entry.sp) && Number.isFinite(entry.sp[0]) && Number.isFinite(entry.sp[1])) {
       parts.push("Spawn " + fmtTempRange(entry.sp[0], entry.sp[1]));
     }
-    if (Number.isFinite(entry.u)) parts.push("Limit " + fmtTempRange(entry.u, entry.u));
-    else if (!parts.length && Number.isFinite(entry.ct)) parts.push("CTmax " + fmtTempRange(entry.ct, entry.ct));
+    if (Number.isFinite(entry.u)) {
+      parts.push((parts.length ? "Limit " : "Upper limit ") + fmtTempRange(entry.u, entry.u));
+    }
     return parts.join(" · ");
   }
 
@@ -345,6 +346,7 @@ function buildTaxonExternalLinks(taxon) {
     Alosidae: ["shad or menhaden", "Shads & menhadens"],
     Ambassidae: ["Asiatic glassfish", "Asiatic glassfishes"],
     Amblycipitidae: ["torrent catfish", "Torrent catfishes"],
+    Amblyopsidae: ["North American cavefish", "North American cavefishes"],
     Amiidae: ["bowfin", "Bowfins"],
     Ammodytidae: ["sand lance", "Sand lances"],
     Amphiliidae: ["African loach catfish", "African loach catfishes"],
@@ -374,6 +376,7 @@ function buildTaxonExternalLinks(taxon) {
     Bagridae: ["bagrid catfish", "Bagrid catfishes"],
     Balistidae: ["triggerfish", "Triggerfishes"],
     Balitoridae: ["hillstream loach", "Hillstream loaches"],
+    Bedotiidae: ["Madagascar rainbowfish", "Madagascar rainbowfishes"],
     Bathylagidae: ["deep-sea smelt", "Deep-sea smelts"],
     Batrachoididae: ["toadfish or midshipman", "Toadfishes & midshipmen"],
     Belonidae: ["needlefish", "Needlefishes"],
@@ -438,6 +441,7 @@ function buildTaxonExternalLinks(taxon) {
     Dorosomatidae: ["gizzard shad or sardine", "Gizzard shads & sardines"],
     Echeneidae: ["remora (sharksucker)", "Remoras"],
     Ehiravidae: ["Asian river sprat", "Asian river sprats"],
+    Elassomatidae: ["pygmy sunfish", "Pygmy sunfishes"],
     Electrophoridae: ["electric eel", "Electric eels"],
     Eleotridae: ["sleeper goby", "Sleeper gobies"],
     Elopidae: ["ladyfish (tenpounder)", "Ladyfishes"],
@@ -479,7 +483,7 @@ function buildTaxonExternalLinks(taxon) {
     Hiodontidae: ["mooneye or goldeye", "Mooneyes & goldeyes"],
     Holocentridae: ["squirrelfish or soldierfish", "Squirrelfishes & soldierfishes"],
     Hypopomidae: ["bluntnose knifefish", "Bluntnose knifefishes"],
-    Ictaluridae: ["North American catfish (channel, blue, bullhead)", "North American catfishes"],
+    Ictaluridae: ["North American catfish (channel, bullhead, or madtom)", "North American catfishes"],
     Iguanodectidae: ["lizard tetra (characin)", "Lizard tetras"],
     Ipnopidae: ["deep-sea tripodfish", "Tripodfishes"],
     Istiophoridae: ["marlin or sailfish", "Marlins & sailfishes"],
@@ -576,11 +580,13 @@ function buildTaxonExternalLinks(taxon) {
     Prochilodontidae: ["flannel-mouth characin (curimata)", "Flannel-mouth characins"],
     Profundulidae: ["Central American killifish", "Central American killifishes"],
     Pseudochromidae: ["dottyback", "Dottybacks"],
+    Pseudomugilidae: ["blue-eye rainbowfish", "Blue-eye rainbowfishes"],
     Pseudopimelodidae: ["bumblebee catfish", "Bumblebee catfishes"],
     Psilorhynchidae: ["mountain carp (torrent minnow)", "Mountain carps"],
     Psychrolutidae: ["fathead sculpin (blobfish)", "Fathead sculpins"],
     Rachycentridae: ["cobia", "Cobias"],
     Rajidae: ["hardnose skate", "Hardnose skates"],
+    Retropinnidae: ["southern smelt", "Southern smelts"],
     Rhamphichthyidae: ["sand knifefish", "Sand knifefishes"],
     Rhincodontidae: ["whale shark", "Whale sharks"],
     Rhinobatidae: ["guitarfish", "Guitarfishes"],
@@ -618,9 +624,11 @@ function buildTaxonExternalLinks(taxon) {
     Synbranchidae: ["swamp eel", "Swamp eels"],
     Syngnathidae: ["pipefish or seahorse", "Pipefishes & seahorses"],
     Synodontidae: ["lizardfish", "Lizardfishes"],
+    Telmatherinidae: ["Sulawesi sailfin silverside", "Sulawesi sailfin silversides"],
     Terapontidae: ["grunter (tigerperch)", "Grunters"],
     Tetraodontidae: ["pufferfish", "Pufferfishes"],
     Tetrarogidae: ["waspfish", "Waspfishes"],
+    Tincidae: ["tench (carp relative)", "Tenches"],
     Torpedinidae: ["torpedo electric ray", "Torpedo electric rays"],
     Trachichthyidae: ["slimehead or roughy", "Slimeheads & roughies"],
     Triacanthodidae: ["spikefish", "Spikefishes"],

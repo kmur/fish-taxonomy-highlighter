@@ -162,10 +162,12 @@ test("formatBbcodeLink, context snippets in CSV/Darwin Core, synonymsFor, specie
   const fish = loadFishJson();
   const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
   assert.equal(waterRanges.schema, 2);
-  assert.ok(waterRanges.species_count >= 500);
-  assert.ok(waterRanges.ornl_species_count >= 400);
-  assert.ok(Object.keys(waterRanges.ranges).length >= 500);
+  assert.ok(waterRanges.species_count >= 300);
+  assert.ok(waterRanges.ornl_species_count >= 250);
+  assert.ok(Object.keys(waterRanges.ranges).length >= 300);
   assert.equal(formatWaterRange([21, 24, 6, 7]), "21–24 °C (70–75 °F) · pH 6.0–7.0");
+  assert.equal(formatWaterRange({ ct: 33.5, s: "o" }), "");
+  assert.equal(formatWaterRange({ u: 38, s: "o" }), "Upper limit 38 °C (100 °F)");
 
   // formatBbcodeLink
   const spRec = { rank: "species", accepted_name: "Aphyosemion australe", col_id: "FL4M" };
@@ -235,4 +237,6 @@ test("describeTaxonGroup covers all active orders, validates keys against fish.j
   assert.equal(describeTaxonGroup(rec("Sander vitreus"), { style: "sentence" }), "Type of perch, walleye, or darter");
   assert.equal(describeTaxonGroup(rec("Salvelinus fontinalis"), { style: "sentence" }), "Type of trout, salmon, char, or whitefish");
   assert.equal(describeTaxonGroup(rec("Esox lucius"), { style: "sentence" }), "Type of pike or pickerel");
+  assert.equal(describeTaxonGroup(rec("Elassoma evergladei"), { style: "sentence" }), "Type of pygmy sunfish");
+  assert.equal(describeTaxonGroup(rec("Noturus"), { style: "sentence" }), "Type of North American catfish (channel, bullhead, or madtom)");
 });

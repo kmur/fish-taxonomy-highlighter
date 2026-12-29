@@ -330,15 +330,6 @@ def build_water_ranges(html_list, ornl_bytes, out_path):
             uilt_vals = [v for (m, st), vs in metrics.items() if m == "UILT" and st == "juvenile" for v in vs]
         uilt_c = round_half(statistics.median(uilt_vals)) if uilt_vals else None
 
-        # Acute CTmax only when p, sp, and u are all absent
-        ctmax_c = None
-        if pref_c is None and spawn_pair is None and uilt_c is None:
-            ct_vals = [v for (m, st), vs in metrics.items() if m == "CTmax" and st in ("adult", "NA", "") for v in vs]
-            if not ct_vals:
-                ct_vals = [v for (m, st), vs in metrics.items() if m == "CTmax" and st == "juvenile" for v in vs]
-            if ct_vals:
-                ctmax_c = round_half(statistics.median(ct_vals))
-
         entry = {}
         if pref_c is not None:
             entry["p"] = pref_c
@@ -346,8 +337,6 @@ def build_water_ranges(html_list, ornl_bytes, out_path):
             entry["sp"] = spawn_pair
         if uilt_c is not None:
             entry["u"] = uilt_c
-        if ctmax_c is not None:
-            entry["ct"] = ctmax_c
         if entry:
             ornl_ranges[tid] = entry
 
