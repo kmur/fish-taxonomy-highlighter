@@ -113,6 +113,27 @@ CURATED_WATER_RANGES = [
     ("Apteronotus albifrons", 23, 28, 6.0, 7.5),
     ("Boraras brigittae", 25, 28, 5.5, 7.0),
     ("Dichotomyctere ocellatus", 24, 28, 7.5, 8.5),
+    # Florida bass & cold-sensitive Florida exotics
+    ("Micropterus floridanus", 15, 30, 6.5, 8.5),
+    ("Cichla ocellaris", 24, 28, 6.5, 7.5),
+    ("Channa marulius", 24, 28, 6.0, 8.0),
+    ("Clarias batrachus", 20, 28, 6.0, 8.0),
+    ("Pterygoplichthys disjunctivus", 22, 28, 6.5, 8.0),
+    ("Lepisosteus platyrhincus", 18, 28, 6.5, 8.0),
+    # Core Florida & SE/Appalachian NANFA aquarium nanos
+    ("Elassoma evergladei", 10, 30, 6.0, 7.5),
+    ("Elassoma okefenokee", 10, 28, 5.5, 7.0),
+    ("Heterandria formosa", 20, 26, 7.0, 8.0),
+    ("Jordanella floridae", 18, 28, 6.5, 8.0),
+    ("Lucania goodei", 18, 28, 7.0, 8.0),
+    ("Fundulus chrysotus", 18, 28, 6.5, 8.0),
+    ("Notropis chrosomus", 14, 24, 6.5, 7.8),
+    ("Pteronotropis hypselopterus", 16, 26, 6.0, 7.2),
+    ("Etheostoma caeruleum", 10, 22, 6.5, 8.0),
+    ("Etheostoma zonale", 12, 24, 6.8, 8.0),
+    ("Chrosomus erythrogaster", 12, 22, 6.5, 8.0),
+    ("Aphredoderus sayanus", 12, 26, 6.0, 7.5),
+    ("Noturus gyrinus", 14, 26, 6.5, 7.8),
 ]
 
 

@@ -302,3 +302,73 @@ test("TFH editorial fixes: US freshwater & reef aliases, collision guards, scrap
   assert.ok(!zopeMatches.some((n) => /Oryzias|ricefish/i.test(n)), `zopefish should not fuzzy-match Oryzias: ${zopeMatches.join(", ")}`);
   assert.ok(names("goldfsh").includes("Carassius auratus"));
 });
+
+test("Florida angler & NANFA road-trip aliases and in-page matching", () => {
+  // Florida & US angler Quick Lookup
+  assert.equal(names("florida bass")[0], "Micropterus floridanus");
+  assert.equal(names("shellcracker")[0], "Lepomis microlophus");
+  assert.equal(names("speckled trout")[0], "Cynoscion nebulosus");
+  assert.equal(names("muskie")[0], "Esox masquinongy");
+  assert.equal(names("redfish")[0], "Sciaenops ocellatus");
+  assert.equal(names("snook")[0], "Centropomus undecimalis");
+  assert.equal(names("peacock bass")[0], "Cichla ocellaris");
+  assert.equal(names("mudfish")[0], "Amia calva");
+  assert.ok(names("bream").slice(0, 3).includes("Lepomis"));
+  const speckTop = names("speck").slice(0, 4);
+  assert.ok(speckTop.includes("Pomoxis nigromaculatus"));
+  assert.ok(speckTop.includes("Cynoscion nebulosus"));
+
+  // Florida & SE/Appalachian NANFA nanos
+  const nanfaExpected = [
+    ["okefenokee pygmy sunfish", "Elassoma okefenokee"],
+    ["florida flagfish", "Jordanella floridae"],
+    ["pygmy killifish", "Leptolucania ommata"],
+    ["bluespotted sunfish", "Enneacanthus gloriosus"],
+    ["banded sunfish", "Enneacanthus obesus"],
+    ["pirate perch", "Aphredoderus sayanus"],
+    ["sailfin shiner", "Pteronotropis hypselopterus"],
+    ["metallic shiner", "Pteronotropis metallicus"],
+    ["yellowfin shiner", "Notropis lutipinnis"],
+    ["swamp darter", "Etheostoma fusiforme"],
+    ["brown darter", "Etheostoma edwini"],
+    ["okaloosa darter", "Etheostoma okaloosae"],
+    ["banded darter", "Etheostoma zonale"],
+    ["tadpole madtom", "Noturus gyrinus"],
+    ["brindled madtom", "Noturus miurus"],
+    ["smoky madtom", "Noturus baileyi"],
+    ["southern redbelly dace", "Chrosomus erythrogaster"],
+    ["northern studfish", "Fundulus catenatus"],
+  ];
+  for (const [q, expected] of nanfaExpected) {
+    assert.equal(names(q)[0], expected, `Expected ${expected} first for "${q}", got ${names(q)[0]}`);
+  }
+
+  // In-page common-name scan matches unmistakable single-word & NANFA phrases without tripping traps
+  const matcher = createMatcher(fish, { vernaculars: vernacular, aquariumAliases: aquarium });
+  const tripText =
+    "Stopped for Florida bass, bowfin, tarpon, shellcracker, muskie, flagfish, logperch, stonecat, speckled trout, " +
+    "bluespotted sunfish, pirate perch, sailfin shiner, swamp darter, and tadpole madtom; avoided redfish, snook, bream, and speck traps.";
+  const scan = matcher.scanBlocks([tripText], { commonNames: true });
+  const phrases = scan.results[0].map((h) => h.written.toLowerCase());
+  for (const expected of [
+    "florida bass",
+    "bowfin",
+    "tarpon",
+    "shellcracker",
+    "muskie",
+    "flagfish",
+    "logperch",
+    "stonecat",
+    "speckled trout",
+    "bluespotted sunfish",
+    "pirate perch",
+    "sailfin shiner",
+    "swamp darter",
+    "tadpole madtom",
+  ]) {
+    assert.ok(phrases.includes(expected), `Expected in-page common-name match for "${expected}"`);
+  }
+  for (const trap of ["redfish", "snook", "bream", "speck"]) {
+    assert.ok(!phrases.includes(trap), `Expected "${trap}" not to highlight in passive page scan`);
+  }
+});

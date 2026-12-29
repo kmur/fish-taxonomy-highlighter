@@ -359,3 +359,29 @@ test("TFH marine & freshwater updates: reef family labels, Fahrenheit-first form
     assert.match(formatWaterRange(r.water_range), /°C.*pH/);
   }
 });
+
+test("Florida angler & NANFA species have °F-first formatted water ranges", () => {
+  const fish = loadFishJson();
+  const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
+  const index = createLookupIndex(fish, null, null, waterRanges);
+  const prevTemp = globalThis.fthTempUnit;
+  try {
+    globalThis.fthTempUnit = "f";
+    for (const sp of [
+      "Micropterus floridanus",
+      "Cichla ocellaris",
+      "Elassoma evergladei",
+      "Notropis chrosomus",
+      "Etheostoma caeruleum",
+      "Pteronotropis hypselopterus",
+      "Aphredoderus sayanus",
+    ]) {
+      const r = index.search(sp).rows[0].record;
+      assert.ok(r.water_range, `Missing water_range for ${sp}`);
+      const txt = formatWaterRange(r.water_range);
+      assert.match(txt, /^\d+–\d+ °F \(\d+–\d+ °C\) · pH /, `Unexpected °F formatting for ${sp}: ${txt}`);
+    }
+  } finally {
+    globalThis.fthTempUnit = prevTemp;
+  }
+});
