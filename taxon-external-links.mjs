@@ -55,7 +55,10 @@ export function renderTaxonExternalLinks(container, taxon, mentions) {
   for (const {label, url, sourceKey, primary,isPack,ref,isAKA} of referencePresentation(taxon,"preferred",mentions).links) {
     const anchor = container.ownerDocument.createElement("a");
     anchor.className = "taxon-reference" + (primary ? " taxon-primary" : "")+(isPack?" pack-reference":"")+(isAKA?" aka-reference":"");
-    anchor.textContent = label + (ref?.shared_col?" · "+ref.name:"") + " ↗";
+    const displayLabel = !isPack && sourceKey === "gbif" && label === "GBIF search"
+      ? (globalThis.fthI18n?.t?.("GBIF search") ?? label)
+      : label;
+    anchor.textContent = displayLabel + (ref?.shared_col?" · "+ref.name:"") + " ↗";
     if(isPack){anchor.dataset.noI18n="";anchor.dataset.packId=ref.pack_id;anchor.title=ref.title+" · "+ref.version+" · "+ref.name+" · "+ref.record_id;}
     else{const tip=sourceTooltip(sourceKey);if(tip)anchor.title=tip;}
     anchor.setAttribute("data-source-key",sourceKey);

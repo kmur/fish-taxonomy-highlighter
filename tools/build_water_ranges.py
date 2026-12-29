@@ -152,6 +152,20 @@ CURATED_WATER_RANGES = [
     ("Poecilia latipinna", 20, 28, 7.5, 8.2),
     ("Astyanax mexicanus", 20, 25, 6.5, 7.8),
     ("Cyprinodon diabolis", 32, 34, 7.4, 7.8),
+    # Flagship Neotropical / Brazilian fishes
+    ("Arapaima gigas", 25, 29, 6.0, 6.8),
+    ("Colossoma macropomum", 22, 28, 5.5, 7.5),
+    ("Piaractus mesopotamicus", 20, 28, 6.0, 7.8),
+    ("Salminus brasiliensis", 20, 28, 6.0, 7.8),
+    ("Pseudoplatystoma corruscans", 20, 28, 6.0, 7.8),
+    ("Osteoglossum bicirrhosum", 24, 30, 6.0, 7.0),
+    ("Symphysodon discus", 28, 31, 4.5, 6.0),
+    ("Pygocentrus nattereri", 23, 27, 5.5, 7.5),
+    ("Brycon orbignyanus", 20, 28, 6.0, 7.8),
+    ("Brachyplatystoma rousseauxii", 24, 29, 6.0, 7.5),
+    ("Prochilodus lineatus", 20, 28, 6.0, 7.8),
+    ("Hoplias malabaricus", 20, 28, 6.0, 7.8),
+    ("Simpsonichthys boitonei", 20, 24, 6.0, 7.0),
 ]
 
 

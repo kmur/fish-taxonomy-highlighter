@@ -377,11 +377,15 @@ button.secondary:hover{background:#f1f6fc}
 /* v0.11.4: three persistent work areas, results-first layout. */
 body.panel {height:100vh;display:flex;flex-direction:column;overflow:hidden}
 body.panel > .brand,body.panel > .panel-toolbar {flex:none}
-body.panel > .brand {padding:7px 10px;gap:7px}
+body.panel > .brand {padding:7px 8px;gap:6px}
+body.panel > .brand > div {min-width:0;flex:1 1 auto}
 body.panel > .brand img {width:24px;height:24px}
-body.panel > .brand h1 {font-size:15px}
+body.panel > .brand h1 {font-size:14px}
 body.panel > .brand p {font-size:11px;margin-top:0}
-body.panel > .brand .fth-language-picker select {max-width:124px;font-size:11px;padding:2px 4px}
+body.panel > .brand .overflow-menu > summary {padding:2px 4px}
+body.panel > .brand .fth-language-picker {flex-shrink:0}
+body.panel > .brand .fth-language-picker > span {display:none}
+body.panel > .brand .fth-language-picker select {max-width:118px;font-size:11px;padding:2px 3px}
 body.panel > .summary {flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:0 10px 0}
 body.panel > .summary[hidden] {display:none!important}
 .summary-workspace {flex:1;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column}

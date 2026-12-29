@@ -435,7 +435,26 @@ test("High school aquarium & AP Biology aliases and non-fish pet exclusions", ()
   const stizFormer = index.formerlyPlacedInGenus("Stizostedion");
   assert.ok(stizFormer.total > 0, "Expected historical species formerly placed in Stizostedion");
 
-  for (const nonFish of ["cherry shrimp", "axolotl", "mystery snail"]) {
+  // Brazilian Portuguese (pt_BR) regional conservation & aquarium names
+  assert.equal(names("matrinxã")[0], "Brycon amazonicus");
+  assert.equal(names("dourado")[0], "Salminus brasiliensis");
+  assert.equal(names("jaú")[0], "Zungaro jahu");
+  assert.equal(names("piraíba")[0], "Brachyplatystoma filamentosum");
+  assert.equal(names("traíra")[0], "Hoplias malabaricus");
+  assert.equal(names("aruanã")[0], "Osteoglossum bicirrhosum");
+  assert.equal(names("pacamã")[0], "Lophiosilurus alexandri");
+  assert.equal(names("piraputanga")[0], "Brycon hilarii");
+  assert.equal(names("piracanjuba")[0], "Brycon orbignyanus");
+  assert.equal(names("pintado")[0], "Pseudoplatystoma corruscans");
+  assert.equal(names("pacu")[0], "Piaractus mesopotamicus");
+  assert.ok(["Cichla ocellaris", "Cichla temensis"].includes(names("tucunaré")[0]));
+  assert.equal(names("cascudo")[0], "Loricariidae");
+  assert.equal(names("cascudo zebra")[0], "Hypancistrus zebra");
+  assert.equal(names("poraquê")[0], "Electrophorus electricus");
+  assert.equal(names("curimbatá")[0], "Prochilodus lineatus");
+  assert.equal(names("pirá")[0], "Conorhynchos conirostris");
+
+  for (const nonFish of ["cherry shrimp", "axolotl", "mystery snail", "peixe-boi", "jacaré"]) {
     assert.equal(index.search(nonFish).rows.length, 0, `Expected 0 fish results for "${nonFish}"`);
   }
 });

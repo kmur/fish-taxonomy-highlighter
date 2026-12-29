@@ -319,6 +319,50 @@ MULTILINGUAL_ALIASES = [
     ("Paracheirodon innesi", "species", "Tetra neon", "pt"),
     ("Xiphophorus hellerii", "species", "Espadinha", "pt"),
     ("Xiphophorus maculatus", "species", "Plati", "pt"),
+    # Brazilian Amazon / Pantanal / Cerrado regional & ICMBio conservation names
+    ("Cichla ocellaris", "species", "Tucunaré", "pt"),
+    ("Cichla temensis", "species", "Tucunaré", "pt"),
+    ("Cichla temensis", "species", "Tucunaré-açu", "pt"),
+    ("Cichla piquiti", "species", "Tucunaré-azul", "pt"),
+    ("Cichla kelberi", "species", "Tucunaré-amarelo", "pt"),
+    ("Arapaima gigas", "species", "Pirarucu", "pt"),
+    ("Hypancistrus zebra", "species", "Cascudo-zebra", "pt"),
+    ("Hypancistrus zebra", "species", "Cascudo zebra", "pt"),
+    ("Loricariidae", "family", "Cascudo", "pt"),
+    ("Brycon amazonicus", "species", "Matrinxã", "pt"),
+    ("Colossoma macropomum", "species", "Tambaqui", "pt"),
+    ("Piaractus mesopotamicus", "species", "Pacu", "pt"),
+    ("Piaractus brachypomus", "species", "Pirapitinga", "pt"),
+    ("Salminus brasiliensis", "species", "Dourado", "pt"),
+    ("Pseudoplatystoma corruscans", "species", "Pintado", "pt"),
+    ("Pseudoplatystoma corruscans", "species", "Surubim", "pt"),
+    ("Pseudoplatystoma reticulatum", "species", "Cachara", "pt"),
+    ("Zungaro jahu", "species", "Jaú", "pt"),
+    ("Brachyplatystoma vaillantii", "species", "Piramutaba", "pt"),
+    ("Brachyplatystoma filamentosum", "species", "Piraíba", "pt"),
+    ("Brachyplatystoma rousseauxii", "species", "Dourada", "pt"),
+    ("Pygocentrus nattereri", "species", "Piranha vermelha", "pt"),
+    ("Hoplias malabaricus", "species", "Traíra", "pt"),
+    ("Prochilodus lineatus", "species", "Curimbatá", "pt"),
+    ("Prochilodus argenteus", "species", "Curimatã-pacu", "pt"),
+    ("Osteoglossum bicirrhosum", "species", "Aruanã", "pt"),
+    ("Paracheirodon axelrodi", "species", "Néon cardinal", "pt"),
+    ("Potamotrygonidae", "family", "Arraia de água doce", "pt"),
+    ("Potamotrygon", "genus", "Arraia", "pt"),
+    ("Potamotrygon motoro", "species", "Arraia motoro", "pt"),
+    ("Potamotrygon leopoldi", "species", "Arraia de fogo", "pt"),
+    ("Electrophorus electricus", "species", "Poraquê", "pt"),
+    ("Electrophorus electricus", "species", "Peixe-elétrico", "pt"),
+    ("Brycon orbignyanus", "species", "Piracanjuba", "pt"),
+    ("Brycon hilarii", "species", "Piraputanga", "pt"),
+    ("Lophiosilurus alexandri", "species", "Pacamã", "pt"),
+    ("Conorhynchos conirostris", "species", "Pirá", "pt"),
+    ("Astronotus ocellatus", "species", "Acará-açu", "pt"),
+    ("Astronotus ocellatus", "species", "Apaiari", "pt"),
+    ("Symphysodon discus", "species", "Acará-disco", "pt"),
+    ("Astyanax", "genus", "Lambari", "pt"),
+    ("Psalidodon fasciatus", "species", "Lambari", "pt"),
+    ("Vandellia cirrhosa", "species", "Candiru", "pt"),
     # Vietnamese (Mekong Delta & SE Asian fisheries)
     ("Pangasianodon hypophthalmus", "species", "Cá tra", "vi"),
     ("Pangasius bocourti", "species", "Cá basa", "vi"),
@@ -621,19 +665,22 @@ def build_aquarium_aliases(html_list, out_path, offline_merge=False):
 
     by_rank_name = defaultdict(list)
     by_alias_name = defaultdict(list)
+    by_provisional_rank_name = defaultdict(list)
     for i, row in enumerate(taxa):
-        if row.get("flags", 0) & 1:
-            continue
         r = row.get("rank")
         n = norm(row.get("accepted_name"))
-        if n:
-            by_rank_name[(r, n)].append(i)
+        if not n:
+            continue
+        if row.get("flags", 0) & 1:
+            by_provisional_rank_name[(r, n)].append(i)
+            continue
+        by_rank_name[(r, n)].append(i)
     for alias, tid, *_ in fish.get("aliases", []):
         if tid < len(taxa) and not (taxa[tid].get("flags", 0) & 1):
             r = taxa[tid].get("rank")
             by_alias_name[(r, norm(alias))].append(tid)
 
-    def resolve(name, expected_rank=None):
+    def resolve(name, expected_rank=None, allow_provisional=False):
         key = norm(name)
         ranks_to_try = [expected_rank] if expected_rank else ["species", "genus", "family", "order"]
         for r in ranks_to_try:
@@ -644,6 +691,11 @@ def build_aquarium_aliases(html_list, out_path, offline_merge=False):
             hits = by_alias_name.get((r, key), [])
             if len(hits) >= 1:
                 return hits[0]
+        if allow_provisional:
+            for r in ranks_to_try:
+                hits = by_provisional_rank_name.get((r, key), [])
+                if len(hits) >= 1:
+                    return hits[0]
         return None
 
     merged = {}  # (tid, lower_label, lang) -> [tid, label, priority] or [tid, label, priority, lang]
@@ -695,7 +747,7 @@ def build_aquarium_aliases(html_list, out_path, offline_merge=False):
 
     missing_curated = []
     for sci_name, expected_rank, label in CURATED_ALIASES + GAME_FISH_ALIASES:
-        tid = resolve(sci_name, expected_rank)
+        tid = resolve(sci_name, expected_rank, allow_provisional=True)
         if tid is None:
             missing_curated.append((sci_name, expected_rank, label))
             continue
@@ -703,7 +755,7 @@ def build_aquarium_aliases(html_list, out_path, offline_merge=False):
         merged[k] = [tid, label, 2]
 
     for sci_name, expected_rank, label, lang in MULTILINGUAL_ALIASES:
-        tid = resolve(sci_name, expected_rank)
+        tid = resolve(sci_name, expected_rank, allow_provisional=True)
         if tid is None:
             missing_curated.append((sci_name, expected_rank, label, lang))
             continue

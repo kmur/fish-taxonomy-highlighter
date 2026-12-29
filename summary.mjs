@@ -1044,6 +1044,17 @@ export function createSummary(root, callbacks) {
         }
       };
       const nodes = make("div", "tree");
+      const appendReviewIucn = (targetEl, record) => {
+        if (!record || record.rank !== "species") return;
+        const { code: iucnCode, viaBasinMap: iucnViaBm } = effectiveIucnFor(record);
+        if (!iucnCode) return;
+        const category = make("span", "conservation-pill iucn-" + iucnCode, iucnCode);
+        category.title = (IUCN_LABELS[iucnCode] || iucnCode) + " · " + (iucnViaBm
+          ? ((globalThis.fthI18n?.t?.("IUCN Red List (via BasinMap)")) ?? "IUCN Red List (via BasinMap)")
+          : "IUCN Red List " + record.iucn_version + (record.iucn_match === "synonym" ? " · matched via synonym" : ""));
+        category.setAttribute("aria-label", category.title);
+        targetEl.append(category);
+      };
       for (const {itemKey, hit, count} of pendingReviews) {
         const box = make("div", "species-card review-card");
         const raw=make("strong", "", hit.written.replace(/\s+/g, " ") + " · " + count +
@@ -1060,6 +1071,7 @@ export function createSummary(root, callbacks) {
           const record = current.records[id];
           const candidate = make("div", "links review-candidate");
           const candidateName=make("strong","",record.name);candidateName.dataset.noI18n="";candidate.append(candidateName);
+          appendReviewIucn(candidate, record);
           if(limited(id))candidate.append(make("span","written","Limited record"));
           addLinks(candidate, record,emptyPackIndex(),[hit]);
           candidate.append(action("Confirm", () => void setDecision(itemKey, {status: "confirmed", recordId: id}), "secondary"));
@@ -1067,6 +1079,10 @@ export function createSummary(root, callbacks) {
         }
         box.append(rowActions);
         if (candidatesBox.childElementCount) box.append(candidatesBox);
+        if (hit.ids.length === 1 && basinMapState.enabled && basinMapState.doc) {
+          const onlyRec = current.records[hit.ids[0]];
+          if (onlyRec) appendBasinMapCards(document, box, onlyRec, basinMapState.doc, { interactive: true });
+        }
         nodes.append(box);
       }
       if (confirmedReviews.length) {
@@ -1076,12 +1092,17 @@ export function createSummary(root, callbacks) {
           const box = make("div", "species-card review-card");
           const row = make("div", "review-actions");
           const titleEl = make("strong", "", record.name); titleEl.dataset.noI18n = "";
-          row.append(titleEl, action("Undo", () => void setDecision(itemKey, null), "secondary"));
+          row.append(titleEl);
+          appendReviewIucn(row, record);
+          row.append(action("Undo", () => void setDecision(itemKey, null), "secondary"));
           const orig = make("div", "written", "Matched as " + hit.written.replace(/\s+/g, " "));
           const links = make("div", "links");
           links.append(action("Find in text", () => callbacks.jump(hit.key)));
           addLinks(links, record, emptyPackIndex(), [hit]);
           box.append(row, orig, links);
+          if (basinMapState.enabled && basinMapState.doc) {
+            appendBasinMapCards(document, box, record, basinMapState.doc, { interactive: true });
+          }
           confirmedBox.append(box);
         }
         nodes.append(confirmedBox);

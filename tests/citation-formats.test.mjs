@@ -440,7 +440,16 @@ test("formatApaCitation, formatMlaCitation, and high school / AP Biology water r
   const fish = loadFishJson();
   const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
   const index = createLookupIndex(fish, null, null, waterRanges);
-  for (const sp of ["Pangio kuhlii", "Poecilia latipinna", "Astyanax mexicanus", "Cyprinodon diabolis"]) {
+  for (const sp of [
+    "Pangio kuhlii",
+    "Poecilia latipinna",
+    "Astyanax mexicanus",
+    "Cyprinodon diabolis",
+    "Arapaima gigas",
+    "Salminus brasiliensis",
+    "Brycon orbignyanus",
+    "Symphysodon discus",
+  ]) {
     const r = index.search(sp).rows[0].record;
     assert.ok(r.water_range, `Missing water_range for ${sp}`);
     assert.match(formatWaterRange(r.water_range), /°C.*pH/);
