@@ -147,6 +147,11 @@ CURATED_WATER_RANGES = [
     ("Glyptothorax laosensis", 18, 24, 6.5, 7.5),
     ("Chitala blanci", 24, 28, 6.5, 7.5),
     ("Yasuhikotakia modesta", 24, 30, 6.5, 7.5),
+    # High school aquarium & AP Biology staples
+    ("Pangio kuhlii", 24, 30, 6.0, 7.0),
+    ("Poecilia latipinna", 20, 28, 7.5, 8.2),
+    ("Astyanax mexicanus", 20, 25, 6.5, 7.8),
+    ("Cyprinodon diabolis", 32, 34, 7.4, 7.8),
 ]
 
 

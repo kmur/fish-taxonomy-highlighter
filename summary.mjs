@@ -12,6 +12,8 @@ import {
   formatBbcodeLink,
   formatBibtexCitation,
   formatRisCitation,
+  formatApaCitation,
+  formatMlaCitation,
   formatDocumentSummaryParagraph,
   formatDarwinCoreCsv,
 } from "./citation-formats.mjs";
@@ -569,10 +571,12 @@ export function createSummary(root, callbacks) {
   function copyMenu(links, record, bmTarget){
     const anchors=[...links.querySelectorAll("a.taxon-reference[href]")];
     const citation=formatTaxonCitation(record);
+    const apa=formatApaCitation(record);
+    const mla=formatMlaCitation(record);
     const bibtex=formatBibtexCitation(record);
     const ris=formatRisCitation(record);
     const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
-    if(!anchors.length&&!citation&&!bibtex&&!ris&&!embedHtml)return null;
+    if(!anchors.length&&!citation&&!apa&&!mla&&!bibtex&&!ris&&!embedHtml)return null;
     const menu=make("details","copy-menu"),summary=make("summary","","⧉");
     const copyHint=isBasinMapFeatureAvailable()
       ?((globalThis.fthI18n?.t?.("Copy link, citation & BasinMap embed"))??"Copy link, citation & BasinMap embed")
@@ -594,6 +598,8 @@ export function createSummary(root, callbacks) {
     const bbcode=formatBbcodeLink(record,mainHref);
     if(bbcode)copy("Copy BBCode",()=>bbcode);
     if(citation)copy("Copy citation",()=>citation);
+    if(apa)copy("Copy APA",()=>apa);
+    if(mla)copy("Copy MLA",()=>mla);
     if(bibtex)copy("Copy BibTeX",()=>bibtex);
     if(ris)copy("Copy RIS",()=>ris);
     if(embedHtml)copy("Copy BasinMap embed",()=>embedHtml);

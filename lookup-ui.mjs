@@ -4,7 +4,7 @@ import {LOOKUP_SETTING,LOOKUP_LIMIT,createLookupIndex,selectionLookupText} from 
 import {lookupMentions} from "./lookup-context.mjs";
 import {IUCN_LABELS, formatWaterRange, formatWaterRangeTitle, describeTaxonGroup} from "./reference-filters.mjs";
 import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
-import {formatHtmlName,formatBbcodeLink,formatBibtexCitation,formatRisCitation,formatDarwinCoreCsv} from "./citation-formats.mjs";
+import {formatHtmlName,formatBbcodeLink,formatBibtexCitation,formatRisCitation,formatApaCitation,formatMlaCitation,formatDarwinCoreCsv} from "./citation-formats.mjs";
 import {documentCsv,documentExportFilename} from "./document-export.mjs";
 import {summarize} from "./taxonomy.mjs";
 import {formatSpeciesChecklist} from "./review-decisions.mjs";
@@ -506,6 +506,21 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
         setTimeout(()=>{citeBtn.textContent=(globalThis.fthI18n?.t?.("Copy citation"))??"Copy citation";},1200);
       },"Copy Catalogue of Life citation");
     }
+    const apa=formatApaCitation(r), mla=formatMlaCitation(r);
+    if(apa){
+      const apaBtn=action(copyItems,"Copy APA",async()=>{
+        try{await researchExport.copyPayload({plain:apa},"text");apaBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";}
+        catch{apaBtn.textContent=(globalThis.fthI18n?.t?.("Copy unavailable"))??"Copy unavailable";}
+        setTimeout(()=>{apaBtn.textContent=(globalThis.fthI18n?.t?.("Copy APA"))??"Copy APA";},1200);
+      },"Copy APA citation");
+    }
+    if(mla){
+      const mlaBtn=action(copyItems,"Copy MLA",async()=>{
+        try{await researchExport.copyPayload({plain:mla},"text");mlaBtn.textContent=(globalThis.fthI18n?.t?.("Copied"))??"Copied";}
+        catch{mlaBtn.textContent=(globalThis.fthI18n?.t?.("Copy unavailable"))??"Copy unavailable";}
+        setTimeout(()=>{mlaBtn.textContent=(globalThis.fthI18n?.t?.("Copy MLA"))??"Copy MLA";},1200);
+      },"Copy MLA citation");
+    }
     const bibtex=formatBibtexCitation(r), ris=formatRisCitation(r);
     if(bibtex){
       const bibBtn=action(copyItems,"Copy BibTeX",async()=>{
@@ -664,7 +679,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(results.length&&!append)setActive(0);
     more.hidden=!response.limited;
     renderExactPack(input.value);
-    say(response.total?("Showing "+results.length+" of "+response.total+(response.total===1?" result":" results")+(response.suggestionsLimited?" · suggestions limited":"")):"No matching scientific names.");
+    say(response.total?("Showing "+results.length+" of "+response.total+(response.total===1?" result":" results")+(response.suggestionsLimited?" · suggestions limited":"")):"No matching fish names. Covers fishes only (shrimp, snails, frogs, and axolotls are not included).");
   }
   async function run(append=false){
     const token=++revision,query=input.value.trim();
@@ -673,7 +688,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(exactCode&&!group){
       clearResults();renderExactPack(query);say("Exact reference pack code lookup");more.disabled=false;return;
     }
-    if((!group||query.length>0)&&query.length<3){clearResults();say("Type at least 3 characters to look up a scientific name.");return;}
+    if((!group||query.length>0)&&query.length<3){clearResults();say("Type at least 3 characters to look up a scientific or common name.");return;}
     if(query.length>100){clearResults();say("Use a name of up to 100 characters.");return;}
     if(!append){clearResults();say(index?"Searching…":"Loading local taxonomy…");}
     more.disabled=true;
@@ -715,7 +730,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       loadController?.abort();loadController=null;index=null;indexPromise=null;input.value="";group=null;groupBar.hidden=true;input.placeholder=(globalThis.fthI18n?.t?.("Search scientific or common names (e.g. lyretail, guppy)…"))??"Search scientific or common names (e.g. lyretail, guppy)…";
       clearResults();mentions.clear();occurrences.clear();searchState=null;rank.value="all";habitat.value="all";threatened.checked=false;if(bmFilter)bmFilter.value="all";filters.hidden=true;filterToggle.setAttribute("aria-expanded","false");syncFilterLabel();return;
     }
-    say("Type at least 3 characters to look up a scientific name.");
+    say("Type at least 3 characters to look up a scientific or common name.");
     void refreshContext();
     const epoch=generation;
     if(prefill){

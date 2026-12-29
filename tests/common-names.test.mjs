@@ -411,3 +411,23 @@ test("Mekong Delta & SE Asian headwater fisheries aliases and freshwater loach e
     assert.equal(rec?.environment_text, "Freshwater", `Expected Freshwater for ${genus}, got ${rec?.environment_text}`);
   }
 });
+
+test("High school aquarium & AP Biology aliases and non-fish pet exclusions", () => {
+  assert.equal(names("betta fish")[0], "Betta splendens");
+  assert.equal(names("cory catfish")[0], "Corydoras");
+  assert.equal(names("cory cat")[0], "Corydoras");
+  assert.equal(names("fancy goldfish")[0], "Carassius auratus");
+  const glofishTop = names("glofish").slice(0, 4);
+  assert.ok(glofishTop.includes("Danio rerio"));
+  assert.ok(glofishTop.includes("Gymnocorymbus ternetzi"));
+  assert.equal(names("blind cavefish")[0], "Astyanax mexicanus");
+  assert.equal(names("mexican tetra")[0], "Astyanax mexicanus");
+  assert.equal(names("devils hole pupfish")[0], "Cyprinodon diabolis");
+  assert.equal(names("devil's hole pupfish")[0], "Cyprinodon diabolis");
+  assert.equal(names("dogfish shark")[0], "Squalus acanthias");
+  assert.equal(names("stickleback")[0], "Gasterosteus aculeatus");
+
+  for (const nonFish of ["cherry shrimp", "axolotl", "mystery snail"]) {
+    assert.equal(index.search(nonFish).rows.length, 0, `Expected 0 fish results for "${nonFish}"`);
+  }
+});

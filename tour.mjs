@@ -14,13 +14,13 @@ export function getTourSteps() {
       id: "matches",
       target: "#panel-matches",
       title: "Matches, badges and citations",
-      body: "Inspect accepted names, synonym arrows, habitat and IUCN pills, and hover cards. Use Copy checklist or Copy citation inside any card.",
+      body: "Inspect current official names, older synonyms, habitat and conservation (IUCN) pills, and hover cards. Use Copy checklist or Copy citation (including APA/MLA) inside any card.",
     },
     {
       id: "lookup",
       target: "#panel-lookup",
       title: "Quick Lookup and saved species",
-      body: "Search scientific or English common names offline, filter by habitat or Red List status, and save species with ★ and personal notes.",
+      body: "Search scientific or common fish names offline, filter by habitat or conservation status, and save species with ★ and personal notes.",
     },
     bmAvailable
       ? {

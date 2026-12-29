@@ -1180,5 +1180,14 @@
   "Water temperature units": "水溫單位",
   "Celsius first (°C)": "攝氏度優先 (°C)",
   "Fahrenheit first (°F)": "華氏度優先 (°F)",
-  "Tracked on BasinMap invasive watch (introduced outside its native range)": "收錄於 BasinMap 入侵物種監測（在其原生分佈區外被引入）"
+  "Tracked on BasinMap invasive watch (introduced outside its native range)": "收錄於 BasinMap 入侵物種監測（在其原生分佈區外被引入）",
+  "Copy APA": "複製 APA",
+  "Copy APA citation": "複製 APA 引文",
+  "Copy MLA": "複製 MLA",
+  "Copy MLA citation": "複製 MLA 引文",
+  "No matching fish names. Covers fishes only (shrimp, snails, frogs, and axolotls are not included).": "無匹配的魚類名稱。僅收錄魚類（不包括蝦、螺、蛙和美西螈）。",
+  "Type at least 3 characters to look up a scientific or common name.": "輸入至少 3 個字元查詢學名或俗名。",
+  "Inspect current official names, older synonyms, habitat and conservation (IUCN) pills, and hover cards. Use Copy checklist or Copy citation (including APA/MLA) inside any card.": "查看目前正式學名、舊同物異名、生境與保育等級（IUCN）標籤及懸停卡片。可在任意卡片中使用複製清單或複製引文（含 APA/MLA）。",
+  "Search scientific or common fish names offline, filter by habitat or conservation status, and save species with ★ and personal notes.": "離線搜尋魚類學名或俗名，依生境或保育等級篩選，並用 ★ 與個人筆記儲存物種。",
+  "Pin the extension icon and click it to open the side panel. Use Matches to read results, Lookup to search scientific or common fish names, and Controls for highlighting and display options. The default language is English; choose another language from the selector. Settings persist locally.": "釘選擴充功能圖示並點擊以開啟側邊欄。使用「符合」檢視結果，使用「查詢」搜尋魚類學名或俗名，使用「控制」調整醒目標示與顯示選項。預設語言為英語，可在選擇器中切換其他語言。設定僅儲存於本機。"
 }

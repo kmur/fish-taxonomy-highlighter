@@ -75,6 +75,20 @@ export function formatRisCitation(record) {
   return lines.join("\n");
 }
 
+export function formatApaCitation(record) {
+  const title = titleTextFor(record);
+  if (!title) return "";
+  const url = colUrlFor(record) || "https://doi.org/10.48580/dgzlf";
+  return `Catalogue of Life. (2026). ${title}. In Catalogue of Life (2026-10-16 XR). ${url}`;
+}
+
+export function formatMlaCitation(record) {
+  const title = titleTextFor(record);
+  if (!title) return "";
+  const url = colUrlFor(record) || "https://doi.org/10.48580/dgzlf";
+  return `"${title}." Catalogue of Life, 2026-10-16 XR, ${url}.`;
+}
+
 export function formatDocumentSummaryParagraph(speciesEntries, { title = "", totalMentions } = {}) {
   const list = Array.isArray(speciesEntries) ? speciesEntries.filter((e) => e?.record) : [];
   if (!list.length) return "";

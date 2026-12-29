@@ -193,6 +193,20 @@ CURATED_ALIASES = [
     ("Fundulus olivaceus", "species", "Blackspotted topminnow"),
     ("Etheostoma", "genus", "Darter"),
     ("Noturus", "genus", "Madtom"),
+    # Beginner aquarium & high school / AP Biology staples
+    ("Betta splendens", "species", "Betta fish"),
+    ("Corydoras", "genus", "Cory catfish"),
+    ("Corydoras", "genus", "Cory cat"),
+    ("Carassius auratus", "species", "Fancy goldfish"),
+    ("Danio rerio", "species", "GloFish"),
+    ("Gymnocorymbus ternetzi", "species", "GloFish"),
+    ("Astyanax mexicanus", "species", "Blind cavefish"),
+    ("Astyanax mexicanus", "species", "Mexican tetra"),
+    ("Cyprinodon diabolis", "species", "Devils Hole pupfish"),
+    ("Cyprinodon diabolis", "species", "Devil's Hole pupfish"),
+    ("Squalus acanthias", "species", "Dogfish shark"),
+    ("Gasterosteus aculeatus", "species", "Stickleback"),
+    ("Gasterosteus aculeatus", "species", "Three-spined stickleback"),
 ]
 
 # Everyday hobbyist & killifish vernaculars for French (fr), German (de),

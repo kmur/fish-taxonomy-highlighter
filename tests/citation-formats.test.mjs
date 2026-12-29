@@ -16,6 +16,8 @@ import {
   formatBbcodeLink,
   formatBibtexCitation,
   formatRisCitation,
+  formatApaCitation,
+  formatMlaCitation,
   formatDocumentSummaryParagraph,
   formatDarwinCoreCsv,
 } from "../citation-formats.mjs";
@@ -398,6 +400,40 @@ test("Mekong fisheries and headwater species have documented water ranges", () =
     "Tor tambroides",
     "Glyptothorax laosensis",
   ]) {
+    const r = index.search(sp).rows[0].record;
+    assert.ok(r.water_range, `Missing water_range for ${sp}`);
+    assert.match(formatWaterRange(r.water_range), /°C.*pH/);
+  }
+});
+
+test("formatApaCitation, formatMlaCitation, and high school / AP Biology water ranges", () => {
+  const rec = {
+    id: 1,
+    rank: "species",
+    accepted_name: "Betta splendens",
+    authorship: "Regan, 1910",
+    col_id: "LNM9",
+    col: "https://www.catalogueoflife.org/data/taxon/LNM9",
+  };
+  assert.equal(
+    formatApaCitation(rec),
+    "Catalogue of Life. (2026). Betta splendens Regan, 1910. In Catalogue of Life (2026-10-16 XR). https://www.catalogueoflife.org/data/taxon/LNM9"
+  );
+  assert.equal(
+    formatMlaCitation(rec),
+    '"Betta splendens Regan, 1910." Catalogue of Life, 2026-10-16 XR, https://www.catalogueoflife.org/data/taxon/LNM9.'
+  );
+  assert.equal(
+    formatApaCitation({ accepted_name: "Danio rerio" }),
+    "Catalogue of Life. (2026). Danio rerio. In Catalogue of Life (2026-10-16 XR). https://doi.org/10.48580/dgzlf"
+  );
+  assert.equal(formatApaCitation({}), "");
+  assert.equal(formatMlaCitation({}), "");
+
+  const fish = loadFishJson();
+  const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
+  const index = createLookupIndex(fish, null, null, waterRanges);
+  for (const sp of ["Pangio kuhlii", "Poecilia latipinna", "Astyanax mexicanus", "Cyprinodon diabolis"]) {
     const r = index.search(sp).rows[0].record;
     assert.ok(r.water_range, `Missing water_range for ${sp}`);
     assert.match(formatWaterRange(r.water_range), /°C.*pH/);
