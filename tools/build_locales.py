@@ -17,7 +17,14 @@ with open(root/'src/i18n/phrases.tsv') as src:
             assert value,(i,lang)
             assert sorted(re.findall(r'\{\w+\}',key))==sorted(re.findall(r'\{\w+\}',value)), (i,lang,key,value)
             data[lang][key]=value
-EN_DISPLAY_OVERRIDES={'summary.species.plural':'Species','summary.higher.plural':'Higher-rank'}
+EN_DISPLAY_OVERRIDES={
+    'summary.species.plural':'Species',
+    'summary.higher.plural':'Higher-rank',
+    'water.pref':'Pref',
+    'water.spawn':'Spawn',
+    'water.limit':'Limit',
+    'water.upper':'Upper limit',
+}
 for key,value in EN_DISPLAY_OVERRIDES.items():
     if key in data['en']:
         data['en'][key]=value

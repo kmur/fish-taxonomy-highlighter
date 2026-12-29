@@ -20,5 +20,22 @@ export const REVIEWED_COMBINATIONS = [
   // Hubbs, Studies of the fishes of the order Cyprinodontes, synonymy
   // cites Regan (1907) under Pseudoxiphophorus bimaculatus. See also
   // ETYFish Cyprinodontiformes (part 4), Poeciliidae, Priapichthys annectens.
-  ["Gambusia bimaculata","Pseudoxiphophorus bimaculatus"]
+  ["Gambusia bimaculata","Pseudoxiphophorus bimaculatus"],
+  // Dias et al. (2024) Callichthyidae generic revision (Corydoras split)
+  // for iconic aquarium species not yet re-assigned in CoL 2026-10-16 XR.
+  ["Hoplisoma panda","Corydoras panda"],
+  ["Hoplisoma sterbai","Corydoras sterbai"],
+  ["Hoplisoma adolfoi","Corydoras adolfoi"],
+  ["Hoplisoma duplicareum","Corydoras duplicareus"],
+  ["Hoplisoma metae","Corydoras metae"],
+  ["Hoplisoma julii","Corydoras julii"],
+  ["Hoplisoma trilineatum","Corydoras trilineatus"],
+  ["Hoplisoma habrosum","Corydoras habrosus"],
+  ["Hoplisoma schwartzi","Corydoras schwartzi"],
+  ["Osteogaster aenea","Corydoras aeneus"],
+  ["Osteogaster eques","Corydoras eques"],
+  ["Brochis splendens","Corydoras splendens"],
+  ["Brochis multiradiata","Corydoras multiradiatus"],
+  ["Gastrodermus hastatus","Corydoras hastatus"],
+  ["Gastrodermus elegans","Corydoras elegans"]
 ];

@@ -141,7 +141,7 @@ export function createMatcher(source, extras = {}) {
     const matchOpts = normalizeMatching(options);
     const cm = matchOpts.commonNames ? getCommonMatcher() : null;
     // Genera named so far on the page, most recent last (see context-matcher).
-    const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-12);
+    const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-40);
     const results = blocks.map((text,i) => {
       const base=hints[i] || (options?.sequence ? next : context);
       const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice()};
@@ -166,7 +166,7 @@ export function createMatcher(source, extras = {}) {
         const genera = [record?.rank === "genus" ? record.name : record?.rank === "species" ? String(record.name).split(" ")[0] : "",
           String(hit.written || "").split(/[\s(]/)[0]];
         for (const g of genera) if (/^\p{Lu}\p{Ll}{2,}$/u.test(g)) { const at = pageGenera.indexOf(g); if (at >= 0) pageGenera.splice(at, 1); pageGenera.push(g); }
-        if (pageGenera.length > 12) pageGenera.splice(0, pageGenera.length - 12);
+        if (pageGenera.length > 40) pageGenera.splice(0, pageGenera.length - 40);
       }
       return blockHits;
     });

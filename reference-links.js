@@ -191,8 +191,18 @@ function buildTaxonExternalLinks(taxon) {
     return links;
   }
 
-  function fmtTempRange(lo, hi) {
-    const tStr = lo === hi ? String(lo) : lo + "–" + hi;
+  function waterUiLang() {
+    return String(globalThis.fthI18n?.locale || "en").split("_")[0].toLowerCase();
+  }
+
+  function fmtWaterNum(n, useComma, forceOneDecimal = false) {
+    const raw = forceOneDecimal && Number.isInteger(n) ? n + ".0" : String(n);
+    return useComma ? raw.replace(".", ",") : raw;
+  }
+
+  function fmtTempRange(lo, hi, uiLang = "en", useComma = false) {
+    const tStr = lo === hi ? fmtWaterNum(lo, useComma) : fmtWaterNum(lo, useComma) + "–" + fmtWaterNum(hi, useComma);
+    if (uiLang !== "en") return tStr + " °C";
     const fLo = Math.round((lo * 9) / 5 + 32);
     const fHi = Math.round((hi * 9) / 5 + 32);
     const fStr = fLo === fHi ? String(fLo) : fLo + "–" + fHi;
@@ -201,36 +211,40 @@ function buildTaxonExternalLinks(taxon) {
 
   function formatWaterRange(entry) {
     if (!entry) return "";
+    const uiLang = waterUiLang();
+    const useComma = ["de", "fr", "es", "pt", "ru"].includes(uiLang);
+    const tr = (key, fb) => {
+      const v = globalThis.fthI18n?.t?.(key);
+      return v && v !== key ? v : fb;
+    };
     if (Array.isArray(entry)) {
       if (entry.length < 4) return "";
       const [tMin, tMax, phMin, phMax] = entry;
       const parts = [];
-      if (Number.isFinite(tMin) && Number.isFinite(tMax)) parts.push(fmtTempRange(tMin, tMax));
+      if (Number.isFinite(tMin) && Number.isFinite(tMax)) parts.push(fmtTempRange(tMin, tMax, uiLang, useComma));
       if (Number.isFinite(phMin) && Number.isFinite(phMax)) {
-        const fmt = n => Number.isInteger(n) ? n + ".0" : String(n);
-        parts.push(phMin === phMax ? "pH " + fmt(phMin) : "pH " + fmt(phMin) + "–" + fmt(phMax));
+        parts.push(phMin === phMax ? "pH " + fmtWaterNum(phMin, useComma, true) : "pH " + fmtWaterNum(phMin, useComma, true) + "–" + fmtWaterNum(phMax, useComma, true));
       }
       return parts.join(" · ");
     }
     if (typeof entry !== "object") return "";
     const parts = [];
     if (Array.isArray(entry.t) && Number.isFinite(entry.t[0]) && Number.isFinite(entry.t[1])) {
-      parts.push(fmtTempRange(entry.t[0], entry.t[1]));
+      parts.push(fmtTempRange(entry.t[0], entry.t[1], uiLang, useComma));
       if (Array.isArray(entry.ph) && Number.isFinite(entry.ph[0]) && Number.isFinite(entry.ph[1])) {
-        const fmt = n => Number.isInteger(n) ? n + ".0" : String(n);
-        parts.push(entry.ph[0] === entry.ph[1] ? "pH " + fmt(entry.ph[0]) : "pH " + fmt(entry.ph[0]) + "–" + fmt(entry.ph[1]));
+        parts.push(entry.ph[0] === entry.ph[1] ? "pH " + fmtWaterNum(entry.ph[0], useComma, true) : "pH " + fmtWaterNum(entry.ph[0], useComma, true) + "–" + fmtWaterNum(entry.ph[1], useComma, true));
       }
       if (Array.isArray(entry.sp) && Number.isFinite(entry.sp[0]) && Number.isFinite(entry.sp[1])) {
-        parts.push("Spawn " + fmtTempRange(entry.sp[0], entry.sp[1]));
+        parts.push(tr("water.spawn", "Spawn") + " " + fmtTempRange(entry.sp[0], entry.sp[1], uiLang, useComma));
       }
       return parts.join(" · ");
     }
-    if (Number.isFinite(entry.p)) parts.push("Pref " + fmtTempRange(entry.p, entry.p));
+    if (Number.isFinite(entry.p)) parts.push(tr("water.pref", "Pref") + " " + fmtTempRange(entry.p, entry.p, uiLang, useComma));
     if (Array.isArray(entry.sp) && Number.isFinite(entry.sp[0]) && Number.isFinite(entry.sp[1])) {
-      parts.push("Spawn " + fmtTempRange(entry.sp[0], entry.sp[1]));
+      parts.push(tr("water.spawn", "Spawn") + " " + fmtTempRange(entry.sp[0], entry.sp[1], uiLang, useComma));
     }
     if (Number.isFinite(entry.u)) {
-      parts.push((parts.length ? "Limit " : "Upper limit ") + fmtTempRange(entry.u, entry.u));
+      parts.push((parts.length ? tr("water.limit", "Limit") : tr("water.upper", "Upper limit")) + " " + fmtTempRange(entry.u, entry.u, uiLang, useComma));
     }
     return parts.join(" · ");
   }
@@ -647,31 +661,127 @@ function buildTaxonExternalLinks(taxon) {
     Zoarcidae: ["eelpout", "Eelpouts"],
   };
 
+  const DE_ORDER_GROUP_LABELS = {
+    Acipenseriformes: ["Störartiger", "Störartige"],
+    Anabantiformes: ["Labyrinthfisch / Schlangenkopf", "Labyrinthfische"],
+    Anguilliformes: ["Aalartiger", "Aale"],
+    Atheriniformes: ["Ährenfisch / Regenbogenfisch", "Ährenfische & Regenbogenfische"],
+    Carcharhiniformes: ["Grundhai", "Grundhaie"],
+    Centrarchiformes: ["Sonnenbarsch / Schwarzbarsch", "Sonnenbarsche & Verwandte"],
+    Characiformes: ["Salmler", "Salmler"],
+    Cichliformes: ["Buntbarsch", "Buntbarsche"],
+    Cypriniformes: ["Karpfenfisch / Schmerle", "Karpfenfische & Schmerlen"],
+    Cyprinodontiformes: ["Zahnkärpfling / Killifisch", "Zahnkärpflinge & Killifische"],
+    Esociformes: ["Hecht / Hundsfisch", "Hechte & Hundsfische"],
+    Gobiiformes: ["Grundel", "Grundeln"],
+    Lepisosteiformes: ["Knochenhecht", "Knochenhechte"],
+    Myliobatiformes: ["Stechrochen", "Stechrochen"],
+    Osteoglossiformes: ["Knochenzüngler / Elefantenfisch", "Knochenzüngler"],
+    Perciformes: ["Barsch", "Barschartige"],
+    Pleuronectiformes: ["Plattfisch", "Plattfische"],
+    Polypteriformes: ["Flösselhecht", "Flösselhechte"],
+    Salmoniformes: ["Lachsfisch", "Lachsfische"],
+    Scombriformes: ["Thunfisch / Makrele", "Thunfische & Makrelen"],
+    Siluriformes: ["Wels", "Welse"],
+    Syngnathiformes: ["Seenadel / Seepferdchen", "Seenadeln & Seepferdchen"],
+    Tetraodontiformes: ["Kugelfisch", "Kugelfische"],
+  };
+
+  const DE_FAMILY_GROUP_LABELS = {
+    Acanthuridae: ["Doktorfisch", "Doktorfische"],
+    Acestrorhamphidae: ["Salmler", "Salmler"],
+    Acipenseridae: ["Stör", "Störe"],
+    Alestidae: ["Afrikanischer Salmler", "Afrikanische Salmler"],
+    Anabantidae: ["Buschfisch / Kletterfisch", "Buschfische"],
+    Anguillidae: ["Flussaal", "Flussaale"],
+    Aphaniidae: ["Mittelmeerkärpfling", "Mittelmeerkärpflinge"],
+    Aplocheilidae: ["Asiatischer Hechtling", "Asiatische Hechtlinge"],
+    Bagridae: ["Stachelwels", "Stachelwelse"],
+    Balitoridae: ["Flossensauger", "Flossensauger"],
+    Bedotiidae: ["Madagaskar-Ährenfisch", "Madagaskar-Ährenfische"],
+    Botiidae: ["Prachtschmerle / Schmerle", "Schmerlen"],
+    Callichthyidae: ["Panzerwels", "Panzerwelse"],
+    Catostomidae: ["Saugkarpfen", "Saugkarpfen"],
+    Centrarchidae: ["Sonnenbarsch / Schwarzbarsch", "Sonnenbarsche"],
+    Channidae: ["Schlangenkopffisch", "Schlangenkopffische"],
+    Characidae: ["Salmler", "Salmler"],
+    Cichlidae: ["Buntbarsch", "Buntbarsche"],
+    Clariidae: ["Raubwels", "Raubwelse"],
+    Cobitidae: ["Schmerle", "Schmerlen"],
+    Cottidae: ["Groppe", "Groppen"],
+    Cyprinidae: ["Karpfenfisch", "Karpfenfische"],
+    Cyprinodontidae: ["Wüstenkärpfling", "Wüstenkärpflinge"],
+    Doradidae: ["Dornwels", "Dornwelse"],
+    Elassomatidae: ["Zwergschwarzbarsch", "Zwergschwarzbarsche"],
+    Esocidae: ["Hecht", "Hechte"],
+    Fundulidae: ["Nordamerikanischer Killifisch", "Nordamerikanische Killifische"],
+    Gasterosteidae: ["Stichling", "Stichlinge"],
+    Gobiidae: ["Grundel", "Grundeln"],
+    Goodeidae: ["Hochlandkärpfling", "Hochlandkärpflinge"],
+    Ictaluridae: ["Nordamerikanischer Wels", "Nordamerikanische Welse"],
+    Labridae: ["Lippfisch", "Lippfische"],
+    Lebiasinidae: ["Schlanksalmler / Ziersalmler", "Schlanksalmler"],
+    Lepisosteidae: ["Knochenhecht", "Knochenhechte"],
+    Loricariidae: ["Harnischwels", "Harnischwelse"],
+    Melanotaeniidae: ["Regenbogenfisch", "Regenbogenfische"],
+    Mochokidae: ["Fiederbartwels", "Fiederbartwelse"],
+    Mormyridae: ["Nilhecht / Elefantenfisch", "Nilhechte"],
+    Nemacheilidae: ["Bachschmerle", "Bachschmerlen"],
+    Nothobranchiidae: ["Afrikanischer Killifisch", "Afrikanische Killifische"],
+    Osphronemidae: ["Labyrinthfisch", "Labyrinthfische"],
+    Osteoglossidae: ["Arowana / Knochenzüngler", "Knochenzüngler"],
+    Percidae: ["Barsch / Zander", "Barsche"],
+    Pimelodidae: ["Antennenwels (Südamerika)", "Antennenwelse"],
+    Poeciliidae: ["Lebendgebärender Zahnkarpfen", "Lebendgebärende Zahnkarpfen"],
+    Polypteridae: ["Flösselhecht", "Flösselhechte"],
+    Pomacentridae: ["Riffbarsch / Anemonenfisch", "Riffbarsche & Anemonenfische"],
+    Potamotrygonidae: ["Süßwasserstechrochen", "Süßwasserstechrochen"],
+    Pseudomugilidae: ["Blauauge", "Blauaugen"],
+    Rivulidae: ["Südamerikanischer Killifisch", "Südamerikanische Killifische"],
+    Salmonidae: ["Lachsfisch (Forelle / Lachs)", "Lachsfische"],
+    Scombridae: ["Thunfisch / Makrele", "Thunfische & Makrelen"],
+    Serrasalmidae: ["Piranha / Scheibensalmler", "Piranhas & Scheibensalmler"],
+    Siluridae: ["Echter Wels", "Echte Welse"],
+    Stevardiidae: ["Salmler", "Salmler"],
+    Tetraodontidae: ["Kugelfisch", "Kugelfische"],
+    Tincidae: ["Schleie", "Schleien"],
+  };
+
   function describeTaxonGroup(taxon, opts) {
     if (!taxon) return "";
+    const uiLang = waterUiLang();
+    if (uiLang !== "en" && uiLang !== "de") return "";
+    const orderMap = uiLang === "de" ? DE_ORDER_GROUP_LABELS : ORDER_GROUP_LABELS;
+    const familyMap = uiLang === "de" ? DE_FAMILY_GROUP_LABELS : FAMILY_GROUP_LABELS;
     const rank = String(taxon.rank || "").toLowerCase();
     const name = String(taxon.accepted_name || taxon.name || "").trim();
     const lineage = Array.isArray(taxon.lineage) ? taxon.lineage : [];
     const findRank = r => lineage.find(n => String(n?.rank || "").toLowerCase() === r)?.name || "";
     let pair = null;
     if (rank === "order") {
-      pair = ORDER_GROUP_LABELS[name] || null;
+      pair = orderMap[name] || null;
     } else if (rank === "family") {
-      pair = FAMILY_GROUP_LABELS[name] || ORDER_GROUP_LABELS[findRank("order")] || null;
+      pair = familyMap[name] || orderMap[findRank("order")] || null;
     } else if (rank === "genus" || rank === "species") {
       const fam = findRank("family");
       const ord = findRank("order");
-      pair = (fam && FAMILY_GROUP_LABELS[fam]) || (ord && ORDER_GROUP_LABELS[ord]) || null;
+      pair = (fam && familyMap[fam]) || (ord && orderMap[ord]) || null;
     }
     if (!pair) return "";
     if (rank === "family" || rank === "order") return pair[1];
+    if (uiLang === "de") return pair[0];
     const style = opts?.style || "sentence";
     if (style === "short") return pair[0][0].toUpperCase() + pair[0].slice(1);
     const tpl = globalThis.fthI18n?.t?.("Type of {group}") || "Type of {group}";
     return tpl.replace("{group}", pair[0]);
   }
 
-  globalThis.fthGroupLabels = { orders: ORDER_GROUP_LABELS, families: FAMILY_GROUP_LABELS };
+  globalThis.fthGroupLabels = {
+    orders: ORDER_GROUP_LABELS,
+    families: FAMILY_GROUP_LABELS,
+    deOrders: DE_ORDER_GROUP_LABELS,
+    deFamilies: DE_FAMILY_GROUP_LABELS,
+  };
   globalThis.fthDescribeTaxonGroup = describeTaxonGroup;
   globalThis.fthFormatWaterRangeTitle = formatWaterRangeTitle;
   globalThis.fthFormatWaterRange=formatWaterRange;

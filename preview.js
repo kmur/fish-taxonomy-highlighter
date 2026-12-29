@@ -493,11 +493,17 @@
             traits.append(wr);
           }
         }
-        if (first.iucn_category) {
+        const bmInfo = (!hit.uncertain && basinMapState.enabled && basinMapState.doc && bmApi && first.rank === "species" && bmApi.lookupBasinMapSpecies)
+          ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first.col_id)
+          : null;
+        const iucnCode = first.iucn_category || bmInfo?.iucn || "";
+        if (iucnCode) {
           const labels = {LC:"Least Concern",NT:"Near Threatened",VU:"Vulnerable",EN:"Endangered",CR:"Critically Endangered",DD:"Data Deficient",EX:"Extinct",EW:"Extinct in the Wild",NE:"Not Evaluated"};
-          const category = element("span", "trait" + (["VU","EN","CR"].includes(first.iucn_category) ? " threatened" : ""),
-            "IUCN " + first.iucn_category + " · " + (labels[first.iucn_category] || first.iucn_category));
-          category.title = "Red List " + (first.iucn_version || "") + (first.iucn_match === "synonym" ? " · matched via synonym" : "");
+          const category = element("span", "trait" + (["VU","EN","CR"].includes(iucnCode) ? " threatened" : ""),
+            "IUCN " + iucnCode + " · " + (labels[iucnCode] || iucnCode));
+          category.title = first.iucn_category
+            ? ("Red List " + (first.iucn_version || "") + (first.iucn_match === "synonym" ? " · matched via synonym" : ""))
+            : (globalThis.fthI18n?.t?.("IUCN Red List (via BasinMap)") || "IUCN Red List (via BasinMap)");
           traits.append(category);
         }
         if (traits.childElementCount) fragment.append(traits);

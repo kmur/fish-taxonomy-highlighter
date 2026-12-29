@@ -70,6 +70,17 @@ CURATED_WATER_RANGES = [
     ("Chromobotia macracanthus", 25, 30, 6.0, 7.5),
     ("Puntigrus tetrazona", 20, 26, 6.0, 7.5),
     ("Trichogaster lalius", 22, 28, 6.0, 7.5),
+    ("Hypancistrus zebra", 26, 30, 6.0, 7.5),
+    ("Baryancistrus xanthellus", 26, 30, 6.5, 7.5),
+    ("Potamotrygon leopoldi", 24, 28, 6.0, 7.0),
+    ("Pterophyllum altum", 26, 30, 4.8, 6.2),
+    ("Apistogramma cacatuoides", 24, 28, 6.0, 7.5),
+    ("Corydoras sterbai", 24, 28, 6.0, 7.5),
+    ("Sewellia lineolata", 20, 24, 6.5, 7.5),
+    ("Betta macrostoma", 24, 26, 4.5, 6.0),
+    ("Parosphromenus deissneri", 24, 27, 4.5, 6.0),
+    ("Carinotetraodon travancoricus", 24, 28, 6.5, 7.5),
+    ("Petitella bleheri", 24, 28, 5.5, 7.0),
 ]
 
 

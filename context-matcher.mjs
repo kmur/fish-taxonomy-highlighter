@@ -450,6 +450,17 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
           push(t.start,t.end,chosen,related?.size>1?"former-genus":chosen.length===1&&index.taxa[chosen[0]][0]===word?"accepted":"alternative",
             {inferred_name:word,review:related?.size>1});
           if(known(word)){markGenus(word,t.end);listEnd=t.end;previousSpecies=false;}
+        } else if (word.includes("-")) {
+          const hy = /^([A-Z][a-z]{2,})-([A-ZÄÖÜ][a-zäöüß]{2,})$/u.exec(word);
+          const prefix = hy?.[1] || "";
+          if (prefix && known(prefix) && !geo.has(prefix)) {
+            const gIds = (names.get(prefix) || []).filter(id => index.taxa[id][1] === 2);
+            if (gIds.length) {
+              const pEnd = t.start + prefix.length;
+              push(t.start, pEnd, gIds, gIds.length === 1 && index.taxa[gIds[0]][0] === prefix ? "accepted" : "alternative", { inferred_name: prefix });
+              markGenus(prefix, pEnd); listEnd = pEnd; previousSpecies = false;
+            }
+          }
         }
         continue;
       }

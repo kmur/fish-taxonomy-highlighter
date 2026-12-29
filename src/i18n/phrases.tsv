@@ -1160,3 +1160,11 @@ By map ({n})	Por mapa ({n})	Par carte ({n})	Nach Karte ({n})	Por mapa ({n})	按�
 Compare {n} ↗	Comparar {n} ↗	Comparer {n} ↗	{n} vergleichen ↗	Comparar {n} ↗	对比 {n} 个 ↗	Сравнить {n} ↗
 Compare up to 3 covered species side by side on BasinMap	Comparar hasta 3 especies cubiertas lado a lado en BasinMap	Comparer jusqu’à 3 espèces couvertes côte à côte sur BasinMap	Bis zu 3 abgedeckte Arten nebeneinander auf BasinMap vergleichen	Comparar até 3 espécies cobertas lado a lado no BasinMap	在 BasinMap 上并排对比最多 3 个已收录物种	Сравнить до 3 видов на BasinMap рядом
 Map {n} ({map}) ↗	Mapa {n} ({map}) ↗	Carte {n} ({map}) ↗	{n} auf Karte ({map}) ↗	Mapa {n} ({map}) ↗	地图显示 {n}（{map}）↗	На карте {n} ({map}) ↗
+Synonyms / outdated names	Sinónimos / nombres obsoletos	Synonymes / anciens noms	Synonyme / veraltete Namen	Sinônimos / nomes antigos	同物异名 / 旧学名	Синонимы / устаревшие названия
+Copy HTML	Copiar HTML	Copier HTML	HTML kopieren	Copiar HTML	复制 HTML	Копировать HTML
+Copy HTML italic name	Copiar nombre en cursiva HTML	Copier le nom en italique HTML	Kursiven HTML-Namen kopieren	Copiar nome em itálico HTML	复制斜体 HTML 名称	Копировать курсивное HTML-имя
+IUCN Red List (via BasinMap)	Lista Roja UICN (vía BasinMap)	Liste rouge UICN (via BasinMap)	Rote Liste IUCN (über BasinMap)	Lista Vermelha IUCN (via BasinMap)	IUCN 红色名录（来自 BasinMap）	Красный список МСОП (через BasinMap)
+water.pref	Ópt.	Opt.	Opt.	Ót.	适宜	Опт.
+water.spawn	Desove	Frai	Laich	Desova	繁殖	Нерест
+water.limit	Límite	Limite	Limit	Limite	上限	Предел
+water.upper	Límite sup.	Limite sup.	Obergrenze	Limite sup.	上限	Верхний предел

@@ -35,6 +35,20 @@ export function formatBibtexCitation(record) {
   ].join("\n");
 }
 
+export function formatHtmlName(record) {
+  const name = String(record?.accepted_name || record?.name || "").trim();
+  if (!name) return "";
+  const esc = (s) => String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+  const italic = ["species", "genus"].includes(String(record?.rank || "").toLowerCase());
+  const main = italic ? `<i>${esc(name)}</i>` : esc(name);
+  const auth = String(record?.authorship || "").trim();
+  return auth ? `${main} ${esc(auth)}` : main;
+}
+
 export function formatBbcodeLink(record, urlOverride = "") {
   const name = String(record?.accepted_name || record?.name || "").trim();
   if (!name) return "";

@@ -233,6 +233,7 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     // normalize to the indexed binomial; embedded parentheses are resolved
     // using both of the written genera rather than stripped indiscriminately.
     let q=rawKey(query);
+    const lNumMatch=q.match(/^l[\s-]*0*(\d{1,3})$/);if(lNumMatch)q="l"+lNumMatch[1].padStart(3,"0");
     const outer=q.match(/^\(\s*([\p{L}\p{M}-]+\s+[\p{L}\p{M}-]+)\s*\)$/u);if(outer)q=outer[1];
     const repeat=q.match(/^([\p{L}\p{M}-]+) ([\p{L}\p{M}-]+) \2$/u);if(repeat)q=repeat[1]+" "+repeat[2];
     const sub=q.match(/^([\p{L}\p{M}-]+)(\.)?\s*\(\s*([\p{L}\p{M}-]+)\s*\)\s+([\p{L}\p{M}-]+)(?:\s+\4)?$/u);

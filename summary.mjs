@@ -8,6 +8,7 @@ import {createGroupFilter} from "./group-filter.mjs";
 import {wireColLink} from "./col-links.mjs";
 import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
 import {
+  formatHtmlName,
   formatBbcodeLink,
   formatBibtexCitation,
   formatRisCitation,
@@ -28,6 +29,7 @@ import {
   BASINMAP_TARGET_KEY,
   BASINMAP_CACHE_KEY,
   isBasinMapFeatureAvailable,
+  lookupBasinMapSpecies,
   appendBasinMapCards,
   buildComparePageUrl,
   buildMultiSpeciesMapUrl,
@@ -244,7 +246,7 @@ export function createSummary(root, callbacks) {
   bmSelect.setAttribute("aria-label","Filter species");
   bmSelect.hidden=!interactive;
   const syncQuickFilterOptions=(hasBasinMap)=>{
-    const options=[["all","All matches"]];
+    const options=[["all","All matches"],["synonyms","Synonyms / outdated names"]];
     if(hasBasinMap)options.push(["mapped","Mapped on BasinMap"],["single-basin","1 basin (narrow range)"],["invasive","Invasive watch only"]);
     options.push(["threatened","Threatened (VU / EN / CR)"]);
     const sig=options.map(o=>o[0]).join(",");
@@ -279,12 +281,30 @@ export function createSummary(root, callbacks) {
   if(typeof IntersectionObserver==="function"){
     new IntersectionObserver(([entry])=>filterRow.classList.toggle("stuck",!entry.isIntersecting&&entry.boundingClientRect.top<0)).observe(filterSentinel);
   }
+  const effectiveIucnFor=record=>{
+    if(!record)return {code:"",viaBasinMap:false};
+    if(record.iucn_category)return {code:record.iucn_category,viaBasinMap:false};
+    if(basinMapState.enabled&&basinMapState.doc&&record.rank==="species"&&record.col_id){
+      const code=lookupBasinMapSpecies(basinMapState.doc,record.col_id)?.iucn||"";
+      if(code)return {code,viaBasinMap:true};
+    }
+    return {code:"",viaBasinMap:false};
+  };
   const scopedHits=()=> (current.hits||[]).filter(hit=>web?(scope==="review"?hit.uncertain:scope==="visible"?(pinnedKeys||visibleKeys).has(hit.key):true):!callbacks.pageViews||scope==="document"||scope==="review"&&hit.uncertain||scope==="current"&&hit.page===(pinned??pageNumber));
   const packAllowed=hit=>!packFilter||confirmedPackHit(hit,current.records,packIndex,packFilter);
   const basinMapAllowed=hit=>{
     if(basinMapFilter==="all")return true;
+    if(basinMapFilter==="synonyms"){
+      if(hit.uncertain||["common-name","abbreviation","context"].includes(hit.form))return false;
+      if(hit.form==="alternative"||["synonym","historical_superseded","reader_verified_combination"].includes(hit.alias_status))return true;
+      const cleanWritten=String(hit.written||"").replace(/\s+/g," ").trim().toLowerCase();
+      return Boolean(cleanWritten&&hit.ids?.some(id=>{
+        const recName=String(current.records?.[id]?.name||"").replace(/\s+/g," ").trim().toLowerCase();
+        return recName&&recName!==cleanWritten;
+      }));
+    }
     if(basinMapFilter==="threatened"){
-      return !hit.uncertain&&hit.ids?.some(id=>["VU","EN","CR"].includes(current.records[id]?.iucn_category));
+      return !hit.uncertain&&hit.ids?.some(id=>["VU","EN","CR"].includes(effectiveIucnFor(current.records[id]).code));
     }
     return !basinMapState.enabled||!basinMapState.doc||(!hit.uncertain&&hit.ids?.some(id=>matchesBasinMapFilter(basinMapState.doc,current.records[id],basinMapFilter)));
   };
@@ -461,10 +481,11 @@ export function createSummary(root, callbacks) {
           traits.append(wr);
         }
       }
-      if (record.iucn_category) {
-        const category = make("span", "conservation-pill iucn-" + record.iucn_category,
-          interactive?record.iucn_category:record.iucn_category + " · " + (IUCN_LABELS[record.iucn_category] || record.iucn_category));
-        category.title = (IUCN_LABELS[record.iucn_category] || record.iucn_category)+" · IUCN Red List " + record.iucn_version + (record.iucn_match === "synonym" ? " · matched via synonym" : "");
+      const {code:iucnCode,viaBasinMap:iucnViaBm}=effectiveIucnFor(record);
+      if (iucnCode) {
+        const category = make("span", "conservation-pill iucn-" + iucnCode,
+          interactive?iucnCode:iucnCode + " · " + (IUCN_LABELS[iucnCode] || iucnCode));
+        category.title = (IUCN_LABELS[iucnCode] || iucnCode)+" · "+(iucnViaBm?((globalThis.fthI18n?.t?.("IUCN Red List (via BasinMap)"))??"IUCN Red List (via BasinMap)"):"IUCN Red List " + record.iucn_version + (record.iucn_match === "synonym" ? " · matched via synonym" : ""));
         category.setAttribute("aria-label",category.title);traits.append(category);
       }
     }
@@ -559,6 +580,8 @@ export function createSummary(root, callbacks) {
       if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
     }
     const mainHref=links.querySelector(".taxon-primary[href]")?.href||anchors[0]?.href||"";
+    const htmlName=formatHtmlName(record);
+    if(htmlName)copy("Copy HTML",()=>htmlName);
     const bbcode=formatBbcodeLink(record,mainHref);
     if(bbcode)copy("Copy BBCode",()=>bbcode);
     if(citation)copy("Copy citation",()=>citation);
@@ -936,9 +959,14 @@ export function createSummary(root, callbacks) {
     }
     if(web&&["document","visible"].includes(scope)){
       const sorted=entries=>[...entries].sort((a,b)=>webSort==="alpha"?a.record.name.localeCompare(b.record.name):webSort==="frequency"?b.hits.length-a.hits.length||a.record.name.localeCompare(b.record.name):0);
-      for(const [name,entries] of [["Species",displayed.species],["Higher-rank mentions",displayed.higher]]){
+      const spHeading=displayed.species.length===1?"Species":((globalThis.fthI18n?.t?.("summary.species.plural"))||"Species");
+      for(const [name,entries,noI18n] of [[spHeading,displayed.species,displayed.species.length!==1],["Higher-rank mentions",displayed.higher,false]]){
         const list=make("div","page-match-list");for(const entry of sorted(entries))list.append(card(entry));
-        if(list.children.length)fragment.append(section(name,"",list));
+        if(list.children.length){
+          const sec=section(name,"",list);
+          if(noI18n){const h=sec.querySelector("h2");if(h)h.dataset.noI18n="";}
+          fragment.append(sec);
+        }
       }
       if(!allHits.length&&state!=="idle"&&state!=="error")fragment.append(make("p","empty",scope==="visible"?"No matches in this visible section. Scroll to another section.":"No matches on this webpage."));
     } else if (scope==="current"||scope==="document"&&view==="page") {

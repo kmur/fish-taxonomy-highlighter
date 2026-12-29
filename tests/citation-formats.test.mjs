@@ -12,6 +12,7 @@ import {
   describeTaxonGroup,
 } from "../reference-filters.mjs";
 import {
+  formatHtmlName,
   formatBbcodeLink,
   formatBibtexCitation,
   formatRisCitation,
@@ -213,7 +214,7 @@ test("describeTaxonGroup covers all active orders, validates keys against fish.j
   const fish = loadFishJson();
   const activeOrders = new Set(fish.taxa.filter((t) => t.rank === "order" && !(t.flags & 1)).map((t) => t.accepted_name));
   const activeFamilies = new Set(fish.taxa.filter((t) => t.rank === "family" && !(t.flags & 1)).map((t) => t.accepted_name));
-  const { orders, families } = globalThis.fthGroupLabels;
+  const { orders, families, deOrders, deFamilies } = globalThis.fthGroupLabels;
 
   for (const ord of activeOrders) {
     assert.ok(Array.isArray(orders[ord]) && orders[ord].length === 2 && orders[ord][0] && orders[ord][1], `Missing order group label for ${ord}`);
@@ -224,6 +225,12 @@ test("describeTaxonGroup covers all active orders, validates keys against fish.j
   for (const fam of Object.keys(families)) {
     assert.ok(activeFamilies.has(fam), `Unknown family key in FAMILY_GROUP_LABELS: ${fam}`);
     assert.ok(Array.isArray(families[fam]) && families[fam].length === 2 && families[fam][0] && families[fam][1], `Invalid family pair for ${fam}`);
+  }
+  for (const ord of Object.keys(deOrders)) {
+    assert.ok(activeOrders.has(ord), `Unknown German order key: ${ord}`);
+  }
+  for (const fam of Object.keys(deFamilies)) {
+    assert.ok(activeFamilies.has(fam), `Unknown German family key: ${fam}`);
   }
 
   const index = createLookupIndex(fish);
@@ -239,4 +246,73 @@ test("describeTaxonGroup covers all active orders, validates keys against fish.j
   assert.equal(describeTaxonGroup(rec("Esox lucius"), { style: "sentence" }), "Type of pike or pickerel");
   assert.equal(describeTaxonGroup(rec("Elassoma evergladei"), { style: "sentence" }), "Type of pygmy sunfish");
   assert.equal(describeTaxonGroup(rec("Noturus"), { style: "sentence" }), "Type of North American catfish (channel, bullhead, or madtom)");
+});
+
+test("AMAZONAS + DATZ fixes: formatHtmlName, 2024 Corydoras split, L-numbers, German lookup/compounds, long abbreviation window, and locale-aware thermal/group strings", () => {
+  const fish = loadFishJson();
+  const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
+  const vern = JSON.parse(readFileSync(new URL("../data/vernacular.json", import.meta.url), "utf8"));
+  const aliases = JSON.parse(readFileSync(new URL("../data/aquarium-aliases.json", import.meta.url), "utf8"));
+
+  // formatHtmlName
+  assert.equal(formatHtmlName({ rank: "species", accepted_name: "Hypancistrus zebra", authorship: "Isbrücker & Nijssen, 1991" }), "<i>Hypancistrus zebra</i> Isbrücker &amp; Nijssen, 1991");
+  assert.equal(formatHtmlName({ rank: "genus", accepted_name: "Apistogramma" }), "<i>Apistogramma</i>");
+  assert.equal(formatHtmlName({ rank: "family", accepted_name: "Loricariidae" }), "Loricariidae");
+
+  // Quick Lookup: 2024 Corydoras split, DATZ L-numbers, German names (including Hecht -> Esox lucius)
+  const index = createLookupIndex(fish, vern, aliases, waterRanges);
+  assert.equal(index.search("Hoplisoma panda").rows[0].record.accepted_name, "Corydoras panda");
+  assert.equal(index.search("Hoplisoma sterbai").rows[0].record.accepted_name, "Corydoras sterbai");
+  assert.equal(index.search("Osteogaster aenea").rows[0].record.accepted_name, "Corydoras aeneus");
+  assert.equal(index.search("L046").rows[0].record.accepted_name, "Hypancistrus zebra");
+  assert.equal(index.search("L 46").rows[0].record.accepted_name, "Hypancistrus zebra");
+  assert.equal(index.search("l-134").rows[0].record.accepted_name, "Peckoltia compta");
+  assert.equal(index.search("Hecht").rows[0].record.accepted_name, "Esox lucius");
+  assert.equal(index.search("Zebraharnischwels").rows[0].record.accepted_name, "Hypancistrus zebra");
+  assert.equal(index.search("Schmetterlingsbuntbarsch").rows[0].record.accepted_name, "Mikrogeophagus ramirezi");
+
+  // Expanded flagship aquarium water ranges
+  for (const sp of ["Hypancistrus zebra", "Pterophyllum altum", "Sewellia lineolata", "Betta macrostoma"]) {
+    const rec = index.search(sp).rows[0].record;
+    assert.ok(rec.water_range, `Missing water_range for ${sp}`);
+    assert.match(formatWaterRange(rec.water_range), /°C.*pH/);
+  }
+
+  // Webpage/manuscript matcher: L 46 does NOT match Autobahn L 46; German compounds match; 20-genus abbreviation window holds
+  const matcher = createMatcher(fish, { vernaculars: vern, aquariumAliases: aliases, waterRanges });
+  const roadScan = matcher.scanBlocks(["Autobahn L 46 bei Köln"], { matchCommonNames: true });
+  assert.equal(roadScan.results[0].length, 0);
+
+  const deScan = matcher.scanBlocks(["Apistogramma-Arten und Corydoras-Gruppe, keine bass-heavy oder Niger-Delta Begriffe, plus Hoplisoma panda."]);
+  const matchedWritten = deScan.results[0].map((h) => h.written);
+  assert.deepEqual(matchedWritten, ["Apistogramma", "Corydoras", "Hoplisoma panda"]);
+
+  // 20 unrelated genera before abbreviated H. zebra (tests expanded pageGenera > 12 window)
+  const twentyGenera = [
+    "Hypancistrus zebra",
+    "Apistogramma", "Betta", "Corydoras", "Danio", "Esox", "Fundulus", "Gadus", "Astyanax",
+    "Ictalurus", "Labeo", "Micropterus", "Nothobranchius", "Oncorhynchus", "Perca", "Rasbora",
+    "Salmo", "Tanichthys", "Xiphophorus", "Aphyosemion", "Rivulus",
+  ].join(". ");
+  const longScan = matcher.scanBlocks([twentyGenera, "Photo caption: H. zebra (L046)"], { sequence: true });
+  const secondHit = longScan.results[1].find((h) => h.written === "H. zebra");
+  assert.ok(secondHit, "Expected H. zebra to resolve after 20 intervening genera");
+  assert.equal(longScan.records[secondHit.ids[0]].accepted_name, "Hypancistrus zebra");
+
+  // German & non-en locale formatting for water ranges & group descriptions (zero Denglisch)
+  const prevI18n = globalThis.fthI18n;
+  const deJson = JSON.parse(readFileSync(new URL("../src/i18n/locales/de.json", import.meta.url), "utf8"));
+  try {
+    globalThis.fthI18n = { locale: "de", t: (k) => deJson[k] || k };
+    assert.equal(formatWaterRange({ t: [21, 24], ph: [6, 7], s: "w" }), "21–24 °C · pH 6,0–7,0");
+    assert.equal(formatWaterRange({ p: 20.5, sp: [8, 15], u: 31, s: "o" }), "Opt. 20,5 °C · Laich 8–15 °C · Limit 31 °C");
+    assert.equal(describeTaxonGroup(index.search("Callichthys").rows[0].record, { style: "sentence" }), "Panzerwels");
+    assert.equal(describeTaxonGroup(index.search("Hypancistrus zebra").rows[0].record, { style: "short" }), "Harnischwels");
+    assert.equal(describeTaxonGroup(index.search("Benitochromis").rows[0].record, { style: "sentence" }), "Buntbarsch");
+
+    globalThis.fthI18n = { locale: "es", t: (k) => k };
+    assert.equal(describeTaxonGroup(index.search("Callichthys").rows[0].record, { style: "sentence" }), "");
+  } finally {
+    globalThis.fthI18n = prevI18n;
+  }
 });
