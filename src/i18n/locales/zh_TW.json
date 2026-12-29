@@ -1176,5 +1176,8 @@
   "Review candidates excluded": "不含待查核候選項",
   "Remote pack byte count does not match.": "遠程資料包字節數不匹配。",
   "Possible: {name}": "可能：{name}",
-  "Close match panel": "關閉匹配面板"
+  "Close match panel": "關閉匹配面板",
+  "Water temperature units": "水溫單位",
+  "Celsius first (°C)": "攝氏度優先 (°C)",
+  "Fahrenheit first (°F)": "華氏度優先 (°F)"
 }

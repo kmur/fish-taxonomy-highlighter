@@ -34,10 +34,11 @@ $("version").textContent="Version "+chrome.runtime.getManifest().version;
 function sync(settings){
  $("settings-toolbar-mode").value=normalizeToolbarMode(settings[TOOLBAR_MODE]);
  if($("settings-theme"))$("settings-theme").value=["system","light","dark"].includes(settings.uiTheme)?settings.uiTheme:"system";
+ if($("settings-temp-unit"))$("settings-temp-unit").value=settings.tempUnit==="f"?"f":"c";
  const m=normalizeMatching(settings.matchingSettings);
  $("settings-quotes").checked=m.quotes;$("settings-context").checked=m.context;if($("settings-common-names"))$("settings-common-names").checked=m.commonNames;$("settings-lookup").checked=settings[LOOKUP_SETTING]!==false;
 }
-const keys=["matchingSettings",LOOKUP_SETTING,TOOLBAR_MODE,"uiTheme",BASINMAP_ENABLED_KEY,BASINMAP_SYNC_KEY,BASINMAP_TARGET_KEY,BASINMAP_CACHE_KEY];
+const keys=["matchingSettings",LOOKUP_SETTING,TOOLBAR_MODE,"uiTheme","tempUnit",BASINMAP_ENABLED_KEY,BASINMAP_SYNC_KEY,BASINMAP_TARGET_KEY,BASINMAP_CACHE_KEY];
 chrome.storage.local.get(keys).then(async settings=>{sync(settings);await syncBasinMapUi(settings);});
 chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&keys.some(k=>changes[k]))chrome.storage.local.get(keys).then(async settings=>{sync(settings);await syncBasinMapUi(settings);});});
 async function syncBasinMapUi(settings){
@@ -103,6 +104,7 @@ for(const [id,key] of [["settings-quotes","quotes"],["settings-context","context
 });
 $("settings-toolbar-mode").addEventListener("change",()=>chrome.storage.local.set({[TOOLBAR_MODE]:$("settings-toolbar-mode").value}));
 $("settings-theme")?.addEventListener("change",()=>chrome.storage.local.set({uiTheme:$("settings-theme").value}));
+$("settings-temp-unit")?.addEventListener("change",()=>chrome.storage.local.set({tempUnit:$("settings-temp-unit").value==="f"?"f":"c"}));
 $("settings-lookup").addEventListener("change",()=>chrome.storage.local.set({[LOOKUP_SETTING]:$("settings-lookup").checked}));
 const help=await fetchLocal("src/i18n/help-sections.json").then(r=>r.json());
 for(const s of help){

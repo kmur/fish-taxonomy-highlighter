@@ -98,6 +98,8 @@ class Joiner:
         if row.get("phylum") and normalized(row["phylum"]) != "chordata":
             return False
         lineage = self.lineage[i]
+        if not alias and rank == "species" and lineage.get("family") and row.get("family"):
+            return lineage["family"] == normalized(row["family"])
         checks = [r for r in ("order", "family") if r != rank and lineage.get(r) and row.get(r)]
         if any(lineage[r] != normalized(row[r]) for r in checks):
             return False

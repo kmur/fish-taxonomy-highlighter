@@ -20,6 +20,13 @@ class JoinTests(unittest.TestCase):
         self.assertIsNone(j.match({**row,"scientificname":"Oldgenus conflict"},"species"))
         self.assertIsNone(j.match({**row,"family":"Poeciliidae"},"species"))
         self.assertIsNone(j.match({**row,"family":""},"species"))
+    def test_exact_species_survives_order_reclassification_when_family_matches(self):
+        j=Joiner(fixture())
+        exact_row={"scientificname":"Nothobranchius attenboroughi","family":"Nothobranchiidae","order":"Perciformes","phylum":"Chordata"}
+        self.assertEqual(j.match(exact_row,"species"),(3,"exact"))
+        self.assertIsNone(j.match({**exact_row,"family":"Poeciliidae"},"species"))
+        syn_row={"scientificname":"Oldgenus attenboroughi","family":"Nothobranchiidae","order":"Perciformes","phylum":"Chordata"}
+        self.assertIsNone(j.match(syn_row,"species"))
     def test_source_id_collision_and_compact_output(self):
         j=Joiner(fixture())
         j.apply_candidates("inat",{3:{(1,(7,))},4:{(1,(7,))}},("inat_taxon_id",),"inat_match")

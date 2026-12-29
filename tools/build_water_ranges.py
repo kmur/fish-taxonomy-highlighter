@@ -81,6 +81,38 @@ CURATED_WATER_RANGES = [
     ("Parosphromenus deissneri", 24, 27, 4.5, 6.0),
     ("Carinotetraodon travancoricus", 24, 28, 6.5, 7.5),
     ("Petitella bleheri", 24, 28, 5.5, 7.0),
+    # Flagship marine reef species (Wikipedia CC BY-SA 4.0)
+    ("Gramma loreto", 22, 26, 8.1, 8.4),
+    ("Pterapogon kauderni", 24, 27, 8.1, 8.4),
+    ("Sphaeramia nematoptera", 23, 27, 8.1, 8.4),
+    ("Amphiprion ocellaris", 24, 27, 8.0, 8.4),
+    ("Amphiprion percula", 24, 27, 8.0, 8.4),
+    ("Amphiprion biaculeatus", 24, 27, 8.0, 8.4),
+    ("Synchiropus splendidus", 24, 26, 8.1, 8.4),
+    ("Zebrasoma flavescens", 24, 26, 8.1, 8.4),
+    ("Paracanthurus hepatus", 24, 26, 8.1, 8.4),
+    ("Centropyge loriculus", 22, 26, 8.1, 8.4),
+    ("Centropyge bispinosa", 22, 26, 8.1, 8.4),
+    ("Nemateleotris magnifica", 22, 26, 8.1, 8.4),
+    ("Nemateleotris decora", 22, 26, 8.1, 8.4),
+    ("Pterois volitans", 22, 26, 8.1, 8.4),
+    ("Labroides dimidiatus", 22, 26, 8.1, 8.4),
+    ("Ecsenius bicolor", 22, 26, 8.1, 8.4),
+    ("Cryptocentrus cinctus", 22, 26, 8.1, 8.4),
+    ("Pseudocheilinus hexataenia", 22, 26, 8.1, 8.4),
+    ("Chromis viridis", 24, 27, 8.1, 8.4),
+    ("Chelmon rostratus", 24, 28, 8.1, 8.4),
+    # TFH freshwater staples
+    ("Danio margaritatus", 22, 24, 6.5, 7.5),
+    ("Melanotaenia boesemani", 27, 30, 7.0, 8.0),
+    ("Labidochromis caeruleus", 23, 26, 7.8, 8.6),
+    ("Andinoacara pulcher", 22, 26, 6.5, 7.5),
+    ("Kryptopterus vitreolus", 22, 26, 6.5, 7.5),
+    ("Erpetoichthys calabaricus", 22, 28, 6.5, 7.5),
+    ("Rocio octofasciata", 22, 28, 6.5, 7.5),
+    ("Apteronotus albifrons", 23, 28, 6.0, 7.5),
+    ("Boraras brigittae", 25, 28, 5.5, 7.0),
+    ("Dichotomyctere ocellatus", 24, 28, 7.5, 8.5),
 ]
 
 
@@ -203,7 +235,7 @@ def load_ornl_bytes(ornl_xlsx_arg=None):
     return data
 
 
-def build_water_ranges(html_list, ornl_bytes, out_path):
+def build_water_ranges(html_list, ornl_bytes, out_path, offline_merge=False):
     fish = json.loads((ROOT / "data/fish.json").read_text(encoding="utf-8"))
     taxa = fish["taxa"]
 
@@ -235,6 +267,16 @@ def build_water_ranges(html_list, ornl_bytes, out_path):
             cur[2], cur[3] = ph_pair
         if any(v is not None for v in cur):
             wiki_ranges[tid] = cur
+
+    if offline_merge and Path(out_path).exists():
+        existing = json.loads(Path(out_path).read_text(encoding="utf-8"))
+        for raw_tid, entry in existing.get("ranges", {}).items():
+            if not isinstance(entry, dict) or entry.get("s") not in ("w", "wo"):
+                continue
+            tid = int(raw_tid)
+            t_pair = tuple(entry["t"][:2]) if isinstance(entry.get("t"), list) and len(entry["t"]) >= 2 else None
+            ph_pair = tuple(entry["ph"][:2]) if isinstance(entry.get("ph"), list) and len(entry["ph"]) >= 2 else None
+            merge_wiki(tid, t_pair, ph_pair, overwrite=False)
 
     for html in html_list:
         parser = WikiTableParser()
@@ -407,10 +449,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "data/water-ranges.json"))
     parser.add_argument("--ornl-xlsx", default=None)
+    parser.add_argument("--offline-merge", action="store_true", help="Reuse cached Wikipedia ranges from existing --out file instead of fetching Wikipedia.")
     args = parser.parse_args()
-    html_list = [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
+    html_list = [] if args.offline_merge else [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
     ornl_bytes = load_ornl_bytes(args.ornl_xlsx)
-    stats = build_water_ranges(html_list, ornl_bytes, args.out)
+    stats = build_water_ranges(html_list, ornl_bytes, args.out, offline_merge=args.offline_merge)
     print(json.dumps(stats, indent=2))
 
 

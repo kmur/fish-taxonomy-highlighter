@@ -308,6 +308,10 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
               if(Math.abs(word.length-candidate.length)>cap||(word.length>=8&&word[0]!==candidate[0]))continue;
               const distance=spellingDistance(word,candidate,cap);
               if(!distance||distance>cap)continue;
+              if(word.endsWith("fish")&&candidate.endsWith("fish")&&word.length>4&&candidate.length>4){
+                const stemA=word.slice(0,-4),stemCap=stemA.length<=5?1:fuzzyLimit(stemA);
+                if(distance>stemCap)continue;
+              }
               for(const i of words.get(candidate)){
                 const entry=entries[i];
                 if(parts.length===2&&!variantsOf(entry).some(key=>{const t=tokenized(key);return t.length===2&&t[target]===candidate&&t[1-target].startsWith(parts[1-target]);}))continue;

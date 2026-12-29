@@ -141,8 +141,17 @@ export function createSummary(root, callbacks) {
       basinMapState = bm;
       if (current.hits?.length) render(current, currentFocus);
     }).catch(() => {});
+    void globalThis.chrome.storage.local.get("tempUnit").then(res => {
+      globalThis.fthTempUnit = res?.tempUnit === "f" ? "f" : "c";
+      if (current.hits?.length) render(current, currentFocus);
+    }).catch(() => {});
     globalThis.chrome.storage.onChanged?.addListener((changes, area) => {
-      if (area === "local" && (changes[BASINMAP_ENABLED_KEY] || changes[BASINMAP_TARGET_KEY] || changes[BASINMAP_CACHE_KEY])) {
+      if (area !== "local") return;
+      if (changes.tempUnit) {
+        globalThis.fthTempUnit = changes.tempUnit.newValue === "f" ? "f" : "c";
+        if (current.hits?.length) render(current, currentFocus);
+      }
+      if (changes[BASINMAP_ENABLED_KEY] || changes[BASINMAP_TARGET_KEY] || changes[BASINMAP_CACHE_KEY]) {
         void loadBasinMapState(globalThis.chrome).then(bm => {
           basinMapState = bm;
           if (current.hits?.length) render(current, currentFocus);

@@ -273,3 +273,32 @@ test("opt-in common-name highlighting is off by default and matches unambiguous 
   );
   assert.ok(cm.size > 4000);
 });
+
+test("TFH editorial fixes: US freshwater & reef aliases, collision guards, scraped junk cleanup, and -fish fuzzy guard", () => {
+  assert.equal(names("ropefish")[0], "Erpetoichthys calabaricus");
+  assert.ok(!names("ropefish").slice(0, 3).includes("Oryzias woworae"));
+  assert.equal(names("firefish")[0], "Nemateleotris magnifica");
+  assert.equal(names("firefish goby")[0], "Nemateleotris magnifica");
+  assert.equal(names("mandarin dragonet")[0], "Synchiropus splendidus");
+  const mandarinFishTop = names("mandarin fish").slice(0, 5);
+  assert.ok(mandarinFishTop.includes("Synchiropus splendidus"));
+  assert.ok(mandarinFishTop.includes("Siniperca chuatsi"));
+  assert.equal(names("banggai cardinalfish")[0], "Pterapogon kauderni");
+  assert.equal(names("galaxy rasbora")[0], "Danio margaritatus");
+  assert.equal(names("yellow lab")[0], "Labidochromis caeruleus");
+  assert.equal(names("electric blue acara")[0], "Andinoacara pulcher");
+  assert.equal(names("marine betta")[0], "Calloplesiops altivelis");
+
+  // Scraped Wikipedia junk/typos stay excluded from aquarium-aliases.json
+  for (const [, label] of aquarium.names) {
+    assert.ok(!/[()]/.test(label), `Unexpected parenthesis in aquarium alias: ${label}`);
+    assert.ok(!/\bcichild\b/i.test(label) && !/\bichlid\b/i.test(label.replace(/cichlid/gi, "")), `Typo in alias: ${label}`);
+    assert.notEqual(label.toLowerCase(), "dogfish prientalis");
+    assert.notEqual(label.toLowerCase(), "esp. us)");
+  }
+
+  // Fuzzy compound guard: made-up -fish compound must not hijack ricefish/pipefish, while goldfsh still matches
+  const zopeMatches = names("zopefish");
+  assert.ok(!zopeMatches.some((n) => /Oryzias|ricefish/i.test(n)), `zopefish should not fuzzy-match Oryzias: ${zopeMatches.join(", ")}`);
+  assert.ok(names("goldfsh").includes("Carassius auratus"));
+});

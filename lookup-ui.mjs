@@ -756,6 +756,10 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(changes[LOOKUP_SETTING]&&!alwaysOn){storageRevision++;void enable(changes[LOOKUP_SETTING].newValue!==false);}
     if(changes.taxonFilter)void refreshContext();
     if(changes[BOOKMARKS_KEY]&&savedToggle)void refreshBookmarks();
+    if(changes.tempUnit){
+      globalThis.fthTempUnit=changes.tempUnit.newValue==="f"?"f":"c";
+      if(results.length)render({rows:[...results],total:results.length,offset:0,limited:!more.hidden},false);
+    }
     if((changes[BASINMAP_ENABLED_KEY]||changes[BASINMAP_TARGET_KEY]||changes[BASINMAP_CACHE_KEY])&&bmApi){
       void loadBasinMapState(bmApi).then(bm=>{
         basinMapState=bm;

@@ -332,11 +332,13 @@
       if (v === "light" || v === "dark") host.dataset.theme = v;
       else delete host.dataset.theme;
     };
+    const applyTempUnit = v => { globalThis.fthTempUnit = v === "f" ? "f" : "c"; };
     try {
       const storage = globalThis.chrome?.storage;
       if (storage?.local) {
-        void storage.local.get(["uiTheme", "fthBookmarks"]).then(res => {
+        void storage.local.get(["uiTheme", "tempUnit", "fthBookmarks"]).then(res => {
           applyTheme(res?.uiTheme);
+          applyTempUnit(res?.tempUnit);
           if (res?.fthBookmarks && typeof res.fthBookmarks === "object" && !Array.isArray(res.fthBookmarks)) {
             bookmarksMap = {...res.fthBookmarks};
           }
@@ -344,6 +346,7 @@
         storage.onChanged?.addListener((changes, area) => {
           if (area !== "local") return;
           if (changes.uiTheme) applyTheme(changes.uiTheme.newValue);
+          if (changes.tempUnit) applyTempUnit(changes.tempUnit.newValue);
           if (changes.fthBookmarks) {
             const nv = changes.fthBookmarks.newValue;
             bookmarksMap = nv && typeof nv === "object" && !Array.isArray(nv) ? {...nv} : {};

@@ -1168,3 +1168,6 @@ water.pref	Ópt.	Opt.	Opt.	Ót.	适宜	Опт.
 water.spawn	Desove	Frai	Laich	Desova	繁殖	Нерест
 water.limit	Límite	Limite	Limit	Limite	上限	Предел
 water.upper	Límite sup.	Limite sup.	Obergrenze	Limite sup.	上限	Верхний предел
+Water temperature units	Unidades de temperatura del agua	Unités de température de l'eau	Wassertemperatur-Einheiten	Unidades de temperatura da água	水温单位	Единицы температуры воды
+Celsius first (°C)	Celsius primero (°C)	Celsius d'abord (°C)	Celsius zuerst (°C)	Celsius primeiro (°C)	摄氏度优先 (°C)	Сначала Цельсий (°C)
+Fahrenheit first (°F)	Fahrenheit primero (°F)	Fahrenheit d'abord (°F)	Fahrenheit zuerst (°F)	Fahrenheit primeiro (°F)	华氏度优先 (°F)	Сначала Фаренгейт (°F)

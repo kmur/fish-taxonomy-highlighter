@@ -128,6 +128,45 @@ CURATED_ALIASES = [
     ("Cobitidae", "family", "Loach"),
     ("Tetraodontidae", "family", "Pufferfish"),
     ("Syngnathidae", "family", "Seahorse"),
+    # US TFH freshwater staples
+    ("Erpetoichthys calabaricus", "species", "Ropefish"),
+    ("Erpetoichthys calabaricus", "species", "Reedfish"),
+    ("Danio margaritatus", "species", "Galaxy rasbora"),
+    ("Danio margaritatus", "species", "Celestial pearl danio"),
+    ("Labidochromis caeruleus", "species", "Yellow lab"),
+    ("Labidochromis caeruleus", "species", "Electric yellow cichlid"),
+    ("Andinoacara pulcher", "species", "Electric blue acara"),
+    ("Andinoacara pulcher", "species", "Blue acara"),
+    ("Kryptopterus vitreolus", "species", "Glass catfish"),
+    ("Melanotaenia boesemani", "species", "Boesemani rainbowfish"),
+    ("Melanotaenia boesemani", "species", "Boeseman's rainbowfish"),
+    ("Boraras brigittae", "species", "Chili rasbora"),
+    ("Hyphessobrycon amandae", "species", "Ember tetra"),
+    ("Rocio octofasciata", "species", "Jack Dempsey"),
+    ("Apteronotus albifrons", "species", "Black ghost knifefish"),
+    ("Dichotomyctere ocellatus", "species", "Figure 8 puffer"),
+    # US TFH marine / reef staples
+    ("Nemateleotris magnifica", "species", "Firefish"),
+    ("Nemateleotris magnifica", "species", "Firefish goby"),
+    ("Nemateleotris decora", "species", "Purple firefish"),
+    ("Synchiropus splendidus", "species", "Mandarin dragonet"),
+    ("Synchiropus splendidus", "species", "Mandarinfish"),
+    ("Synchiropus splendidus", "species", "Mandarin fish"),
+    ("Synchiropus splendidus", "species", "Mandarin goby"),
+    ("Pterapogon kauderni", "species", "Banggai cardinalfish"),
+    ("Sphaeramia nematoptera", "species", "Pajama cardinalfish"),
+    ("Gramma loreto", "species", "Royal gramma"),
+    ("Amphiprion biaculeatus", "species", "Maroon clownfish"),
+    ("Centropyge loriculus", "species", "Flame angelfish"),
+    ("Centropyge bispinosa", "species", "Coral beauty"),
+    ("Paracanthurus hepatus", "species", "Hippo tang"),
+    ("Paracanthurus hepatus", "species", "Blue tang"),
+    ("Pseudocheilinus hexataenia", "species", "Six line wrasse"),
+    ("Chromis viridis", "species", "Blue-green chromis"),
+    ("Chelmon rostratus", "species", "Copperband butterflyfish"),
+    ("Pterois volitans", "species", "Lionfish"),
+    ("Pterois volitans", "species", "Red lionfish"),
+    ("Calloplesiops altivelis", "species", "Marine betta"),
 ]
 
 # Everyday hobbyist & killifish vernaculars for French (fr), German (de),
@@ -398,6 +437,25 @@ class WikiTableParser(HTMLParser):
             self._italic_buf.append(data)
 
 
+GENERIC_SINGLE_WORD_BLOCKLIST = {"regal", "aurora", "corydoras", "ocellaris"}
+
+
+def sanitize_scraped_label(label):
+    """Drop broken Wikipedia fragments/typos and normalize common misspellings."""
+    text = " ".join(str(label or "").split()).strip()
+    if not text or "(" in text or ")" in text:
+        return None
+    low = text.casefold()
+    if low == "dogfish prientalis" or low in GENERIC_SINGLE_WORD_BLOCKLIST:
+        return None
+    text = re.sub(r"\bCichild\b", "Cichlid", text)
+    text = re.sub(r"\bcichild\b", "cichlid", text, flags=re.I)
+    text = re.sub(r"\bichlid\b", "cichlid", text, flags=re.I)
+    if low == "marine beta":
+        text = "Marine betta"
+    return text
+
+
 def split_common_names(raw_text):
     out = []
     # Split lines first, then commas/semicolons/slashes when clearly listing alternatives.
@@ -422,7 +480,9 @@ def split_common_names(raw_text):
                 continue
             if re.search(r"\b(cm|mm|inch|gallon|litre|liter|pH|°[CF])\b", item, re.I):
                 continue
-            out.append(item)
+            cleaned = sanitize_scraped_label(item)
+            if cleaned:
+                out.append(cleaned)
     return out
 
 
@@ -512,7 +572,9 @@ def build_aquarium_aliases(html_list, out_path, offline_merge=False):
                 continue
             tid, label, prio = int(row[0]), str(row[1]), int(row[2])
             if prio == 1 and len(row) == 3 and 0 <= tid < len(taxa):
-                merged[(tid, norm(label), "")] = [tid, label, 1]
+                cleaned = sanitize_scraped_label(label)
+                if cleaned:
+                    merged[(tid, norm(cleaned), "")] = [tid, cleaned, 1]
 
     for html in html_list:
         parser = WikiTableParser()

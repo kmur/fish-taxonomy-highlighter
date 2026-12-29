@@ -316,3 +316,46 @@ test("AMAZONAS + DATZ fixes: formatHtmlName, 2024 Corydoras split, L-numbers, Ge
     globalThis.fthI18n = prevI18n;
   }
 });
+
+test("TFH marine & freshwater updates: reef family labels, Fahrenheit-first formatting, and reef water ranges", () => {
+  const fish = loadFishJson();
+  const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
+  const index = createLookupIndex(fish, null, null, waterRanges);
+  const rec = (q) => index.search(q).rows[0].record;
+
+  // Missing reef & aquarium family group labels
+  assert.equal(describeTaxonGroup(rec("Gramma loreto"), { style: "short" }), "Basslet (fairy basslet)");
+  assert.equal(describeTaxonGroup(rec("Gramma loreto"), { style: "sentence" }), "Type of basslet (fairy basslet)");
+  assert.equal(describeTaxonGroup(rec("Gasteropelecus sternicla"), { style: "short" }), "Freshwater hatchetfish");
+  assert.equal(describeTaxonGroup(rec("Toxotes jaculatrix"), { style: "short" }), "Archerfish");
+  assert.equal(describeTaxonGroup(rec("Zanclus cornutus"), { style: "short" }), "Moorish idol");
+
+  const prevI18n = globalThis.fthI18n;
+  const prevTemp = globalThis.fthTempUnit;
+  const deJson = JSON.parse(readFileSync(new URL("../src/i18n/locales/de.json", import.meta.url), "utf8"));
+  try {
+    globalThis.fthI18n = { locale: "de", t: (k) => deJson[k] || k };
+    assert.equal(describeTaxonGroup(rec("Gramma loreto"), { style: "short" }), "Feenbarsch");
+
+    globalThis.fthI18n = { locale: "en", t: (k) => k };
+    globalThis.fthTempUnit = "f";
+    assert.equal(formatWaterRange([21, 24, 6, 7]), "70–75 °F (21–24 °C) · pH 6.0–7.0");
+    assert.equal(formatWaterRange({ p: 20.5, sp: [8, 15], u: 31, s: "o" }), "Pref 69 °F (20.5 °C) · Spawn 46–59 °F (8–15 °C) · Limit 88 °F (31 °C)");
+  } finally {
+    globalThis.fthI18n = prevI18n;
+    globalThis.fthTempUnit = prevTemp;
+  }
+
+  for (const sp of [
+    "Gramma loreto",
+    "Pterapogon kauderni",
+    "Amphiprion ocellaris",
+    "Synchiropus splendidus",
+    "Danio margaritatus",
+    "Labidochromis caeruleus",
+  ]) {
+    const r = rec(sp);
+    assert.ok(r.water_range, `Missing water_range for ${sp}`);
+    assert.match(formatWaterRange(r.water_range), /°C.*pH/);
+  }
+});
