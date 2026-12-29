@@ -154,11 +154,26 @@ function buildTaxonExternalLinks(taxon) {
     const rawLocale = String(globalThis.fthI18n?.locale || "en");
     const uiLang = rawLocale.split("_")[0].toLowerCase();
     const wikiLang = ["en", "es", "fr", "de", "pt", "zh", "ru"].includes(uiLang) ? uiLang : "en";
+    const buildEcofUrl = () => {
+      const parts = name.split(/\s+/).filter(Boolean);
+      const genus = parts[0] || "";
+      if (rank === "species" && parts.length >= 2) {
+        return "https://researcharchive.calacademy.org/research/ichthyology/catalog/fishcatget.asp?tbl=species&genus="
+          + encode(genus) + "&species=" + encode(parts[1]);
+      }
+      return "https://researcharchive.calacademy.org/research/ichthyology/catalog/fishcatget.asp?tbl=species&genus="
+        + encode(genus);
+    };
     const links = [
       {
         label: "BHL",
         url: "https://www.biodiversitylibrary.org/name/" + encode(name.replace(/\s+/g, "_")),
         sourceKey: "bhl",
+      },
+      {
+        label: "ECoF",
+        url: buildEcofUrl(),
+        sourceKey: "ecof",
       },
       {
         label: "Wikipedia",
@@ -346,6 +361,7 @@ function buildTaxonExternalLinks(taxon) {
   const FAMILY_GROUP_LABELS = {
     Abyssocottidae: ["deepwater Lake Baikal sculpin", "Deepwater sculpins"],
     Acanthuridae: ["surgeonfish or tang", "Surgeonfishes & tangs"],
+    Acheilognathidae: ["bitterling", "Bitterlings"],
     Acestrorhamphidae: ["tetra or characin", "Tetras & characins"],
     Acestrorhynchidae: ["freshwater barracuda (characin)", "Freshwater barracudas"],
     Achiridae: ["American sole (flatfish)", "American soles"],
@@ -454,6 +470,7 @@ function buildTaxonExternalLinks(taxon) {
     Cyprinidae: ["carp, minnow, or barb", "Carps, minnows & barbs"],
     Cyprinodontidae: ["pupfish", "Pupfishes"],
     Dactylopteridae: ["flying gurnard", "Flying gurnards"],
+    Danionidae: ["danio or rasbora", "Danios & rasboras"],
     Dactyloscopidae: ["sand stargazer", "Sand stargazers"],
     Dasyatidae: ["whiptail stingray", "Whiptail stingrays"],
     Datnioididae: ["tigerfish (datnoid)", "Tigerfishes (datnoids)"],
@@ -535,6 +552,7 @@ function buildTaxonExternalLinks(taxon) {
     Lepidosirenidae: ["South American lungfish", "South American lungfishes"],
     Lepisosteidae: ["gar", "Gars"],
     Lethrinidae: ["emperor (bream)", "Emperors"],
+    Leuciscidae: ["minnow, dace, or chub", "Minnows, daces & chubs"],
     Linophrynidae: ["leftvent anglerfish (sea devil)", "Leftvent anglerfishes"],
     Liparidae: ["snailfish", "Snailfishes"],
     Lophiidae: ["goosefish or monkfish", "Goosefishes & monkfishes"],
@@ -697,6 +715,7 @@ function buildTaxonExternalLinks(taxon) {
     Urotrygonidae: ["American round stingray", "Round stingrays"],
     Vaillantellidae: ["longfin loach", "Longfin loaches"],
     Valenciidae: ["Mediterranean Valencia killifish", "Valencia killifishes"],
+    Xenocyprididae: ["East Asian minnow or carp", "East Asian minnows & carps"],
     Xiphiidae: ["swordfish", "Swordfishes"],
     Zanclidae: ["Moorish idol", "Moorish idols"],
     Zenarchopteridae: ["viviparous halfbeak", "Viviparous halfbeaks"],
@@ -732,6 +751,7 @@ function buildTaxonExternalLinks(taxon) {
   const DE_FAMILY_GROUP_LABELS = {
     Acanthuridae: ["Doktorfisch", "Doktorfische"],
     Acestrorhamphidae: ["Salmler", "Salmler"],
+    Acheilognathidae: ["Bitterling", "Bitterlinge"],
     Acipenseridae: ["Stör", "Störe"],
     Alestidae: ["Afrikanischer Salmler", "Afrikanische Salmler"],
     Anabantidae: ["Buschfisch / Kletterfisch", "Buschfische"],
@@ -757,6 +777,7 @@ function buildTaxonExternalLinks(taxon) {
     Cottidae: ["Groppe", "Groppen"],
     Cyprinidae: ["Karpfenfisch", "Karpfenfische"],
     Cyprinodontidae: ["Wüstenkärpfling", "Wüstenkärpflinge"],
+    Danionidae: ["Bärbling / Danio", "Bärblinge & Danios"],
     Doradidae: ["Dornwels", "Dornwelse"],
     Elassomatidae: ["Zwergschwarzbarsch", "Zwergschwarzbarsche"],
     Esocidae: ["Hecht", "Hechte"],
@@ -772,6 +793,7 @@ function buildTaxonExternalLinks(taxon) {
     Labridae: ["Lippfisch", "Lippfische"],
     Lebiasinidae: ["Schlanksalmler / Ziersalmler", "Schlanksalmler"],
     Lepisosteidae: ["Knochenhecht", "Knochenhechte"],
+    Leuciscidae: ["Weißfisch / Elritze", "Weißfische & Elritzen"],
     Loricariidae: ["Harnischwels", "Harnischwelse"],
     Melanotaeniidae: ["Regenbogenfisch", "Regenbogenfische"],
     Microdesmidae: ["Pfeilgrundel / Schwertgrundel", "Pfeilgrundeln"],
@@ -802,6 +824,7 @@ function buildTaxonExternalLinks(taxon) {
     Tetraodontidae: ["Kugelfisch", "Kugelfische"],
     Tincidae: ["Schleie", "Schleien"],
     Toxotidae: ["Schützenfisch", "Schützenfische"],
+    Xenocyprididae: ["Ostasiatischer Karpfenfisch", "Ostasiatische Karpfenfische"],
     Zanclidae: ["Halfterfisch", "Halfterfische"],
   };
 

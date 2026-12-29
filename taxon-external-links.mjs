@@ -14,6 +14,7 @@ const SOURCE_TOOLTIPS = Object.freeze({
   basinmap: "BasinMap — river-basin distribution map",
   bhl: "Biodiversity Heritage Library — historical scientific papers",
   "bhl-synonym": "Biodiversity Heritage Library — historical scientific papers",
+  ecof: "Eschmeyer's Catalog of Fishes — primary taxonomic authority & literature",
   wikipedia: "Wikipedia — encyclopedia overview",
 });
 
@@ -38,7 +39,11 @@ export function renderLiteratureLinks(container, taxon, mentions) {
     anchor.target = "_blank";
     anchor.rel = "noopener noreferrer";
     const subject = synonym || accepted?.accepted_name || accepted?.name || "";
-    const site = sourceKey === "wikipedia" ? "Wikipedia" : "Biodiversity Heritage Library";
+    const site = sourceKey === "wikipedia"
+      ? "Wikipedia"
+      : sourceKey === "ecof"
+        ? "Eschmeyer's Catalog of Fishes"
+        : "Biodiversity Heritage Library";
     anchor.setAttribute("aria-label", "Search " + subject + " on " + site);
     container.append(anchor);
   }

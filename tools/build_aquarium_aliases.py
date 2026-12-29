@@ -207,6 +207,8 @@ CURATED_ALIASES = [
     ("Squalus acanthias", "species", "Dogfish shark"),
     ("Gasterosteus aculeatus", "species", "Stickleback"),
     ("Gasterosteus aculeatus", "species", "Three-spined stickleback"),
+    ("Perciformes", "order", "Scorpaeniformes"),
+    ("Syngnathiformes", "order", "Gasterosteiformes"),
 ]
 
 # Everyday hobbyist & killifish vernaculars for French (fr), German (de),

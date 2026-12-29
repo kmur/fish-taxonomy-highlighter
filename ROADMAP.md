@@ -265,6 +265,7 @@ without uninstalling the pack. Future packs use the same mechanism.
 
 - **Opt-in in-page multi-word common-name highlighting:** Add an off-by-default toggle under **Controls → Matching options** restricted strictly to unambiguous multi-word common names (e.g., *neon tetra*, *german blue ram*, *red-tailed shark*), styled with a subtle distinct common-name underline/pill so 1-word hobby names (`oscar`, `molly`, `ram`, `bass`) never create webpage false positives.
 - **Multilingual vernaculars in Quick Lookup:** Index localized FishBase and Catalogue of Life common names (ES, FR, DE, PT, ZH, RU) tied to the user's selected extension UI language.
+- **Next full `fish.json` authorship & taxonomic-history rebuild:** Populate `authorship` (author and year, plus parenthetical recombination indicator where applicable) from Catalogue of Life XR `Name.authorship` during the next full `fish.json` rebuild, enabling authority disambiguation in Quick Lookup, hover cards, and academic citations; audit additional dissolved Nelson (2006) / pre-Betancur-R orders and suborders alongside future COL XR pack refreshes.
 
 ## Scope boundaries
 

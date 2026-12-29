@@ -664,7 +664,7 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 }
 .panel-toolbar { background: var(--panel-bg); border-bottom-color: var(--line); }
 .source-title, .metrics-strip strong, .filter-form label, .summary-view-controls select, .match-search { color: var(--text); }
-.fth-language-picker select, .filter-row select, .summary-view-controls select, .panel .export-field select, .filter-form select, .filter-form input, .export-field select, .export-csv-options select, .match-search, .lookup-filters select, .lookup-search-row input, .saved-note, .remote-manifest-url {
+.fth-language-picker select, .filter-row select, .summary-view-controls select, .panel .export-field select, .filter-form select, .filter-form input, .export-field select, .export-csv-options select, .match-search, .lookup-filters select, .lookup-search-row input, .former-genus-filter, .saved-note, .remote-manifest-url {
   background-color: var(--surface-2); color: var(--text); border-color: var(--line);
 }
 .filter-row { background: var(--panel-bg); }
@@ -860,6 +860,8 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 .taxonomy-jump-bar { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
 .former-genus-box { margin-top: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-2, #f8fafc); font-size: 11.5px; }
 .former-genus-box > summary { cursor: pointer; font-weight: 600; padding: 2px 0; color: var(--text); }
+.former-genus-filter { width: 100%; margin-top: 5px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; font: inherit; font-size: 11.5px; }
+.former-genus-empty { color: var(--muted); font-style: italic; padding: 2px 0; }
 .former-genus-list { display: grid; gap: 3px; margin-top: 5px; }
 .former-genus-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px; }
 .former-hist { color: var(--muted); font-style: italic; }

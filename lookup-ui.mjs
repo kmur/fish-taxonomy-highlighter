@@ -571,12 +571,12 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(m?.hidden)box.append(make(doc,"p","lookup-note",m.hidden+" mention"+(m.hidden===1?"":"s")+" hidden by document filter"));
     box.append(actions);
     if(r.rank==="genus"&&index?.formerlyPlacedInGenus){
-      const former=index.formerlyPlacedInGenus(r.name);
-      if(former.total>0){
+      const renderFormerBox=(genusLabel,former)=>{
+        if(!former||former.total<=0)return;
         const det=doc.createElement("details");det.className="former-genus-box";
         const sum=doc.createElement("summary");sum.dataset.noI18n="";
         const tpl=(globalThis.fthI18n?.t?.("Formerly placed in {genus} ({n})"))??"Formerly placed in {genus} ({n})";
-        sum.textContent=tpl.replace("{genus}",r.name).replace("{n}",String(former.total));
+        sum.textContent=tpl.replace("{genus}",genusLabel).replace("{n}",String(former.total));
         det.append(sum);
         const listEl=make(doc,"div","former-genus-list");
         const addItem=item=>{
@@ -592,20 +592,49 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
           row.append(old,arrow,jumpBtn);
           listEl.append(row);
         };
-        former.items.slice(0,12).forEach(addItem);
+        let filterEl=null;
+        let moreBtn=null;
+        let expanded=false;
+        const renderItems=()=>{
+          listEl.replaceChildren();
+          const q=filterEl?filterEl.value.trim().toLowerCase():"";
+          if(q){
+            const filtered=former.items.filter(it=>(it.historicalName+" "+it.acceptedName).toLowerCase().includes(q));
+            if(filtered.length){
+              filtered.slice(0,80).forEach(addItem);
+            }else{
+              const empty=make(doc,"div","former-genus-empty",(globalThis.fthI18n?.t?.("No matching historical names."))??"No matching historical names.");
+              empty.dataset.noI18n="";
+              listEl.append(empty);
+            }
+            if(moreBtn)moreBtn.hidden=true;
+            return;
+          }
+          (expanded?former.items:former.items.slice(0,12)).forEach(addItem);
+          if(moreBtn)moreBtn.hidden=expanded;
+        };
+        if(former.total>12){
+          filterEl=doc.createElement("input");filterEl.type="search";filterEl.className="former-genus-filter";
+          filterEl.dataset.noI18n="";
+          const filterHint=(globalThis.fthI18n?.t?.("Filter historical names…"))??"Filter historical names…";
+          filterEl.placeholder=filterHint;filterEl.setAttribute("aria-label",filterHint);
+          filterEl.addEventListener("input",renderItems);
+          det.append(filterEl);
+        }
         det.append(listEl);
         if(former.total>12){
-          const moreBtn=make(doc,"button","secondary former-show-all");moreBtn.type="button";moreBtn.dataset.noI18n="";
+          moreBtn=make(doc,"button","secondary former-show-all");moreBtn.type="button";moreBtn.dataset.noI18n="";
           const moreTpl=(globalThis.fthI18n?.t?.("Show all {n}"))??"Show all {n}";
           moreBtn.textContent=moreTpl.replace("{n}",String(former.total));
-          moreBtn.addEventListener("click",()=>{
-            former.items.slice(12).forEach(addItem);
-            moreBtn.remove();
-          });
+          moreBtn.addEventListener("click",()=>{expanded=true;renderItems();});
           det.append(moreBtn);
         }
+        renderItems();
         box.append(det);
-      }
+      };
+      const aliasGenus=result.matchedName&&result.matchedName.toLowerCase()!==r.name.toLowerCase()?String(result.matchedName).trim():"";
+      if(aliasGenus)renderFormerBox(aliasGenus,index.formerlyPlacedInGenus(aliasGenus));
+      renderFormerBox(r.name,index.formerlyPlacedInGenus(r.name));
     }
     if(r.rank==="species"&&index?.synonymsFor){
       const syns=index.synonymsFor(r.id);

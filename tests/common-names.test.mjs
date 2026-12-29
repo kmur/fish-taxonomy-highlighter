@@ -426,6 +426,14 @@ test("High school aquarium & AP Biology aliases and non-fish pet exclusions", ()
   assert.equal(names("devil's hole pupfish")[0], "Cyprinodon diabolis");
   assert.equal(names("dogfish shark")[0], "Squalus acanthias");
   assert.equal(names("stickleback")[0], "Gasterosteus aculeatus");
+  assert.equal(names("Scorpaeniformes")[0], "Perciformes");
+  assert.equal(names("Gasterosteiformes")[0], "Syngnathiformes");
+
+  const stiz = index.search("Stizostedion").rows[0];
+  assert.equal(stiz?.record?.name, "Sander");
+  assert.equal(stiz?.matchedName, "Stizostedion");
+  const stizFormer = index.formerlyPlacedInGenus("Stizostedion");
+  assert.ok(stizFormer.total > 0, "Expected historical species formerly placed in Stizostedion");
 
   for (const nonFish of ["cherry shrimp", "axolotl", "mystery snail"]) {
     assert.equal(index.search(nonFish).rows.length, 0, `Expected 0 fish results for "${nonFish}"`);

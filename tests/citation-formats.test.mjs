@@ -121,11 +121,18 @@ test("buildLiteratureLinks emits BHL, Wikipedia, and synonym-to-BHL links separa
     { written: "Fundulus gardneri", uncertain: true },
     { written: "Largemouth bass", form: "common-name", uncertain: false },
   ]);
-  assert.equal(lit.length, 3);
-  assert.deepEqual(lit.map((l) => l.sourceKey), ["bhl", "wikipedia", "bhl-synonym"]);
+  assert.equal(lit.length, 4);
+  assert.deepEqual(lit.map((l) => l.sourceKey), ["bhl", "ecof", "wikipedia", "bhl-synonym"]);
   assert.equal(lit[0].url, "https://www.biodiversitylibrary.org/name/Aphyosemion_australe");
-  assert.equal(lit[1].url, "https://en.wikipedia.org/w/index.php?search=Aphyosemion%20australe");
-  assert.equal(lit[2].url, "https://www.biodiversitylibrary.org/name/Panchax_polychromus");
+  assert.equal(lit[1].url, "https://researcharchive.calacademy.org/research/ichthyology/catalog/fishcatget.asp?tbl=species&genus=Aphyosemion&species=australe");
+  assert.equal(lit[2].url, "https://en.wikipedia.org/w/index.php?search=Aphyosemion%20australe");
+  assert.equal(lit[3].url, "https://www.biodiversitylibrary.org/name/Panchax_polychromus");
+
+  const genusLit = globalThis.fthBuildLiteratureLinks({ rank: "genus", accepted_name: "Aphyosemion", col_id: "YL2" }, []);
+  assert.equal(
+    genusLit.find((l) => l.sourceKey === "ecof")?.url,
+    "https://researcharchive.calacademy.org/research/ichthyology/catalog/fishcatget.asp?tbl=species&genus=Aphyosemion"
+  );
 
   const prevI18n = globalThis.fthI18n;
   try {
@@ -437,5 +444,15 @@ test("formatApaCitation, formatMlaCitation, and high school / AP Biology water r
     const r = index.search(sp).rows[0].record;
     assert.ok(r.water_range, `Missing water_range for ${sp}`);
     assert.match(formatWaterRange(r.water_range), /°C.*pH/);
+  }
+
+  for (const [fam, pattern] of [
+    ["Acheilognathidae", /bitterling/i],
+    ["Danionidae", /danio/i],
+    ["Leuciscidae", /minnow/i],
+    ["Xenocyprididae", /minnow|carp/i],
+  ]) {
+    const desc = globalThis.fthDescribeTaxonGroup({ rank: "family", accepted_name: fam });
+    assert.match(desc, pattern, `Expected English group label for ${fam}`);
   }
 });
