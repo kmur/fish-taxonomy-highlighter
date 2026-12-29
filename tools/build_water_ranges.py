@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""Build compact data/water-ranges.json from Wikipedia aquarium fish lists
-(CC BY-SA 4.0) plus curated Wikipedia species-article temperature/pH ranges.
+"""Build compact data/water-ranges.json (schema v2) from:
+1. Wikipedia aquarium fish lists (CC BY-SA 4.0) + curated Wikipedia species-article ranges.
+2. ORNL / DOE Thermal Tolerance Metrics for Freshwater Fish, CONUS, v1
+   (DOI: 10.21951/GMLC_Thermal_Metric/1897392, Welch & Jager).
 
 Resolves taxa strictly against data/fish.json without modifying data/fish.json.
 """
 import argparse
 import hashlib
+import io
 import json
 import re
+import statistics
+import urllib.request
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+from zipfile import ZipFile
 
 from build_aquarium_aliases import (
     ROOT,
@@ -21,6 +28,14 @@ from build_aquarium_aliases import (
     find_columns,
     norm,
 )
+
+ORNL_DOI = "10.21951/GMLC_Thermal_Metric/1897392"
+ORNL_URL = f"https://doi.org/{ORNL_DOI}"
+ORNL_XLSX_URL = (
+    "https://hydrosource.s3.us-east-2.amazonaws.com/files/data/datasets/"
+    "GMLC_Thermal_Metrics/thermal_tolerance_metrics_freshwater_fish_v1.xlsx"
+)
+ORNL_CACHE_PATH = Path("/tmp/ornl_thermal.xlsx")
 
 # Curated ranges documented in English Wikipedia species articles (CC BY-SA 4.0)
 # for widely kept aquarium & killifish species whose overview table cells are blank.
@@ -60,6 +75,11 @@ CURATED_WATER_RANGES = [
 
 def round_num(val):
     r = round(float(val), 1)
+    return int(r) if r.is_integer() else r
+
+
+def round_half(val):
+    r = round(float(val) * 2.0) / 2.0
     return int(r) if r.is_integer() else r
 
 
@@ -106,7 +126,73 @@ def parse_ph(text):
     return None
 
 
-def build_water_ranges(html_list, out_path):
+def _col_idx(ref):
+    n = 0
+    for ch in ref:
+        if ch.isalpha():
+            n = n * 26 + (ord(ch.upper()) - 64)
+    return max(0, n - 1)
+
+
+def read_xlsx_sheet_rows(xlsx_bytes, sheet_name="comp_long"):
+    main_ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    ns = {"m": main_ns, "r": rel_ns}
+    with ZipFile(io.BytesIO(xlsx_bytes)) as zf:
+        wb = ET.fromstring(zf.read("xl/workbook.xml"))
+        rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+        rid_to_target = {e.attrib["Id"]: e.attrib["Target"] for e in rels}
+        ss = []
+        if "xl/sharedStrings.xml" in zf.namelist():
+            sst = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+            for si in sst.findall(f"{{{main_ns}}}si"):
+                ss.append("".join(si.itertext()))
+        for sh in wb.findall(".//m:sheet", ns):
+            if sh.attrib.get("name") == sheet_name:
+                rid = sh.attrib.get(f"{{{rel_ns}}}id")
+                target = rid_to_target[rid]
+                root = ET.fromstring(zf.read("xl/" + target.lstrip("/")))
+                rows = []
+                for row in root.findall(f".//{{{main_ns}}}row"):
+                    vals = {}
+                    max_c = -1
+                    for c in row:
+                        idx = _col_idx(c.attrib.get("r", "A1"))
+                        if idx > max_c:
+                            max_c = idx
+                        t = c.attrib.get("t")
+                        v = c.find(f"{{{main_ns}}}v")
+                        is_el = c.find(f"{{{main_ns}}}is")
+                        if v is not None and v.text is not None:
+                            vals[idx] = ss[int(v.text)] if t == "s" else v.text
+                        elif is_el is not None:
+                            vals[idx] = "".join(is_el.itertext())
+                    if max_c >= 0:
+                        rows.append([vals.get(i, "") for i in range(max_c + 1)])
+                return rows
+    raise RuntimeError(f"Sheet {sheet_name!r} not found in ORNL workbook")
+
+
+def load_ornl_bytes(ornl_xlsx_arg=None):
+    if ornl_xlsx_arg:
+        p = Path(ornl_xlsx_arg)
+        if p.exists():
+            return p.read_bytes()
+    if ORNL_CACHE_PATH.exists():
+        return ORNL_CACHE_PATH.read_bytes()
+    req = urllib.request.Request(
+        ORNL_XLSX_URL, headers={"User-Agent": "FishTaxonomyHighlighter/1.2"}
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = resp.read()
+    try:
+        ORNL_CACHE_PATH.write_bytes(data)
+    except OSError:
+        pass
+    return data
+
+
+def build_water_ranges(html_list, ornl_bytes, out_path):
     fish = json.loads((ROOT / "data/fish.json").read_text(encoding="utf-8"))
     taxa = fish["taxa"]
 
@@ -127,16 +213,17 @@ def build_water_ranges(html_list, out_path):
         hits = by_name.get(key) or by_alias.get(key) or []
         return hits[0] if hits else None
 
-    ranges = {}  # tid -> [t_min, t_max, ph_min, ph_max]
+    # 1. Wikipedia aquarium table + curated Wikipedia species-article ranges
+    wiki_ranges = {}  # tid -> [t_min, t_max, ph_min, ph_max]
 
-    def merge_entry(tid, t_pair, ph_pair, overwrite=False):
-        cur = ranges.get(tid, [None, None, None, None])
+    def merge_wiki(tid, t_pair, ph_pair, overwrite=False):
+        cur = wiki_ranges.get(tid, [None, None, None, None])
         if t_pair and (overwrite or cur[0] is None):
             cur[0], cur[1] = t_pair
         if ph_pair and (overwrite or cur[2] is None):
             cur[2], cur[3] = ph_pair
         if any(v is not None for v in cur):
-            ranges[tid] = cur
+            wiki_ranges[tid] = cur
 
     for html in html_list:
         parser = WikiTableParser()
@@ -164,7 +251,7 @@ def build_water_ranges(html_list, out_path):
                         continue
                     tid = resolve_species(sci_name)
                     if tid is not None:
-                        merge_entry(tid, t_pair, ph_pair, overwrite=False)
+                        merge_wiki(tid, t_pair, ph_pair, overwrite=False)
 
     missing = []
     for sci_name, t_min, t_max, ph_min, ph_max in CURATED_WATER_RANGES:
@@ -172,19 +259,136 @@ def build_water_ranges(html_list, out_path):
         if tid is None:
             missing.append(sci_name)
             continue
-        merge_entry(tid, (t_min, t_max), (ph_min, ph_max), overwrite=True)
+        merge_wiki(tid, (t_min, t_max), (ph_min, ph_max), overwrite=True)
 
     if missing:
         raise RuntimeError(f"Curated water-range species failed to resolve: {missing}")
 
-    ordered = {str(tid): ranges[tid] for tid in sorted(ranges)}
+    # 2. ORNL CONUS v1 freshwater fish thermal tolerance metrics
+    ornl_rows = read_xlsx_sheet_rows(ornl_bytes, "comp_long")
+    hdr = ornl_rows[0]
+    i_sp = hdr.index("SpeciesFinal")
+    i_st = hdr.index("Stage_days")
+    i_met = hdr.index("Metric")
+    i_val = hdr.index("MetricValue")
+
+    ornl_raw = defaultdict(lambda: defaultdict(list))
+    for r in ornl_rows[1:]:
+        if len(r) <= i_val:
+            continue
+        parts = " ".join(r[i_sp].split()).split()
+        if len(parts) < 2:
+            continue
+        tid = resolve_species(f"{parts[0]} {parts[1]}")
+        if tid is None:
+            continue
+        try:
+            fv = float(r[i_val])
+        except ValueError:
+            continue
+        if not (0.0 <= fv <= 44.0):
+            continue
+        ornl_raw[tid][(r[i_met].strip(), r[i_st].strip())].append(fv)
+
+    ornl_ranges = {}
+    for tid, metrics in ornl_raw.items():
+        # Preferred / optimal temp: OGT (non-spawner) + FTP (adult/NA), fallback FTP juvenile
+        pref_vals = [
+            v
+            for (m, st), vs in metrics.items()
+            if (m == "OGT" and st != "spawner") or (m == "FTP" and st in ("adult", "NA", ""))
+            for v in vs
+        ]
+        if not pref_vals:
+            pref_vals = [v for (m, st), vs in metrics.items() if m == "FTP" and st == "juvenile" for v in vs]
+        pref_c = round_half(statistics.median(pref_vals)) if pref_vals else None
+
+        # Spawning range: Tmin/Tmax spawner; fallback OS / FTP spawner
+        smin_vals = [v for (m, st), vs in metrics.items() if m == "Tmin" and st == "spawner" for v in vs]
+        smax_vals = [v for (m, st), vs in metrics.items() if m == "Tmax" and st == "spawner" for v in vs]
+        spawn_pair = None
+        if smin_vals and smax_vals:
+            lo = round_half(statistics.median(smin_vals))
+            hi = round_half(statistics.median(smax_vals))
+            if 0.0 <= lo <= hi <= 35.0:
+                spawn_pair = [lo, hi]
+        if spawn_pair is None:
+            sopt_vals = [
+                v
+                for (m, st), vs in metrics.items()
+                if m == "OS" or (m == "FTP" and st == "spawner")
+                for v in vs
+            ]
+            if sopt_vals:
+                opt = round_half(statistics.median(sopt_vals))
+                if 0.0 <= opt <= 35.0:
+                    spawn_pair = [opt, opt]
+
+        # Chronic upper lethal limit: UILT (adult/NA), fallback juvenile
+        uilt_vals = [v for (m, st), vs in metrics.items() if m == "UILT" and st in ("adult", "NA", "") for v in vs]
+        if not uilt_vals:
+            uilt_vals = [v for (m, st), vs in metrics.items() if m == "UILT" and st == "juvenile" for v in vs]
+        uilt_c = round_half(statistics.median(uilt_vals)) if uilt_vals else None
+
+        # Acute CTmax only when p, sp, and u are all absent
+        ctmax_c = None
+        if pref_c is None and spawn_pair is None and uilt_c is None:
+            ct_vals = [v for (m, st), vs in metrics.items() if m == "CTmax" and st in ("adult", "NA", "") for v in vs]
+            if not ct_vals:
+                ct_vals = [v for (m, st), vs in metrics.items() if m == "CTmax" and st == "juvenile" for v in vs]
+            if ct_vals:
+                ctmax_c = round_half(statistics.median(ct_vals))
+
+        entry = {}
+        if pref_c is not None:
+            entry["p"] = pref_c
+        if spawn_pair is not None:
+            entry["sp"] = spawn_pair
+        if uilt_c is not None:
+            entry["u"] = uilt_c
+        if ctmax_c is not None:
+            entry["ct"] = ctmax_c
+        if entry:
+            ornl_ranges[tid] = entry
+
+    all_tids = sorted(set(wiki_ranges) | set(ornl_ranges))
+    merged = {}
+    for tid in all_tids:
+        entry = {}
+        w = wiki_ranges.get(tid)
+        o = ornl_ranges.get(tid)
+        if w:
+            if w[0] is not None and w[1] is not None:
+                entry["t"] = [w[0], w[1]]
+            if w[2] is not None and w[3] is not None:
+                entry["ph"] = [w[2], w[3]]
+        if o:
+            entry.update(o)
+        entry["s"] = "wo" if (w and o) else ("w" if w else "o")
+        merged[str(tid)] = entry
+
     payload = {
-        "schema": 1,
-        "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated Wikipedia species articles",
-        "wikipedia_urls": [url for _, url in WIKI_PAGES],
+        "schema": 2,
+        "sources": [
+            {
+                "id": "w",
+                "name": "Wikipedia: List of freshwater & marine aquarium fish species + curated Wikipedia species articles",
+                "urls": [url for _, url in WIKI_PAGES],
+                "license": "CC-BY-SA-4.0",
+            },
+            {
+                "id": "o",
+                "name": "ORNL / DOE Thermal Tolerance Metrics for Freshwater Fish, CONUS, Version 1 (Welch & Jager)",
+                "doi": ORNL_DOI,
+                "url": ORNL_URL,
+                "license": "U.S. DOE / ORNL open scientific data",
+            },
+        ],
+        "wikipedia_species_count": len(wiki_ranges),
+        "ornl_species_count": len(ornl_ranges),
+        "species_count": len(merged),
         "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "license": "CC-BY-SA-4.0",
-        "ranges": ordered,
+        "ranges": merged,
     }
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     Path(out_path).write_bytes(encoded)
@@ -192,7 +396,9 @@ def build_water_ranges(html_list, out_path):
         "path": str(Path(out_path).relative_to(ROOT)),
         "sha256": hashlib.sha256(encoded).hexdigest(),
         "byte_count": len(encoded),
-        "species_count": len(ordered),
+        "wikipedia_species_count": len(wiki_ranges),
+        "ornl_species_count": len(ornl_ranges),
+        "species_count": len(merged),
         "retrieved_at": payload["retrieved_at"],
     }
 
@@ -200,9 +406,11 @@ def build_water_ranges(html_list, out_path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "data/water-ranges.json"))
+    parser.add_argument("--ornl-xlsx", default=None)
     args = parser.parse_args()
     html_list = [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
-    stats = build_water_ranges(html_list, args.out)
+    ornl_bytes = load_ornl_bytes(args.ornl_xlsx)
+    stats = build_water_ranges(html_list, ornl_bytes, args.out)
     print(json.dumps(stats, indent=2))
 
 

@@ -54,6 +54,12 @@ export function environmentText(bits) {
 export function formatWaterRange(entry) {
   return typeof globalThis.fthFormatWaterRange === "function" ? globalThis.fthFormatWaterRange(entry) : "";
 }
+export function formatWaterRangeTitle(entry) {
+  return typeof globalThis.fthFormatWaterRangeTitle === "function" ? globalThis.fthFormatWaterRangeTitle(entry) : "";
+}
+export function describeTaxonGroup(taxon, opts) {
+  return typeof globalThis.fthDescribeTaxonGroup === "function" ? globalThis.fthDescribeTaxonGroup(taxon, opts) : "";
+}
 export function referenceMatches(hit, filter, records) {
   // Don't infer a status for genera, families, ambiguous or provisional hits.
   if (hit.uncertain || hit.ids.length !== 1) return false;

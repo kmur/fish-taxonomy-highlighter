@@ -71,6 +71,7 @@
       border-radius: 5px; font: inherit; font-size: 12px; line-height: 1.1; padding: 2px 6px; cursor: pointer; flex: 0 0 auto; }
     .bookmark-btn[aria-pressed="true"] { background: var(--bm-on-bg); border-color: var(--bm-on-border); color: var(--bm-on-text); }
     .name { font-size: 14px; font-weight: 650; margin: 3px 0 4px; overflow-wrap: anywhere; }
+    .group-desc { font-size: 11.5px; color: var(--syn); margin: 0 0 4px; font-weight: 500; overflow-wrap: anywhere; }
     .synonym-map { margin: 2px 0 4px; font-size: 12px; color: var(--syn); overflow-wrap: anywhere; }
     .synonym-map .synonym-old { color: var(--syn-old); }
     .synonym-map .synonym-arrow { color: var(--syn-arrow); font-weight: 700; }
@@ -85,7 +86,7 @@
       border-radius: 6px; color: var(--ref-text); font: 600 12px/1.4 system-ui,sans-serif; cursor: pointer; }
     .trait-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .trait { border: 1px solid var(--trait-border); border-radius: 5px; font-size: 11px; padding: 2px 5px;
-      background: var(--trait-bg); color: var(--trait-text); }
+      background: var(--trait-bg); color: var(--trait-text); white-space: normal; line-height: 1.3; }
     .trait.threatened { background: var(--threat-bg); border-color: var(--threat-border); color: var(--threat-text); }
     .basinmap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 11px; color: var(--muted); }
     .basinmap-summary { font-variant-numeric: tabular-nums; }
@@ -439,6 +440,14 @@
         }
         fragment.append(head,
           element(first.rank === "species" || first.rank === "genus" ? "i" : "div", "name", first.name + (first.extinct ? " †" : "")));
+        if (!hit.uncertain && typeof globalThis.fthDescribeTaxonGroup === "function") {
+          const groupDesc = globalThis.fthDescribeTaxonGroup(first, { style: "sentence" });
+          if (groupDesc) {
+            const gd = element("div", "group-desc", groupDesc);
+            gd.dataset.noI18n = "";
+            fragment.append(gd);
+          }
+        }
         const writtenClean = hit.written.replace(/\s+/g, " ").trim();
         if (!first.provider_only && writtenClean && writtenClean !== first.name) {
           const map = element("div", "synonym-map");
@@ -480,7 +489,7 @@
           if (wrText) {
             const wr = element("span", "trait", wrText);
             wr.dataset.noI18n = "";
-            wr.title = globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)") || "Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
+            wr.title = (typeof globalThis.fthFormatWaterRangeTitle === "function" && globalThis.fthFormatWaterRangeTitle(first.water_range)) || globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)") || "Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
             traits.append(wr);
           }
         }

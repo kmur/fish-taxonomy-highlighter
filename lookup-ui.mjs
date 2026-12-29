@@ -2,7 +2,7 @@ import {createPackClient} from "./reference-packs.mjs";
 import {emptyPackIndex} from "./pack-schema.mjs";
 import {LOOKUP_SETTING,LOOKUP_LIMIT,createLookupIndex,selectionLookupText} from "./quick-lookup.mjs";
 import {lookupMentions} from "./lookup-context.mjs";
-import {IUCN_LABELS, formatWaterRange} from "./reference-filters.mjs";
+import {IUCN_LABELS, formatWaterRange, formatWaterRangeTitle, describeTaxonGroup} from "./reference-filters.mjs";
 import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
 import {formatBbcodeLink,formatBibtexCitation,formatRisCitation,formatDarwinCoreCsv} from "./citation-formats.mjs";
 import {documentCsv,documentExportFilename} from "./document-export.mjs";
@@ -364,6 +364,12 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     name.setAttribute("aria-label","Select "+r.name);
     name.addEventListener("click",()=>{setActive(i);name.focus();});
     box.append(name);
+    const groupDesc=describeTaxonGroup(r,{style:"sentence"});
+    if(groupDesc){
+      const gd=make(doc,"p","lookup-group-desc",groupDesc);
+      gd.dataset.noI18n="";
+      box.append(gd);
+    }
     if(result.tier>=6)box.append(make(doc,"p","lookup-suggestion",result.tier===6?"Possible Latin ending variation — check name":"Did you mean? · "+result.distance+" edit"+(result.distance===1?"":"s")));
     if(result.subgenus)box.append(make(doc,"p","lookup-note","Parenthesized subgenus: "+result.queryName));
     if(result.reviewReason)box.append(make(doc,"p","lookup-review",result.reviewReason));
@@ -389,7 +395,8 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
         const btn=make(doc,"button","text-button lineage-crumb",a.name);
         btn.type="button";btn.dataset.noI18n="";
         const tpl=(globalThis.fthI18n?.t?.("Browse species in {name} ({n})"))??"Browse species in {name} ({n})";
-        btn.title=tpl.replace("{name}",a.name).replace("{n}",String(count));
+        const crumbGroup=describeTaxonGroup({rank:a.rank,name:a.name});
+        btn.title=(crumbGroup?crumbGroup+" · ":"")+tpl.replace("{name}",a.name).replace("{n}",String(count));
         btn.addEventListener("click",()=>{const rec=index?.recordFor?.(a.id);if(rec)browse(rec);});
         nav.append(btn);
       });
@@ -402,7 +409,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
       if(wrText){
         const wr=make(doc,"span","water-range-pill",wrText);
         wr.dataset.noI18n="";
-        wr.title=(globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)"))??"Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
+        wr.title=formatWaterRangeTitle(r.water_range);
         traits.append(wr);
       }
     }

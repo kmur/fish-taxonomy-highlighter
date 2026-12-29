@@ -696,7 +696,10 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 .rank-pill { background: var(--ui-rank-bg, #dcecff); color: var(--ui-rank-text, #244e85); }
 .rank-genus, .rank-family, .rank-order { background: var(--ui-rank-hi-bg, #eee4f7); color: var(--ui-rank-hi-text, #68488a); }
 .environment-pill { background: var(--ui-env-bg, #e9f2ff); border-color: var(--ui-env-border, #cbd7e5); color: var(--ui-env-text, #204878); }
-.water-range-pill { display:inline-block; font-size:11px; font-weight:600; padding:1px 6px; border-radius:5px; border:1px solid #b5d5e3; background:#ecf7fb; color:#15526b; }
+.water-range-pill { display:inline-block; font-size:11px; font-weight:600; padding:1px 6px; border-radius:5px; border:1px solid #b5d5e3; background:#ecf7fb; color:#15526b; white-space:normal; line-height:1.35; }
+.lookup-group-desc, .card-group-desc { margin:2px 0 3px; font-size:12px; font-weight:500; color:var(--muted); overflow-wrap:anywhere; }
+.group-desc-pill { display:inline-block; font-size:11px; font-weight:550; padding:1px 5px; border-radius:5px; border:1px solid var(--line); background:var(--surface-2, #f8fafc); color:var(--muted); white-space:normal; line-height:1.35; }
+.node-group-desc { font-size:11.5px; font-weight:450; color:var(--muted); }
 .conservation-pill.iucn-LC { background: var(--ui-lc-bg, #e5f4e5); border-color: var(--ui-lc-border, #b1d5b3); color: var(--ui-lc-text, #225b31); }
 .conservation-pill.iucn-NT, .conservation-pill.iucn-VU { background: var(--ui-vu-bg, #fff1cf); border-color: var(--ui-vu-border, #dfc07a); color: var(--ui-vu-text, #745011); }
 .conservation-pill.iucn-EN, .conservation-pill.iucn-CR { background: var(--ui-en-bg, #fde3e7); border-color: var(--ui-en-border, #df9da7); color: var(--ui-en-text, #8c2439); }

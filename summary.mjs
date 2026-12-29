@@ -3,7 +3,7 @@ import {emptyPackIndex,confirmedPackHit} from "./pack-schema.mjs";
 import {documentCsv,basinMapLocalitiesCsv,documentExportFilename,matchExplanation} from "./document-export.mjs";
 import {createExportTools,researchExport} from "./export-ui.mjs";
 import {summarize, buildTree, csvFor, isVisibleHit} from "./taxonomy.mjs";
-import {IUCN_LABELS, formatWaterRange} from "./reference-filters.mjs";
+import {IUCN_LABELS, formatWaterRange, formatWaterRangeTitle, describeTaxonGroup} from "./reference-filters.mjs";
 import {createGroupFilter} from "./group-filter.mjs";
 import {wireColLink} from "./col-links.mjs";
 import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
@@ -403,6 +403,14 @@ export function createSummary(root, callbacks) {
     if (currentFocus === record.id) box.classList.add("active-card");
     const otherNames = [...entry.written].filter(written => written !== record.name);
     box.append(row);
+    if (record.rank !== "species") {
+      const cardGroup = describeTaxonGroup(record, { style: "sentence" });
+      if (cardGroup) {
+        const gd = make("div", "card-group-desc", cardGroup);
+        gd.dataset.noI18n = "";
+        box.append(gd);
+      }
+    }
     const commonOnly = entry.hits.length > 0 && entry.hits.every(h => h.form === "common-name");
     if (otherNames.length) {
       const map = make("div", "synonym-map");
@@ -429,18 +437,26 @@ export function createSummary(root, callbacks) {
         },"taxonomy-jump-pill card-family-btn");
         famBtn.dataset.noI18n="";
         famBtn.setAttribute("aria-pressed",String(query===famLower));
-        famBtn.title=((globalThis.fthI18n?.t?.("Filter to family {name}"))??"Filter to family {name}").replace("{name}",family.name);
+        const famGroup=describeTaxonGroup({rank:"family",name:family.name});
+        famBtn.title=(famGroup?famGroup+" · ":"")+((globalThis.fthI18n?.t?.("Filter to family {name}"))??"Filter to family {name}").replace("{name}",family.name);
         traits.append(famBtn);
       }
     }
     if (record.rank === "species") {
+      const spGroup = describeTaxonGroup(record, { style: "short" });
+      const famName = record.lineage?.find(n => n.rank === "family")?.name || "";
+      if (spGroup && spGroup.toLowerCase() !== famName.toLowerCase()) {
+        const gp = make("span", "group-desc-pill", spGroup);
+        gp.dataset.noI18n = "";
+        traits.append(gp);
+      }
       if (record.environment_text) traits.append(make("span", "environment-pill", record.environment_text));
       if (record.water_range) {
         const wrText = formatWaterRange(record.water_range);
         if (wrText) {
           const wr = make("span", "water-range-pill", wrText);
           wr.dataset.noI18n = "";
-          wr.title = (globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)")) ?? "Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
+          wr.title = formatWaterRangeTitle(record.water_range);
           traits.append(wr);
         }
       }
@@ -572,6 +588,15 @@ export function createSummary(root, callbacks) {
     const summary = make("summary");
     const label = make("span", "node-text");
     label.append(make("span", "node-rank", node.rank.toUpperCase()), document.createTextNode(" " + node.name));
+    if (["family", "order", "genus"].includes(node.rank)) {
+      const nodeRec = current?.records?.[node.id] || { rank: node.rank, name: node.name };
+      const nodeGroup = describeTaxonGroup(nodeRec, { style: node.rank === "genus" ? "short" : "sentence" });
+      if (nodeGroup) {
+        const gd = make("span", "node-group-desc", " · " + nodeGroup);
+        gd.dataset.noI18n = "";
+        label.append(gd);
+      }
+    }
     if (node.breadcrumb?.length) label.prepend(make("span", "node-breadcrumb", node.breadcrumb.join(" › ") + " › "));
     const selectButton = action("Highlight", event => {
       event.preventDefault();

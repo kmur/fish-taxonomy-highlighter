@@ -238,16 +238,20 @@
   },
   "water_ranges": {
     "path": "data/water-ranges.json",
-    "sha256": "9df9a05f63adaf3c9e7f317db79442f4e5694fdb6c8fb533ee97ef8d41225489",
-    "byte_count": 2578,
-    "species_count": 98,
-    "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated Wikipedia species articles",
+    "sha256": "879e6bca09189c4c9b46a0b81b1570982bfea76b70a4c64efc1a83609ab3c3b5",
+    "byte_count": 19905,
+    "species_count": 545,
+    "wikipedia_species_count": 98,
+    "ornl_species_count": 450,
+    "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated Wikipedia species articles; ORNL / DOE Thermal Tolerance Metrics for Freshwater Fish, CONUS, v1 (Welch & Jager)",
+    "doi": "10.21951/GMLC_Thermal_Metric/1897392",
     "urls": [
       "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species",
-      "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species"
+      "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species",
+      "https://doi.org/10.21951/GMLC_Thermal_Metric/1897392"
     ],
-    "retrieved_at": "2026-12-28T23:43:32Z",
-    "license": "CC-BY-SA-4.0"
+    "retrieved_at": "2026-12-29T00:00:31Z",
+    "license": "CC-BY-SA-4.0 (Wikipedia aquarium ranges); U.S. DOE/ORNL open scientific data (ORNL CONUS v1)"
   },
   "basinmap": {
     "path": "data/basinmap-species.json",

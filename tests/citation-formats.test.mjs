@@ -6,7 +6,11 @@ import "../reference-links.js";
 import { createLookupIndex } from "../quick-lookup.mjs";
 import { createMatcher } from "../taxonomy.mjs";
 import { documentCsv } from "../document-export.mjs";
-import { formatWaterRange } from "../reference-filters.mjs";
+import {
+  formatWaterRange,
+  formatWaterRangeTitle,
+  describeTaxonGroup,
+} from "../reference-filters.mjs";
 import {
   formatBbcodeLink,
   formatBibtexCitation,
@@ -157,9 +161,11 @@ test("createLookupIndex.formerlyPlacedInGenus lists historical species reassignm
 test("formatBbcodeLink, context snippets in CSV/Darwin Core, synonymsFor, speciesCountFor, and water-ranges.json", () => {
   const fish = loadFishJson();
   const waterRanges = JSON.parse(readFileSync(new URL("../data/water-ranges.json", import.meta.url), "utf8"));
-  assert.equal(waterRanges.schema, 1);
-  assert.equal(waterRanges.license, "CC-BY-SA-4.0");
-  assert.ok(Object.keys(waterRanges.ranges).length >= 80);
+  assert.equal(waterRanges.schema, 2);
+  assert.ok(waterRanges.species_count >= 500);
+  assert.ok(waterRanges.ornl_species_count >= 400);
+  assert.ok(Object.keys(waterRanges.ranges).length >= 500);
+  assert.equal(formatWaterRange([21, 24, 6, 7]), "21–24 °C (70–75 °F) · pH 6.0–7.0");
 
   // formatBbcodeLink
   const spRec = { rank: "species", accepted_name: "Aphyosemion australe", col_id: "FL4M" };
@@ -170,18 +176,28 @@ test("formatBbcodeLink, context snippets in CSV/Darwin Core, synonymsFor, specie
   // synonymsFor, speciesCountFor, and water_range in Quick Lookup
   const index = createLookupIndex(fish, null, null, waterRanges);
   const res = index.search("Aphyosemion australe").rows[0].record;
-  assert.ok(Array.isArray(res.water_range));
+  assert.ok(res.water_range && typeof res.water_range === "object");
   assert.match(formatWaterRange(res.water_range), /21–24 °C \(70–75 °F\) · pH 6\.0–7\.0/);
+  assert.match(formatWaterRangeTitle(res.water_range), /Wikipedia, CC BY-SA 4\.0/);
   assert.ok(index.synonymsFor(res.id).includes("Panchax polychromus"));
   const genusNode = res.lineage.find((n) => n.rank === "genus");
   assert.ok(index.speciesCountFor(genusNode.id) > 80);
+
+  // Freshwater sport fish thermal metrics (ORNL CONUS v1)
+  for (const sportName of ["Sander vitreus", "Salvelinus fontinalis", "Oncorhynchus mykiss", "Micropterus salmoides", "Esox lucius"]) {
+    const sp = index.search(sportName).rows[0].record;
+    assert.ok(sp.water_range, `Missing water_range for ${sportName}`);
+    const formatted = formatWaterRange(sp.water_range);
+    assert.match(formatted, /Pref .* · Spawn .* · Limit /, `Expected Pref/Spawn/Limit for ${sportName}: ${formatted}`);
+    assert.match(formatWaterRangeTitle(sp.water_range), /ORNL CONUS v1.*10\.21951\/GMLC_Thermal_Metric\/1897392/);
+  }
 
   // context_snippet emitted by scanBlocks and included in documentCsv & formatDarwinCoreCsv
   const matcher = createMatcher(fish, { waterRanges });
   const scan = matcher.scanBlocks(["Collected specimens of Aphyosemion australe from coastal Gabon streams."]);
   const hit = scan.results[0][0];
   assert.match(hit.context_snippet, /Collected specimens of Aphyosemion australe/);
-  assert.ok(Array.isArray(scan.records[hit.ids[0]].water_range));
+  assert.ok(scan.records[hit.ids[0]].water_range && typeof scan.records[hit.ids[0]].water_range === "object");
 
   const docCsv = documentCsv(scan.results[0], scan.records, { title: "Survey" });
   assert.match(docCsv, /"Taxonomy source","Context snippet"/);
@@ -189,4 +205,34 @@ test("formatBbcodeLink, context snippets in CSV/Darwin Core, synonymsFor, specie
 
   const dwcCsv = formatDarwinCoreCsv(scan.results[0], scan.records, { title: "Survey" });
   assert.match(dwcCsv, /Survey; 1 mention; Context: Collected specimens of Aphyosemion australe/);
+});
+
+test("describeTaxonGroup covers all active orders, validates keys against fish.json, and renders beginner-friendly labels", () => {
+  const fish = loadFishJson();
+  const activeOrders = new Set(fish.taxa.filter((t) => t.rank === "order" && !(t.flags & 1)).map((t) => t.accepted_name));
+  const activeFamilies = new Set(fish.taxa.filter((t) => t.rank === "family" && !(t.flags & 1)).map((t) => t.accepted_name));
+  const { orders, families } = globalThis.fthGroupLabels;
+
+  for (const ord of activeOrders) {
+    assert.ok(Array.isArray(orders[ord]) && orders[ord].length === 2 && orders[ord][0] && orders[ord][1], `Missing order group label for ${ord}`);
+  }
+  for (const ord of Object.keys(orders)) {
+    assert.ok(activeOrders.has(ord), `Unknown order key in ORDER_GROUP_LABELS: ${ord}`);
+  }
+  for (const fam of Object.keys(families)) {
+    assert.ok(activeFamilies.has(fam), `Unknown family key in FAMILY_GROUP_LABELS: ${fam}`);
+    assert.ok(Array.isArray(families[fam]) && families[fam].length === 2 && families[fam][0] && families[fam][1], `Invalid family pair for ${fam}`);
+  }
+
+  const index = createLookupIndex(fish);
+  const rec = (q) => index.search(q).rows[0].record;
+  assert.equal(describeTaxonGroup(rec("Callichthys"), { style: "sentence" }), "Type of armored catfish");
+  assert.equal(describeTaxonGroup(rec("Benitochromis"), { style: "sentence" }), "Type of cichlid");
+  assert.equal(describeTaxonGroup(rec("Benitochromis batesii"), { style: "sentence" }), "Type of cichlid");
+  assert.equal(describeTaxonGroup(rec("Callichthyidae")), "Armored catfishes");
+  assert.equal(describeTaxonGroup(rec("Aphyosemion australe"), { style: "short" }), "African killifish");
+  assert.equal(describeTaxonGroup(rec("Micropterus salmoides"), { style: "sentence" }), "Type of sunfish or black bass");
+  assert.equal(describeTaxonGroup(rec("Sander vitreus"), { style: "sentence" }), "Type of perch, walleye, or darter");
+  assert.equal(describeTaxonGroup(rec("Salvelinus fontinalis"), { style: "sentence" }), "Type of trout, salmon, char, or whitefish");
+  assert.equal(describeTaxonGroup(rec("Esox lucius"), { style: "sentence" }), "Type of pike or pickerel");
 });
