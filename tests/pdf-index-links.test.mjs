@@ -1,0 +1,297 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { createMatcher } from "../taxonomy.mjs";
+import {
+  buildPageNumberMap,
+  extractIndexCandidates,
+  resolveIndexLinks,
+  extractBodyHeadings,
+  crossReferenceIndexAndBody,
+} from "../pdf-index-links.mjs";
+import { buildResearchPdf } from "../pdf-research-export.mjs";
+
+const P = createRequire(import.meta.url)("../vendor/pdf-lib/pdf-lib.min.js");
+const data = JSON.parse(readFileSync(new URL("../data/fish.json", import.meta.url)));
+const matcher = createMatcher(data);
+
+test("context-matcher handles Paratilapia 1+. reset bug and Bayonia multi-punctuation heading", () => {
+  const sample = [
+    "11, ParatilapiasBuery 4:08 Soe 308",
+    "1. polleni, Blgr. ... 315",
+    "2. cerasogaster, Blgr. ... 316",
+    "3. macrocephala, Blgr. ... 317",
+    "4. PeStrl, BGT. cMowtssenya 318",
+    "13. thumbergii, Casteln. ... 328",
+    "1+. vittata, Blgr.. .. 330",
+    "15. compressiceps, Blgr. ... 331",
+    "7+, prognatha, Pellegr. ... 333",
+    "21.-chilotes; Blgr. ... 338",
+    "26. ‘cinerea, Blgr. ... 344",
+    "32. luebberti, Hilg. ... 350",
+  ].join("\n");
+  const res = matcher.scanBlocks(
+    [sample],
+    { includeHistorical: true, includeReview: true, pdfMode: "historical", catalogueSequence: true },
+    {},
+    [[]]
+  );
+  const matched = res.results[0].map(h => h.inferred_name);
+  assert.ok(matched.includes("Paratilapia polleni"));
+  assert.ok(matched.includes("Paratilapia vittata"), "1+. must not reset genus to empty");
+  assert.ok(matched.includes("Paratilapia compressiceps"));
+  assert.ok(matched.includes("Paratilapia prognatha"));
+  assert.ok(matched.includes("Paratilapia chilotes"));
+  assert.ok(matched.includes("Paratilapia dorsalis") === false);
+  assert.ok(matched.includes("Paratilapia luebberti"));
+
+  const bayonia = [
+    "30).; Bayonia, Blgr. ... 488",
+    "1. xenodonta, Blgr. ... 488",
+  ].join("\n");
+  const bRes = matcher.scanBlocks(
+    [bayonia],
+    { includeHistorical: true, includeReview: true, pdfMode: "historical" },
+    {},
+    [[]]
+  );
+  assert.ok(bRes.results[0].some(h => h.inferred_name === "Bayonia"));
+  assert.ok(bRes.results[0].some(h => h.inferred_name === "Bayonia xenodonta"));
+});
+
+test("buildPageNumberMap handles /PageLabels with unlabelled book p. 1 and header fallback", () => {
+  const labels = Array(17).fill("").concat(["2", "3", "4", "5", "6"]);
+  const labelMap = buildPageNumberMap(labels, [], 30);
+  assert.equal(labelMap.confident, true);
+  assert.equal(labelMap.source, "labels");
+  assert.equal(labelMap.offset, 16);
+  assert.equal(labelMap.resolve(1), 17, "fills unlabelled book page 1 before '2'");
+  assert.equal(labelMap.resolve(3), 19);
+  assert.equal(labelMap.resolve(5), 21);
+
+  // Tier 2 fallback from running headers
+  const margins = [
+    { page: 10, topLines: ["SYSTEMATIC INDEX", "x"], bottomLines: [] },
+    { page: 19, topLines: ["ANGUILLA. 3"], bottomLines: [] },
+    { page: 20, topLines: ["4 ANGUILLIDAE."], bottomLines: [] },
+    { page: 21, topLines: ["5"], bottomLines: [] },
+    { page: 22, topLines: ["6 ANGUILLIDAE."], bottomLines: [] },
+    { page: 23, topLines: ["SYNGNATHIDAE. 7"], bottomLines: [] },
+  ];
+  const hdrMap = buildPageNumberMap(null, margins, 50);
+  assert.equal(hdrMap.confident, true);
+  assert.equal(hdrMap.source, "headers");
+  assert.equal(hdrMap.offset, 16);
+  assert.equal(hdrMap.resolve(1), 17);
+  assert.equal(hdrMap.resolve(3), 19);
+
+  // Inconsistent numbers do not produce a confident map
+  const noisy = [
+    { page: 1, topLines: ["1915"], bottomLines: [] },
+    { page: 2, topLines: ["99"], bottomLines: [] },
+    { page: 3, topLines: ["4"], bottomLines: [] },
+  ];
+  const badMap = buildPageNumberMap(null, noisy, 10);
+  assert.equal(badMap.confident, false);
+});
+
+test("extractIndexCandidates and resolveIndexLinks detect catalogue lines and ignore body prose/tables", () => {
+  const indexText = [
+    "SYSTEMATIC INDEX.",
+    "4. Haplochilus (con.). Page",
+    "11. playfairii, Gthr. ......... 51",
+    "13. ansorgii, Blgr. ......... 53",
+    "16. decorsii, Pellegr. ...... 57",
+    "17. exiguus, Blgr. .......... 57",
+    "19. petersii, Sauv. ......... 59",
+  ].join("\n");
+  const idx = extractIndexCandidates({ text: indexText, blocks: [{ text: indexText, offset: 0, kind: "left" }] }, 12);
+  assert.equal(idx.isIndexPage, true);
+  assert.equal(idx.candidates.length, 5);
+  assert.equal(indexText.slice(idx.candidates[0].numStart, idx.candidates[0].numEnd), "51");
+  assert.equal(indexText.slice(idx.candidates[0].epStart, idx.candidates[0].epEnd), "playfairii");
+
+  const map = buildPageNumberMap(Array(17).fill("").concat(["2", "3", "4", "5", "6"]), [], 120);
+  const links = resolveIndexLinks(idx.candidates, map, 12, 120);
+  assert.equal(links.length, 5);
+  assert.deepEqual(
+    links.map(l => [l.printedPage, l.targetPage]),
+    [[51, 67], [53, 69], [57, 73], [57, 73], [59, 75]]
+  );
+
+  // Negative check: prose, years, lengths, figure lines on a body page
+  const bodyText = [
+    "11. HAPLOCHILUS PLAYFAIRII.",
+    "Published in London, 1915",
+    "1. Type, male. Gold Coast. 54 mm.",
+    "2. Hgr. Niger River. 48 mm.",
+    "Fig. 12.",
+    "Total length 65 mm.",
+  ].join("\n");
+  const nonIdx = extractIndexCandidates({ text: bodyText, blocks: [{ text: bodyText, offset: 0, kind: "single" }] }, 67);
+  assert.equal(nonIdx.isIndexPage, false);
+  assert.equal(nonIdx.candidates.length, 0);
+});
+
+test("crossReferenceIndexAndBody rescues garbled index lines (single, sibling-disambiguated, OCR heading) and body headings", async () => {
+  const indexText = [
+    "SYSTEMATIC INDEX.",
+    "4. Haplochilus (con.). Page",
+    "11. homalonotus, A. Dum. ..... 50",
+    "Tt; play tari, Gai: 6s neswae 51",
+    "IS. sansorpn, Blgr. ... 53",
+    "16. decorsii, Pellegr. ...... 57",
+    "175 CXIQUOS, BGR iw vais ssa 57",
+    "19. pebersit, SAIS” wxa.eswsae 59",
+    "25. kiugii, Blgr. ............ 64",
+  ].join("\n");
+
+  const idxScan = matcher.scanBlocks([indexText], { includeHistorical: true, includeReview: true, pdfMode: "historical" }, {});
+  const idxInfo = extractIndexCandidates({ text: indexText, blocks: [{ text: indexText, offset: 0, kind: "left" }] }, 12);
+  const idxCands = idxInfo.candidates.map(c => ({ ...c, epRects: [{ x: 10, y: 10, width: 40, height: 10 }] }));
+
+  // Target pages at offset +16
+  const p67Text = "11. HAPLOCHILUS PLAYFAIRII.\nType from Seychelles.";
+  const p69Text = "13. HAPLOCHILUS ANSORGII.\nNiger Delta.";
+  const p73Text = "16. HAPLOCHILUS DECORSII.\n17. HAPLOCHILUS EXIGUUS.";
+  const p75Text = "19. HAPLOCHILUS PETERSITI.\nWest Africa.";
+  const p80Text = "25. HAPLOCHILUS BINGU,\nWhite Nile.";
+
+  const makeBodyEntry = (pageNo, text, scanOverride = null) => {
+    const scan = scanOverride || matcher.scanBlocks([text], { includeHistorical: true, includeReview: true, pdfMode: "historical" }, {});
+    const matches = scan.results[0].map(h => ({ hit: h, rects: [] }));
+    const headings = extractBodyHeadings({ text }, pageNo, matches, scan.records).map(h => ({
+      ...h,
+      rects: [{ x: 20, y: 20, width: 90, height: 12 }],
+    }));
+    const speciesHits = matches
+      .filter(m => m.hit.ids.some(id => scan.records[id]?.rank === "species"))
+      .map(m => {
+        const parts = String(m.hit.inferred_name || m.hit.written || "").trim().split(/\s+/);
+        return { ids: m.hit.ids, writtenGenus: parts[0] || "", writtenEpithet: parts[1] || "" };
+      });
+    return { page: pageNo, headings, speciesHits, records: scan.records };
+  };
+
+  // Match index line 25 cleanly so Direction B (Body -> Index) has a matched source for p. 80
+  const idxText2 = "25. kingii, Blgr. ............ 64";
+  const kingiiScan = matcher.scanBlocks(["4. Haplochilus.\n" + idxText2], { includeHistorical: true, includeReview: true }, {});
+
+  const b67 = makeBodyEntry(67, p67Text);
+  const b69 = makeBodyEntry(69, p69Text);
+  const b73 = makeBodyEntry(73, p73Text);
+  const b75 = makeBodyEntry(75, p75Text);
+  const b80 = makeBodyEntry(80, p80Text);
+
+  const records = {
+    ...idxScan.records,
+    ...b67.records,
+    ...b69.records,
+    ...b73.records,
+    ...b75.records,
+    ...b80.records,
+  };
+  // Adjust indexText line 25 to clean "kingii" for testing Direction B, and keep 11/13/17/19 garbled
+  const cleanKingiiIdx = indexText.replace("25. kiugii", "25. kingii");
+  const idxScan2 = matcher.scanBlocks([cleanKingiiIdx], { includeHistorical: true, includeReview: true, pdfMode: "historical" }, {});
+  const idxInfo2 = extractIndexCandidates({ text: cleanKingiiIdx, blocks: [{ text: cleanKingiiIdx, offset: 0, kind: "left" }] }, 12);
+  Object.assign(records, idxScan2.records, kingiiScan.records);
+
+  const map = buildPageNumberMap(Array(17).fill("").concat(["2", "3", "4", "5", "6"]), [], 120);
+  const xref = await crossReferenceIndexAndBody({
+    indexPages: [{
+      page: 12,
+      blocks: [{ text: cleanKingiiIdx, offset: 0, kind: "left" }],
+      candidates: idxInfo2.candidates.map(c => ({ ...c, epRects: [{ x: 10, y: 10, width: 40, height: 10 }] })),
+      matches: idxScan2.results[0].map(h => ({ hit: h, rects: [] })),
+    }],
+    bodyPages: [b67, b69, b73, b75, b80],
+    pageMap: map,
+    records,
+    resolveOcrHeadings: async queries => matcher.scanBlocks(queries, { pdfMode: "ocr", context: true, includeHistorical: true, includeReview: true }, {}),
+  });
+
+  const rescuedIdx = xref.indexHitsByPage.get(12) || [];
+  const rescuedNames = rescuedIdx.map(h => ({
+    written: h.written,
+    target: h.crossref_page,
+    name: ({ ...records, ...xref.extraRecords })[h.ids[0]]?.name,
+    reason: h.review_reason,
+    uncertain: h.uncertain,
+  }));
+
+  assert.ok(rescuedNames.some(r => r.name === "Pachypanchax playfairii" && r.target === 67 && r.uncertain && /p\. 51 \(PDF p\. 67\)/.test(r.reason)), "rescues playfairii");
+  assert.ok(rescuedNames.some(r => r.name === "Epiplatys ansorgii" && r.target === 69), "rescues ansorgii");
+  assert.ok(rescuedNames.some(r => r.name === "Aphyosemion exiguum" && r.target === 73), "disambiguates p. 57 via matched decorsii");
+  assert.ok(rescuedNames.some(r => r.name === "Nimbapanchax petersi" && r.target === 75), "rescues petersii via OCR heading callback");
+
+  const rescuedBody80 = xref.bodyHitsByPage.get(80) || [];
+  assert.equal(rescuedBody80.length, 1, "Direction B rescues garbled body heading HAPLOCHILUS BINGU from index");
+  assert.equal(({ ...records, ...xref.extraRecords })[rescuedBody80[0].ids[0]]?.name, "Micropanchax kingii");
+  assert.match(rescuedBody80[0].review_reason, /Cross-referenced from index \(PDF p\. 12\)/);
+
+  // Negative check: garbled genus headings ("toto. Stappersia") are skipped in Step B,
+  // and disjoint species numbers (8. HAPLOCHROMIS ROBERTI vs 9. stanleyi) never cross-match.
+  const negIdxText = [
+    "SYSTEMATIC INDEX.",
+    "10. Haplochromis, Pfeff. ... 284",
+    "9. stanleyi, Blgr. ... 295",
+    "toto. Stappersia, Blgr. 450",
+    "1. singularis, Blgr. ... 450",
+  ].join("\n");
+  const negIdxScan = matcher.scanBlocks([negIdxText], { includeHistorical: true, includeReview: true }, {});
+  const negIdxInfo = extractIndexCandidates({ text: negIdxText, blocks: [{ text: negIdxText, offset: 0 }] }, 14);
+  assert.equal(negIdxInfo.candidates.find(c => c.epText === "Stappersia")?.isGenusHeading, true);
+  const b311 = makeBodyEntry(311, "8. HAPLOCHROMIS ROBERTI.");
+  const b466 = makeBodyEntry(466, "1. STAPPERSIA SINGULARIS.\nXenotilapia ochrogenys.");
+  const negXref = await crossReferenceIndexAndBody({
+    indexPages: [{
+      page: 14,
+      blocks: [{ text: negIdxText, offset: 0 }],
+      candidates: negIdxInfo.candidates.map(c => ({ ...c, epRects: [{ x: 10, y: 10, width: 40, height: 10 }] })),
+      matches: negIdxScan.results[0].map(h => ({ hit: h, rects: [] })),
+    }],
+    bodyPages: [b311, b466],
+    pageMap: buildPageNumberMap(Array(17).fill("").concat(["2", "3", "4", "5", "6"]), [], 548),
+    records: { ...records, ...negIdxScan.records, ...b311.records, ...b466.records },
+  });
+  assert.equal((negXref.indexHitsByPage.get(14) || []).some(h => h.written === "Stappersia"), false);
+  assert.equal((negXref.bodyHitsByPage.get(311) || []).length, 0);
+});
+
+test("buildResearchPdf emits internal GoTo annotations for indexLinks within export range and skips out-of-range targets", async () => {
+  const doc = await P.PDFDocument.create();
+  doc.addPage([400, 600]);
+  doc.addPage([400, 600]);
+  const bytes = await doc.save();
+  const viewport = {
+    width: 400,
+    height: 600,
+    viewBox: [0, 0, 400, 600],
+    convertToPdfPoint: (x, y) => [x, 600 - y],
+  };
+  const entries = [
+    {
+      number: 1,
+      viewport,
+      matches: [],
+      indexLinks: [{ printedPage: 1, targetPage: 2, rects: [{ x: 300, y: 100, width: 20, height: 12 }] }],
+    },
+    { number: 2, viewport, matches: [], indexLinks: [] },
+  ];
+
+  // Full export -> should emit GoTo link on page 1
+  const full = await buildResearchPdf(P, bytes, entries, {}, { start: 1, end: 2, highlights: true });
+  assert.equal(full.added, 1);
+  const outFull = await P.PDFDocument.load(full.bytes);
+  const p1Annots = outFull.getPages()[0].node.Annots();
+  assert.equal(p1Annots.size(), 1);
+  const annotDict = p1Annots.lookup(0, P.PDFDict);
+  assert.equal(annotDict.lookup(P.PDFName.of("Subtype")).toString(), "/Link");
+  assert.ok(annotDict.lookup(P.PDFName.of("Dest")), "GoTo Dest annotation should be present");
+
+  // Partial export (page 1 only) -> target page 2 is outside range, so omit safely
+  const partial = await buildResearchPdf(P, bytes, entries, {}, { start: 1, end: 1, highlights: true });
+  assert.equal(partial.added, 0);
+});

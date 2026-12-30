@@ -311,6 +311,20 @@ export async function buildResearchPdf(P,bytes,entries,records,options={},onProg
         if(addLink(output,page,P,b,url,seen,true,isEmphasized(hit,opts.filter,null,records),Boolean(primary?.isAKA)))added++;else skipped++;
       }
     }
+    if(opts.highlights&&!alreadyPanel&&entry.indexLinks?.length){
+      for(const link of entry.indexLinks){
+        const target=pageFor(link.targetPage);
+        if(!target)continue;
+        for(const rect of link.rects||[]){
+          const b=pdfRectFromViewport(entry.viewport,rect);if(!b)continue;
+          const key=linkKey(b,"goto:"+link.targetPage);
+          if(seen.has(key)){skipped++;continue;}
+          seen.add(key);
+          gotoLink(output,page,b,target);
+          added++;
+        }
+      }
+    }
     if(opts.sidebar&&!alreadyPanel){
       const groups=groupsFor(matches.map(m=>m.hit),records,opts);
       const lines=contentLines(groups,records,opts,fonts,width),meta=sidebarMetrics(groups);

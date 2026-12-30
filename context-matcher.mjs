@@ -187,7 +187,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     if (typeof line!=="string") return "";
     const trimmed=line.trim();
     if (!trimmed || trimmed.length>120) return "";
-    const m=trimmed.match(/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:(?:\d{1,3}|[A-Za-z])\s*[.),:;]?\s*)?(?:(?:[Tt]he\s+)?[Gg]enus\s+)?([\p{Lu}][\p{L}\p{M}-]+)(.*)$/u);
+    const m=trimmed.match(/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:(?:\d{1,3}|[A-Za-z])\s*[.),:;]{0,3}\s*)?(?:(?:[Tt]he\s+)?[Gg]enus\s+)?([\p{Lu}][\p{L}\p{M}-]+)(.*)$/u);
     if (!m) return "";
     const rawGenus=m[1], genus=folded(rawGenus), tail=m[2]||"";
     if (!known(genus) || (geo.has(genus) && !/\bgenus\s+/i.test(trimmed))) return "";
@@ -539,12 +539,13 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
       const runningHeader=/^\s*(?:systematic\s+index\.?|page|[ivxlcdm]+|\d{1,4})\s*$/i;
       const proseVerbTail=/^\s+(?:is|are|was|were|has|have|had|can|may|will|would|could|should|do|does|did|in|on|at|to|for|of|with|from|by|as|or|and|the|that|which|being|found|occurs|rivers?|streams?|lakes?|mentioned)\b/i;
       const itemRegex=historical
-        ?/^\s*(?:(\d{1,3})\s*[.,:;)+-]{1,2}|[.,;•·▪\-–—=»›\\/|]|(?:[A-Za-z]\d{1,2}|\d{1,2}[A-Za-z+]|[IlL]{1,2}|[A-Za-z]{1,2})[.,:;)+-]{1,2})\s*([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u
+        ?/^\s*(?:(\d{1,3})(?!\+)\s*[.,:;)-]{1,2}|[.,;•·▪\-–—=»›\\/|]|(?:[A-Za-z]\d{1,2}|\d{1,2}[A-Za-z+]|[IlL]{1,2}|[A-Za-z]{1,2})[.,:;)+-]{1,2})\s*[‘'“"–—-]?([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u
         :/^\s*(?:(\d{1,3})\s*[.),:;]|[-•·▪◦*–—])\s+([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u;
       const overlapsExisting=(s,e)=>hits.some(h=>h.start<e&&h.end>s);
       const recoverGenusFromHeading=(rawHeading,run)=>{
         if(!rawHeading||!run.length)return "";
-        const headPart=rawHeading.trim().split(/[,:;]|[.·]{2,}/)[0]||"";
+        const stripped=rawHeading.trim().replace(/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:\d{1,3}|[A-Za-z]{1,3})\s*[.,:;)]{1,3}\s*/,"");
+        const headPart=stripped.split(/[,:;]|[.·]{2,}/)[0]||"";
         const candWords=[...headPart.matchAll(/[\p{L}\p{M}-]{6,}/gu)].map(x=>folded(x[0]).toLowerCase()).slice(0,2);
         if(!candWords.length)return "";
         const cands=new Set();
@@ -678,9 +679,12 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
             unanchoredRun.push({epRaw,epNorm,epStart,epEnd,num});
             continue;
           }
+          if(historical&&!catalogueGenus&&!pending&&unanchoredRun.length>0&&num>1&&num<=(unanchoredRun.at(-1).num||0)+2){
+            continue;
+          }
         }
         pending=null;
-        if(historical&&/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:\d{1,3}[.,:;)]\s*|[A-Za-z]{1,3}[.,:;)]\s*)?[\p{Lu}][\p{L}\p{M}-]{4,}/u.test(trimmed)&&trimmed.length<=120){
+        if(historical&&/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:\d{1,3}\s*[.,:;)]{1,3}\s*|[A-Za-z]{1,3}\s*[.,:;)]{1,3}\s*)?[\p{Lu}][\p{L}\p{M}-]{4,}/u.test(trimmed)&&trimmed.length<=120){
           if(!catalogueGenus){
             if(unanchoredRun.length)flushUnanchored();
             lastUnrecognizedHeading=rawLine;
