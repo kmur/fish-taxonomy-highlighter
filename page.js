@@ -4,6 +4,20 @@
 
   const preview = globalThis.createFishTaxonomyPreview();
   const badgeSelector = "[data-fth-managed-badge]";
+  const instanceId = "fth-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean((() => { try { return chrome?.runtime?.id; } catch { return ""; } })());
+  function contextAlive() {
+    try { return !hadRuntimeId || Boolean(chrome?.runtime?.id); } catch { return false; }
+  }
+  function isActiveOwner() {
+    if (!contextAlive()) return false;
+    const owner = document.documentElement?.getAttribute("data-fth-scanner");
+    return !owner || owner === instanceId;
+  }
+  function claimOwnership() {
+    document.documentElement?.setAttribute("data-fth-scanner", instanceId);
+    document.dispatchEvent(new Event("fth-scanner-takeover"));
+  }
   globalThis.fthI18n?.onChange(()=>{for(const badge of document.querySelectorAll(badgeSelector))globalThis.fthI18n.apply(badge);});
   const excluded = "[data-fth-managed-badge],[data-fth-badge],[data-fth-preview],script,style,noscript,template,textarea,input,select,button,iframe,svg,canvas,nav,header,footer,[aria-hidden='true'],[hidden],[contenteditable]:not([contenteditable='false'])";
   const blockElements = "p,li,td,th,blockquote,dt,dd,figcaption,h1,h2,h3,h4,h5,h6,pre,div,section,article,main,body";
@@ -27,8 +41,8 @@
   let autoInitialized = false;
   let display = {linkStyle: "badge", density: "every", higher: "all"};
   const changedSettings = new Set();
-  let matching = {quotes:true,context:true};
-  const readMatching = value => ({quotes:value?.quotes !== false, context:value?.context !== false});
+  let matching = {quotes:true,context:true,commonNames:false};
+  const readMatching = value => ({quotes:value?.quotes !== false, context:value?.context !== false, commonNames:value?.commonNames === true});
 
   function isBasinMapDocument() {
     return Boolean(document.querySelector('meta[name="basinmap-taxonomy"]'));
@@ -63,16 +77,17 @@
   // Underline style (like the AKA Species Linker): names are underlined in
   // the badge colours, no badges are inserted, and hovering or clicking a
   // name opens the card.
-  const underlineKinds = ["species", "aka", "higher", "review"];
+  const underlineKinds = ["species", "common", "aka", "higher", "review"];
   function clearHighlights() {
     for (const category of categories) CSS.highlights.delete("fth-" + category);
     for (const kind of underlineKinds) CSS.highlights.delete("fth-u-" + kind);
   }
   function underlineKind(hit) {
-    if (hit.uncertain) return "review";
     const record = snapshot.records[hit.ids[0]];
+    if (resolvePrimaryForBadge(hit, record).effectiveUncertain) return "review";
     if (record?.rank !== "species") return "higher";
-    return globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary?.isAKA ? "aka" : "species";
+    if (globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary?.isAKA) return "aka";
+    return hit.form === "common-name" ? "common" : "species";
   }
   // Pointer over an underlined name: find it with the caret under the pointer.
   let underlineFrame = 0, underlineActive = null;
@@ -91,6 +106,7 @@
     return null;
   }
   function underlinePointer(event) {
+    if (!isActiveOwner()) return;
     if ((display.linkStyle !== "underline" && !crowdedKeys.size) || underlineFrame) return;
     const {clientX: x, clientY: y} = event;
     underlineFrame = requestAnimationFrame(() => {
@@ -104,6 +120,7 @@
   }
   document.addEventListener("pointermove", underlinePointer, {passive: true});
   document.addEventListener("click", event => {
+    if (!isActiveOwner()) return;
     if ((display.linkStyle !== "underline" && !crowdedKeys.size) || event.target.closest?.("a[href]")) return;
     const found = hitAtPoint(event.clientX, event.clientY);
     if (found) { underlineActive = found.hit.key; preview.showFor({getBoundingClientRect: () => found.range.getBoundingClientRect()}, found.hit, snapshot.records, true); }
@@ -227,15 +244,35 @@
     });
   }
 
+  function resolvePrimaryForBadge(hit, record) {
+    if (!record) return {effectiveUncertain: Boolean(hit.uncertain), primary: null, primaryUrl: ""};
+    if (!hit.uncertain) {
+      const primary = globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary || null;
+      return {effectiveUncertain: false, primary, primaryUrl: primary?.url || record.col || ""};
+    }
+    // On the BasinMap profile, provisionally accepted single-taxon genera with
+    // BasinMap coverage link directly to BasinMap (hover card still shows Provisional).
+    if (hit.ids.length === 1 && record.provisional && !hit.review_reason && hit.form !== "former-genus") {
+      const primary = globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary || null;
+      if (primary?.sourceKey === "basinmap" && primary.url) {
+        return {effectiveUncertain: false, primary, primaryUrl: primary.url};
+      }
+    }
+    return {effectiveUncertain: true, primary: null, primaryUrl: ""};
+  }
+
   function makeBadge(hit) {
     const record = snapshot.records[hit.ids[0]];
-    const badge = document.createElement(hit.uncertain ? "span" : record.col ? "a" : "button");
+    const {effectiveUncertain, primaryUrl} = resolvePrimaryForBadge(hit, record);
+    const badge = document.createElement(effectiveUncertain ? "span" : primaryUrl ? "a" : "button");
     badge.setAttribute("data-fth-managed-badge", "1");
-    badge.className = "fth-badge " + (hit.uncertain ? "fth-review" :
+    badge.setAttribute("data-fth-owner", instanceId);
+    badge.className = "fth-badge " + (effectiveUncertain ? "fth-review" :
       record.rank !== "species" ? "fth-higher" :
-      hit.form === "accepted" ? "fth-species" : "fth-alternative");
-    badge.textContent = hit.form === "former-genus" ? "Split" : hit.uncertain ? "?" : "CoL ↗";
-    if (hit.uncertain) {
+      hit.form === "accepted" ? "fth-species" :
+      hit.form === "common-name" ? "fth-common" : "fth-alternative");
+    badge.textContent = hit.form === "former-genus" ? "Split" : effectiveUncertain ? "?" : "CoL ↗";
+    if (effectiveUncertain) {
       badge.title = hit.form === "former-genus"
         ? "Former genus " + hit.written + " · possible current genera: " + hit.ids.map(id => snapshot.records[id].name).join(", ")
         : "Needs review: " + hit.written;
@@ -379,37 +416,49 @@
   }
 
   function paint() {
+    if (!isActiveOwner()) { retire(); return; }
     clearHighlights();
     crowdedKeys = crowdedBlocks();
     const group = new Highlight();
     const seen = new Set();
     for (const hit of snapshot.hits) {
-      const badge = badges.get(hit.key);
+      let badge = badges.get(hit.key);
       const shown = visible(hit);
       const special = shown && emphasized(hit);
       if (badge) {
+        const record=snapshot.records[hit.ids[0]];
+        const {effectiveUncertain, primary, primaryUrl}=resolvePrimaryForBadge(hit,record);
+        const desiredTag=effectiveUncertain?"SPAN":primaryUrl?"A":"BUTTON";
+        if(badge.tagName!==desiredTag&&badge.isConnected){
+          const replacement=makeBadge(hit);
+          editPage(()=>badge.replaceWith(replacement));
+          badges.set(hit.key,replacement);
+          for(const block of blocksByKey.values()){
+            const entry=block.entries.find(e=>e.hit.key===hit.key);
+            if(entry){entry.badge=replacement;break;}
+          }
+          badge=replacement;
+        }
         const higher = hit.ids.every(id => snapshot.records[id]?.rank !== "species");
         const first = higher ? display.higher === "first" : display.density === "first";
-        const key = hit.ids.join(",") + (hit.uncertain ? "|review" : "");
+        const key = hit.ids.join(",") + (effectiveUncertain ? "|review" : "");
         const badgeShown = shown && !(higher && display.higher === "none") && !(first && seen.has(key));
         if (badgeShown) seen.add(key);
         badge.hidden = !badgeShown || (!hit.ambiguous_code && (display.linkStyle === "underline" || crowdedKeys.has(hit.key)));
         badge.classList.toggle("fth-emphasized", special);
         badge.classList.toggle("fth-subtle", display.linkStyle === "subtle" && !hit.ambiguous_code);
-        const record=snapshot.records[hit.ids[0]];
-        const primary=!hit.uncertain?globalThis.fthReferencePresentation?.(record,"preferred",[hit]).primary:null;
-        if(!hit.uncertain)globalThis.updateFishTaxonomyPrimary?.(badge,record,[hit]);
+        if(!effectiveUncertain)globalThis.updateFishTaxonomyPrimary?.(badge,record,[hit]);
         // Confirmed species code: "BER · AKA ↗"; mismatched code: "BER? · CoL ↗".
-        const code = hit.uncertain || hit.code_only || display.linkStyle === "subtle" ? "" :
+        const code = effectiveUncertain || hit.code_only || display.linkStyle === "subtle" ? "" :
           hit.code ? hit.code + " · " : hit.code_conflict ? hit.code_conflict + "? · " : "";
         // Needs review: an orange badge the size of CoL/AKA ("Review ?", "ELO · Review ?").
         const review = hit.ambiguous_code ? "Needs review" : display.linkStyle === "subtle" ? "?" : (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
-        const label = hit.form === "former-genus" ? "Split" : hit.uncertain ? review :
-          snapshot.records[hit.ids[0]]?.col
+        const label = hit.form === "former-genus" ? "Split" : effectiveUncertain ? review :
+          primaryUrl
             ? display.linkStyle === "subtle" ? "↗" : code+(primary?.shortLabel||"CoL")+" ↗"
             : display.linkStyle === "subtle" ? "?" : code+"CoL ?";
-        badge.classList.toggle("fth-code-conflict", Boolean(hit.code_conflict) && !hit.uncertain);
-        if (hit.code_conflict && !hit.uncertain) badge.setAttribute("aria-description", "Code " + hit.code_conflict + " belongs to a different species; check the listing.");
+        badge.classList.toggle("fth-code-conflict", Boolean(hit.code_conflict) && !effectiveUncertain);
+        if (hit.code_conflict && !effectiveUncertain) badge.setAttribute("aria-description", "Code " + hit.code_conflict + " belongs to a different species; check the listing.");
         if (!badge.dataset.fthColStatus && (globalThis.fthI18n?.originalText(badge)??badge.textContent) !== label) badge.textContent = label;
         globalThis.fthI18n?.apply(badge);
       }
@@ -486,18 +535,63 @@
       block.text += value;
     }
     const nonempty=blocks.filter(block=>block.text.trim());
-    let headingText="", previous=null, listParent=null, listText="";
+    let headingText="", previous=null, listParent=null, listHeading="", listText="";
+    const tableColContext=new WeakMap(), blockHeadingByParent=new WeakMap();
+    const numEntryStart=/^\s*(?:\d{1,3}\s*[.),:]|[-•·▪◦*])\s+[\p{Ll}]/u;
+    const purePageCell=/^\s*(?:\d+(?:[–-]\d+)?|p\.?\s*\d+|page|\.+|[ivxlcdm]+)\s*$/i;
     for(const item of nonempty) {
       const tag=item.container.tagName||"";
-      if(/^H[1-6]$/.test(tag)) headingText=item.text.trim().slice(0,300);
-      const list=tag==="LI"||tag==="DD"||tag==="TD";
       const parent=item.container.parentElement;
-      if(list){
-        if(parent!==listParent){
-          listParent=parent;listText=previous&&previous.text.length<=300?previous.text:"";
-        } else if(previous)listText=(listText+"\n"+previous.text).slice(-1200);
-      } else {listParent=null;listText="";}
-      item.hint=matching.context?{headingText,previousText:list?listText:"",listStart:Boolean(list)}:{};
+      if(/^H[1-6]$/.test(tag)) headingText=item.text.trim().slice(0,300);
+      if(tag==="TD"||tag==="TH"){
+        listParent=null;listHeading="";listText="";
+        const table=item.container.closest("table");
+        const colIdx=Number.isInteger(item.container.cellIndex)?item.container.cellIndex:0;
+        let colMap=table?tableColContext.get(table):null;
+        if(table&&!colMap){colMap=new Map();tableColContext.set(table,colMap);}
+        const colHeading=colMap?.get(colIdx)||"";
+        item.hint=matching.context?{headingText,previousText:colHeading,listStart:true}:{};
+        const trimmedCell=item.text.trim();
+        if(colMap&&trimmedCell&&!numEntryStart.test(trimmedCell)&&!(trimmedCell.length<=16&&purePageCell.test(trimmedCell))){
+          colMap.set(colIdx,trimmedCell.slice(0,300));
+        }
+      } else {
+        const list=tag==="LI"||tag==="DD";
+        let prevHint="";
+        let isListStart=false;
+        if(list){
+          isListStart=true;
+          if(parent!==listParent){
+            listParent=parent;
+            const parentLi=parent?.closest("li");
+            if(parentLi){
+              const head=Array.from(parentLi.childNodes).filter(n=>!["UL","OL","DL"].includes(n.nodeName)).map(n=>n.textContent).join("").trim();
+              listHeading=head.slice(0,300);
+            } else {
+              listHeading=previous&&previous.text.length<=300?previous.text.trim():"";
+            }
+            listText="";
+          } else if(previous){
+            listText=(listText+"\n"+previous.text).slice(-1200);
+          }
+          prevHint=[listHeading,listText].filter(Boolean).join("\n");
+        } else {
+          listParent=null;listHeading="";listText="";
+          const trimmed=item.text.trim();
+          const parentHeading=parent?blockHeadingByParent.get(parent)||"":"";
+          if((tag==="P"||tag==="DIV")&&numEntryStart.test(trimmed)&&parentHeading){
+            isListStart=true;
+            prevHint=parentHeading;
+          } else if(parent){
+            if(/^H[1-6]$/.test(tag)||tag==="DT"||(trimmed.length<=120&&!numEntryStart.test(trimmed))){
+              blockHeadingByParent.set(parent,trimmed);
+            } else if(trimmed.length>160){
+              blockHeadingByParent.delete(parent);
+            }
+          }
+        }
+        item.hint=matching.context?{headingText,previousText:prevHint,listStart:isListStart}:{};
+      }
       item.cacheKey=JSON.stringify([item.text,item.hint,matching]);
       previous=item;
     }
@@ -552,6 +646,7 @@
   async function perform(token) {
     await settingsReady;
     if (token !== serial) return;
+    if (!isActiveOwner()) { retire(); return; }
     if (initialCleanup) {
       // Drop old markup only once. The new marker is separate from older
       // extension versions, whose reload cleanup may still be running.
@@ -573,6 +668,24 @@
     // Page-level genus context for abbreviations ("N. rachovii" under a
     // Nothobranchius heading), carried across batches.
     const pageContext = {pageTitle: (document.querySelector("h1")?.textContent || document.title || "").trim().slice(0, 200), pageGenera: []};
+    if (matching.context && blocks.length > 80 && blocks.some(b => /[\p{Ll}]{3,}\s+(?:[\p{Lu}\p{L}'&.-]+\s+){0,3}[\p{Lu}][\p{L}\p{M}]{0,10}\./u.test(b.text))) {
+      const words = new Set();
+      outer: for (const block of blocks) {
+        for (const m of block.text.matchAll(/\b[\p{Lu}][\p{Ll}\p{M}-]{2,}\b/gu)) {
+          words.add(m[0]);
+          if (words.size >= 4000) break outer;
+        }
+      }
+      if (words.size) {
+        try {
+          const collectedGenera = await chrome.runtime.sendMessage({type: "collect-genera", words: [...words]});
+          if (token !== serial) return;
+          if (Array.isArray(collectedGenera?.genera) && collectedGenera.genera.length) {
+            pageContext.allPageGenera = collectedGenera.genera;
+          }
+        } catch {}
+      }
+    }
     for (let offset = 0; offset < blocks.length; offset += 80) {
       const batch = [...new Map(blocks.slice(offset,offset+80).map(block=>[block.cacheKey,block])).values()]
         .filter(block=>!cache.has(block.cacheKey)&&!results.has(block.cacheKey));
@@ -588,6 +701,7 @@
     }
 
     if (token !== serial) return;
+    if (!isActiveOwner()) { retire(); return; }
     // DOM text can change while the matcher is running. Retry without
     // disturbing the current annotations rather than applying stale offsets.
     if (blocks.some(block => block.spans.some(span => !span.node.isConnected ||
@@ -630,6 +744,9 @@
     const hits = [...nextBlocks.values()].flatMap(block => block.entries.map(entry => entry.hit));
     snapshot = {state: "ready", hits, records: collected, title: document.title};
     editPage(() => {
+      document.querySelectorAll(badgeSelector).forEach(el => {
+        if (el.getAttribute("data-fth-owner") !== instanceId) el.remove();
+      });
       for (const previous of blocksByKey.values()) {
         if (retained.has(previous)) continue;
         for (const entry of previous.entries) entry.badge?.remove();
@@ -677,20 +794,46 @@
     notify();
   }
 
+  function retire() {
+    mode = "";
+    serial++;
+    clearTimeout(timer);
+    observer?.disconnect();
+    observer = undefined;
+    pending = false;
+    repairAttempts = 0;
+    focus = null;
+    preview.hide();
+    cache.clear();
+    blocksByKey.clear();
+    relevantAncestors = new WeakSet();
+    initialized = false;
+    badges.clear();
+    ranges.clear();
+    codeRanges.clear();
+    splits.length = 0;
+  }
+
+  document.addEventListener("fth-scanner-takeover", () => {
+    if (!isActiveOwner()) retire();
+  });
+
   function watch() {
     if (observer) return;
     observer = new MutationObserver(mutations => {
+      if (!isActiveOwner()) { retire(); return; }
       if (!changedContent(mutations)) return;
       repairAttempts = 0;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (mode) scheduleScan();
+        if (mode && isActiveOwner()) scheduleScan();
       }, 450);
     });
     observer.observe(document.body, observeOptions);
   }
 
   function scheduleScan() {
+    if (!isActiveOwner()) { retire(); return; }
     if (!mode) return;
     if (running) {
       pending = true;
@@ -706,7 +849,7 @@
       notify();
     }).finally(() => {
       running = false;
-      if (pending && mode) {
+      if (pending && mode && isActiveOwner()) {
         pending = false;
         clearTimeout(timer);
         timer = setTimeout(() => scheduleScan(), 350);
@@ -715,6 +858,8 @@
   }
 
   function start(newMode) {
+    if (!contextAlive()) { retire(); return; }
+    claimOwnership();
     mode = newMode;
     repairAttempts = 0;
     if (document.body) watch();
@@ -737,9 +882,17 @@
     relevantAncestors = new WeakSet();
     initialized = false;
     ranges.clear(); codeRanges.clear();
+    if (document.documentElement?.getAttribute("data-fth-scanner") === instanceId) {
+      document.documentElement.removeAttribute("data-fth-scanner");
+    }
     snapshot = {state: "idle", hits: [], records: {}, title: document.title};
     notify();
   }
+
+  document.addEventListener("fth-basinmap-updated", () => {
+    if (!isActiveOwner()) { retire(); return; }
+    if (snapshot.hits.length) paint();
+  });
 
   chrome.runtime.onMessage.addListener((message, _, respond) => {
     if (message.type === "get-viewport") {
@@ -803,6 +956,7 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    if (!isActiveOwner()) { retire(); return; }
     for (const key of Object.keys(changes)) changedSettings.add(key);
     for (const key of ["autoAll", "autoSites", "pausedSites"]) {
       if (changes[key]) auto[key] = changes[key].newValue ?? (key === "autoAll" ? false : []);

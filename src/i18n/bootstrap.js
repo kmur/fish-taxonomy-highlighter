@@ -5,10 +5,15 @@
     if(v==="light"||v==="dark")document.documentElement.dataset.theme=v;
     else delete document.documentElement.dataset.theme;
   };
+  const applyTempUnit=v=>{globalThis.fthTempUnit=v==="f"?"f":"c";};
   try{
     if(globalThis.chrome?.storage?.local){
-      void chrome.storage.local.get("uiTheme").then(s=>applyTheme(s?.uiTheme)).catch(()=>{});
-      chrome.storage.onChanged?.addListener((changes,area)=>{if(area==="local"&&changes.uiTheme)applyTheme(changes.uiTheme.newValue);});
+      void chrome.storage.local.get(["uiTheme","tempUnit"]).then(s=>{applyTheme(s?.uiTheme);applyTempUnit(s?.tempUnit);}).catch(()=>{});
+      chrome.storage.onChanged?.addListener((changes,area)=>{
+        if(area!=="local")return;
+        if(changes.uiTheme)applyTheme(changes.uiTheme.newValue);
+        if(changes.tempUnit)applyTempUnit(changes.tempUnit.newValue);
+      });
     }
   }catch{}
   const i=globalThis.fthI18n;

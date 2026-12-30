@@ -25,10 +25,10 @@ test("createCommandPalette opens, filters, navigates via Arrow keys, runs via En
   const palette = createCommandPalette({
     doc: document,
     getActions: () => [
-      { id: "first", category: "Matches", title: "Scan this page", run: () => ran.push("first") },
-      { id: "hidden-act", category: "BasinMap", title: "Hidden action", hidden: true, run: () => ran.push("hidden") },
-      { id: "second", category: "BasinMap", title: "Filter to Mapped on BasinMap", run: () => ran.push("second") },
-      { id: "third", category: "View", title: "Switch to dark theme", run: () => ran.push("third") },
+      { id: "first", group: "Scan & inspect", category: "Matches", title: "Scan this page", run: () => ran.push("first") },
+      { id: "hidden-act", group: "BasinMap", category: "BasinMap", title: "Hidden action", hidden: true, run: () => ran.push("hidden") },
+      { id: "second", group: "Filter & compare", category: "BasinMap", title: "Filter to Mapped on BasinMap", run: () => ran.push("second") },
+      { id: "third", group: "Appearance & help", category: "View", title: "Switch to dark theme", run: () => ran.push("third") },
     ],
   });
 
@@ -39,6 +39,10 @@ test("createCommandPalette opens, filters, navigates via Arrow keys, runs via En
   palette.open();
   assert.equal(palette.isOpen(), true);
   assert.equal(document.querySelectorAll(".cmd-palette-item").length, 3);
+  assert.deepEqual(
+    [...document.querySelectorAll(".cmd-palette-group-label")].map((el) => el.textContent),
+    ["Scan & inspect", "Filter & compare", "Appearance & help"]
+  );
 
   const input = document.querySelector(".cmd-palette-input");
   assert.ok(input);

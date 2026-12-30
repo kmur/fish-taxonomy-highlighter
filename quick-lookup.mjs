@@ -1,6 +1,6 @@
 // Popup-only index. Nothing in the passive document matcher calls this module.
 import {resolveSubgenus,latinEndingForms} from "./subgenus-matcher.mjs";
-import {ENV_BITS, environmentText} from "./reference-filters.mjs";
+import {ENV_BITS, environmentText, effectiveEnvironment} from "./reference-filters.mjs";
 import {buildTaxonExternalLinks} from "./taxon-external-links.mjs";
 import {REVIEWED_SPELLINGS,REVIEWED_COMBINATIONS} from "./spelling-variants.mjs";
 
@@ -10,7 +10,7 @@ const ranks = ["order","family","genus","species"];
 const letter = /[\p{L}\p{M}]/u;
 const rawKey = name => String(name??"").normalize("NFC").trim().toLowerCase().replace(/\s+/g," ");
 export function normalizeLookupName(name, expand = false) {
-  let value = rawKey(name).replace(/æ/g,"ae").replace(/œ/g,"oe").replace(/ß/g,"ss");
+  let value = rawKey(name).replace(/æ/g,"ae").replace(/œ/g,"oe").replace(/ß/g,"ss").replace(/đ/g,"d");
   if(expand) value = value.replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue");
   return value.normalize("NFD").replace(/\p{M}/gu,"");
 }
@@ -75,7 +75,7 @@ export function selectionLookupText(value) {
 
 // The raw bundled rows are retained only while lookup is open. Additional
 // crosswalks are attached to small result records on demand.
-export function createLookupIndex(source, vernaculars = null, aquariumAliases = null) {
+export function createLookupIndex(source, vernaculars = null, aquariumAliases = null, waterRanges = null) {
   const taxa=source.taxa;
   const fields=source.references?.fields||[];
   const refRows=new Map((source.references?.rows||[]).map(row=>[row[0],row]));
@@ -83,9 +83,10 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
   const rowRank=id=>Array.isArray(taxa[id])?ranks[taxa[id][1]]:taxa[id]?.rank;
   const rowParent=id=>Array.isArray(taxa[id])?taxa[id][2]:taxa[id]?.parent_id;
   const rowFlags=id=>(Array.isArray(taxa[id])?taxa[id][3]:taxa[id]?.flags)||0;
-  const entries=[], buckets=new Map(), words=new Map(), exactNames=new Map();
-  const acceptedIds=new Set(), historicalGenera=new Map();
+  const entries=[], buckets=new Map(), words=new Map(), exactNames=new Map(), foldedExactNames=new Map();
+  const acceptedIds=new Set(), historicalGenera=new Map(), formerInGenus=new Map(), vernacularIds=new Set();
   const exactList=key=>{const value=exactNames.get(key);return value===undefined?[]:typeof value==="number"?[value]:value;};
+  const foldedList=key=>{const value=foldedExactNames.get(key);return value===undefined?[]:typeof value==="number"?[value]:value;};
   const genusOf=id=>{for(let cursor=id;cursor>=0;cursor=rowParent(cursor))if(rowRank(cursor)==="genus")return cursor;return -1;};
   function add(name,id,kind="synonym",known="",priority=0){
     if(typeof name!=="string"||!taxa[id])return;
@@ -97,12 +98,16 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
       entries.push({name,id,kind,known,priority:Number(priority)||0,lower,variants:variants.length===1?variants[0]:variants});
       exactNames.set(lower,exact.length?[...exact,index]:index);
       const indexed=new Set();
-      for(const key of variants)for(const token of tokenized(key)){
-        if(token.length<3)continue;
-        const prefix=token.slice(0,3);
-        if(!indexed.has(prefix)){indexed.add(prefix);if(!buckets.has(prefix))buckets.set(prefix,[]);buckets.get(prefix).push(index);}
-        if(!words.has(token))words.set(token,[]);
-        const ids=words.get(token);if(ids.at(-1)!==index)ids.push(index);
+      for(const key of variants){
+        const fk=foldedList(key);
+        foldedExactNames.set(key,fk.length?[...fk,index]:index);
+        for(const token of tokenized(key)){
+          if(token.length<3)continue;
+          const prefix=token.slice(0,3);
+          if(!indexed.has(prefix)){indexed.add(prefix);if(!buckets.has(prefix))buckets.set(prefix,[]);buckets.get(prefix).push(index);}
+          if(!words.has(token))words.set(token,[]);
+          const ids=words.get(token);if(ids.at(-1)!==index)ids.push(index);
+        }
       }
     }else if((Number(priority)||0)>(entries[existingIdx].priority||0)){
       entries[existingIdx].priority=Number(priority)||0;
@@ -118,7 +123,15 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
   }
   for(const [name,id] of source.aliases||[]){
     if(rowRank(id)!=="species"||(rowFlags(id)&1))continue;
-    const group=historicalGenera.get(name.split(" ")[0]);if(!group)continue;
+    const aliasGenus=name.split(" ")[0]||"";
+    const acceptedName=rowName(id)||"", acceptedGenus=acceptedName.split(" ")[0]||"";
+    if(aliasGenus&&acceptedGenus&&aliasGenus.toLowerCase()!==acceptedGenus.toLowerCase()&&/^[A-Z][a-zA-Z-]+$/.test(aliasGenus)){
+      const gKey=aliasGenus.toLowerCase();
+      if(!formerInGenus.has(gKey))formerInGenus.set(gKey,new Map());
+      const bucket=formerInGenus.get(gKey);
+      if(!bucket.has(id))bucket.set(id,{historicalName:name,acceptedId:id,acceptedName});
+    }
+    const group=historicalGenera.get(aliasGenus);if(!group)continue;
     const genus=genusOf(id);if(genus>=0&&!(rowFlags(genus)&1))group.add(genus);
   }
   for(const [name,ids] of historicalGenera)if(ids.size>1)for(const id of ids)add(name,id,"former_genus");
@@ -132,10 +145,10 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     if(ids.length===1&&!exactNames.has(rawKey(written)))add(written,ids[0],"reader_verified_combination");
   }
   for(const pair of vernaculars?.names||[]){
-    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular","",Number(pair[2])||0);
+    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string"){add(pair[1],pair[0],"vernacular","",Number(pair[2])||0);vernacularIds.add(pair[0]);}
   }
   for(const pair of aquariumAliases?.names||[]){
-    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string")add(pair[1],pair[0],"vernacular","",Number(pair[2])||1);
+    if(Array.isArray(pair)&&typeof pair[0]==="number"&&typeof pair[1]==="string"){add(pair[1],pair[0],"vernacular","",Number(pair[2])||1);vernacularIds.add(pair[0]);}
   }
   acceptedIds.clear();historicalGenera.clear();
   const variantsOf=entry=>typeof entry.variants==="string"?[entry.variants]:entry.variants;
@@ -164,7 +177,13 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     if(group!=null&&(rank!=="species"||!within(id,group)))return false;
     if(filters.rank&&filters.rank!=="all"&&rank!==filters.rank)return false;
     if(filters.habitat&&filters.habitat!=="all"){
-      if(rank!=="species"||!(ref(id,"environment")&ENV_BITS[filters.habitat]))return false;
+      const env=effectiveEnvironment({
+        accepted_name:rowName(id),
+        rank,
+        flags:rowFlags(id),
+        environment:ref(id,"environment"),
+      });
+      if(rank!=="species"||!(env&ENV_BITS[filters.habitat]))return false;
     }
     if(filters.threatened&&(rank!=="species"||!["VU","EN","CR"].includes(ref(id,"iucn_category"))))return false;
     return true;
@@ -176,8 +195,11 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     const refs=refRows.get(id);fields.forEach((key,i)=>{if(refs?.[i+1]!=null)record[key]=refs[i+1];});
     if(source.sources?.fishbase)record.fishbase_checked=true;
     const lineage=[];for(let cursor=id;cursor>=0;cursor=rowParent(cursor))lineage.unshift({id:cursor,name:rowName(cursor),rank:rowRank(cursor)});
-    return {...record,id,name:record.accepted_name,lineage,provisional:Boolean(rowFlags(id)&1),extinct:Boolean(rowFlags(id)&2),
-      environment_text:environmentText(record.environment),iucn_version:source.sources?.iucn?.version||"",external_links:buildTaxonExternalLinks(record)};
+    const water_range=waterRanges?.ranges?.[String(id)]||null;
+    const effEnv=effectiveEnvironment(record,lineage);
+    return {...record,...(effEnv!=null?{environment:effEnv}:{}),id,name:record.accepted_name,lineage,provisional:Boolean(rowFlags(id)&1),extinct:Boolean(rowFlags(id)&2),
+      environment_text:environmentText(effEnv),iucn_version:source.sources?.iucn?.version||"",external_links:buildTaxonExternalLinks(record),
+      ...(water_range?{water_range}:{})};
   }
   function candidates(queryKeys) {
     const ids=new Set();
@@ -185,6 +207,7 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
       const tokens=tokenized(key).filter(t=>t.length>=3);
       for(const token of tokens){for(const i of buckets.get(token.slice(0,3))||[])ids.add(i);}
       for(const i of exactList(rawKey(key)))ids.add(i);
+      for(const i of foldedList(rawKey(key)))ids.add(i);
     }
     return ids;
   }
@@ -223,11 +246,16 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     // normalize to the indexed binomial; embedded parentheses are resolved
     // using both of the written genera rather than stripped indiscriminately.
     let q=rawKey(query);
+    const lNumMatch=q.match(/^l[\s-]*0*(\d{1,3})$/);if(lNumMatch)q="l"+lNumMatch[1].padStart(3,"0");
     const outer=q.match(/^\(\s*([\p{L}\p{M}-]+\s+[\p{L}\p{M}-]+)\s*\)$/u);if(outer)q=outer[1];
     const repeat=q.match(/^([\p{L}\p{M}-]+) ([\p{L}\p{M}-]+) \2$/u);if(repeat)q=repeat[1]+" "+repeat[2];
     const sub=q.match(/^([\p{L}\p{M}-]+)(\.)?\s*\(\s*([\p{L}\p{M}-]+)\s*\)\s+([\p{L}\p{M}-]+)(?:\s+\4)?$/u);
     const qkeys=keys(q,true), usable=q.length>=3 && q.length<=100 && letter.test(q);
     const results=new Map(), exactMatches=new Set();
+    const mentionedGenera=new Set();
+    if(mentions&&typeof mentions.keys==="function"){
+      for(const mid of mentions.keys()){const gId=genusOf(mid);if(gId>=0)mentionedGenera.add(gId);}
+    }
     function addMatch(i,info){
       const entry=entries[i], id=entry.id;
       if(!allowed(id,filters,group))return;
@@ -246,6 +274,8 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
         Number(Boolean(a.normal))-Number(Boolean(b.normal)) ||
         (a.distance??0)-(b.distance??0) || Number(Boolean(b.exactToken))-Number(Boolean(a.exactToken)) ||
         Number(Boolean(mentionCount(b.id)))-Number(Boolean(mentionCount(a.id))) ||
+        Number(mentionedGenera.has(genusOf(b.id)))-Number(mentionedGenera.has(genusOf(a.id))) ||
+        Number(vernacularIds.has(b.id))-Number(vernacularIds.has(a.id)) ||
         Number(Boolean(rowFlags(a.id)&1))-Number(Boolean(rowFlags(b.id)&1)) ||
         kindOrder(a.kind)-kindOrder(b.kind) ||
         sortNames.compare(rowName(a.id),rowName(b.id)) || a.id-b.id;
@@ -291,6 +321,10 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
               if(Math.abs(word.length-candidate.length)>cap||(word.length>=8&&word[0]!==candidate[0]))continue;
               const distance=spellingDistance(word,candidate,cap);
               if(!distance||distance>cap)continue;
+              if(word.endsWith("fish")&&candidate.endsWith("fish")&&word.length>4&&candidate.length>4){
+                const stemA=word.slice(0,-4),stemCap=stemA.length<=5?1:fuzzyLimit(stemA);
+                if(distance>stemCap)continue;
+              }
               for(const i of words.get(candidate)){
                 const entry=entries[i];
                 if(parts.length===2&&!variantsOf(entry).some(key=>{const t=tokenized(key);return t.length===2&&t[target]===candidate&&t[1-target].startsWith(parts[1-target]);}))continue;
@@ -328,6 +362,28 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     });
     return {rows,total,offset,limited:offset+rows.length<total,suggestionsLimited:unique.length>total};
   }
-  return {search,recordFor,stats:{records:taxa.length,names:entries.length,buckets:buckets.size,
+  function formerlyPlacedInGenus(genusName) {
+    const key = rawKey(genusName);
+    const bucket = formerInGenus.get(key);
+    if (!bucket || !bucket.size) return { total: 0, items: [] };
+    const items = [...bucket.values()].sort((a, b) => sortNames.compare(a.historicalName, b.historicalName) || a.acceptedId - b.acceptedId);
+    return { total: items.length, items };
+  }
+  function speciesCountFor(id) {
+    return children.get(id)?.length || 0;
+  }
+  const synonymsById = new Map();
+  for (const [name, tid] of source.aliases || []) {
+    if (typeof name !== "string" || typeof tid !== "number") continue;
+    if (name === rowName(tid)) continue;
+    if (!synonymsById.has(tid)) synonymsById.set(tid, new Set());
+    synonymsById.get(tid).add(name);
+  }
+  function synonymsFor(id) {
+    const set = synonymsById.get(id);
+    if (!set || !set.size) return [];
+    return [...set].sort((a, b) => sortNames.compare(a, b));
+  }
+  return {search,recordFor,formerlyPlacedInGenus,speciesCountFor,synonymsFor,stats:{records:taxa.length,names:entries.length,buckets:buckets.size,
     prefixBytes:[...buckets.values()].reduce((n,a)=>n+a.byteLength,0)}};
 }

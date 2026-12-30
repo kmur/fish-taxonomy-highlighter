@@ -1,10 +1,13 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
 import {pdfCounts,normalizeExportRange,pdfExportHits,createPdfExportControls,readingPosition} from "../pdf-reading-ui.mjs";
 import {createPdfPanelHandler,paintPdfPanel} from "../pdf-panel-bridge.mjs";
 import {crowdedPage} from "../taxonomy.mjs";
 import {documentCsv} from "../document-export.mjs";
+import {buildResearchPdf} from "../pdf-research-export.mjs";
+const P=createRequire(import.meta.url)("../vendor/pdf-lib/pdf-lib.min.js");
 const JSDOM=process.env.FTH_TEST_DOM_MODULE?(await import(process.env.FTH_TEST_DOM_MODULE)).JSDOM:null;
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const records={a:{name:"Aphyosemion australe",rank:"species",lineage:[]},b:{name:"Epiplatys",rank:"genus",lineage:[]}};
@@ -37,7 +40,7 @@ test("export dialog defaults to current page; presets preserve native settings a
  assert.equal($("export-range-fields").hidden,true);
  assert.equal($("export-start").disabled,true);
  assert.equal(ctrl.read().start,158);assert.equal(ctrl.read().end,158);
- assert.match($("export-preview-counts").textContent,/2 confirmed taxa · 1 species mentions/);
+ assert.match($("export-preview-counts").textContent,/1 species \(1 mentions\) · 1 higher-rank/);
  const change=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new dom.window.Event("change",{bubbles:true}));};
  change("export-format","research");assert.equal(ctrl.read().sidebar,true);
  assert.equal($("export-preview-overflow").hidden,false);
@@ -46,10 +49,10 @@ test("export dialog defaults to current page; presets preserve native settings a
  $("export-review").checked=true;$("export-review").dispatchEvent(new dom.window.Event("change",{bubbles:true}));
  assert.match($("export-preview-review").textContent,/1 review mentions included/);
  change("export-range-mode","all");assert.equal(ctrl.read().start,1);assert.equal(ctrl.read().end,162);
- assert.match($("export-preview-counts").textContent,/2 confirmed taxa · 3 species mentions/);
+ assert.match($("export-preview-counts").textContent,/1 species \(3 mentions\) · 1 higher-rank/);
  change("export-range-mode","range");assert.equal($("export-start").disabled,false);
  change("export-start","160");change("export-end","162");assert.equal(ctrl.read().start,160);assert.equal(ctrl.read().end,162);
- assert.match($("export-preview-counts").textContent,/1 confirmed taxa · 1 species mentions/);
+ assert.match($("export-preview-counts").textContent,/1 species · 1 mentions/);
  ctrl.open(33,162);assert.equal(ctrl.read().start,33);assert.equal(ctrl.read().end,33);assert.equal($("export-start").disabled,true);
  change("export-format","linked");assert.equal(ctrl.read().sidebar,false);assert.equal(ctrl.read().review,false);
  dom.window.close();
@@ -87,4 +90,36 @@ test("toolbar keeps core actions available and secondary settings inside accessi
  const html=read("pdf.html");
  for(const id of ["pdf-prev","page-number","pdf-next","fit-width","ocr-tools-toggle","toggle-matches","export","pdf-reading-mode","pdf-file-menu","pdf-options","pdf-more","ocr-return","export-format"])assert.ok(html.includes('id="'+id+'"'));
  assert.match(read("pdf.mjs"),/pdfMatchesVisible:show/);assert.match(read("pdf.mjs"),/badgesForced\.add\(entry\.number\)/);
+});
+test("crowded PDF prose with 1-5 badges switches to underlines when overlapping body text, and stays badges when clear",()=>{
+ const sparse=Array.from({length:3},(_,i)=>({rect:{x:100,y:60+i*120,width:70,height:10},label:"BasinMap ↗",index:-1}));
+ const bodyClear=[{x:30,y:80,width:240,height:10},{x:30,y:200,width:240,height:10}];
+ assert.equal(crowdedPage(sparse,bodyClear,1),false);
+ const bodyAbove=[{x:80,y:45,width:180,height:10},{x:80,y:165,width:180,height:10},{x:80,y:285,width:180,height:10}];
+ assert.equal(crowdedPage(sparse,bodyAbove,1),true);
+});
+test("subset PDF export copies only selected pages and prunes unreferenced payloads",async()=>{
+ const src=await P.PDFDocument.create();
+ const p1=src.addPage([300,400]);
+ p1.drawText("Aphyosemion australe",{x:30,y:340,size:12});
+ const blobText=Array.from({length:250},(_,i)=>`Line ${i}: Epiplatys fasciolatus Nothobranchius rachovii Fundulopanchax gardneri`).join(" ");
+ for(let n=2;n<=10;n++){
+  const p=src.addPage([300,400]);
+  for(let row=0;row<18;row++)p.drawText(blobText.slice(row*45,row*45+60),{x:20,y:380-row*16,size:9});
+ }
+ const fullBytes=await src.save();
+ const entries=Array.from({length:10},(_,i)=>({number:i+1,viewport:{width:300,height:400,convertToPdfPoint:(x,y)=>[x,400-y]},matches:[]}));
+ const subset=await buildResearchPdf(P,fullBytes,entries,records,{start:1,end:1,sidebar:false,highlights:false});
+ assert.equal(subset.outputPages,1);
+ assert.ok(subset.bytes.length<fullBytes.length*0.4,"subset PDF should prune pages 2-10 payload ("+subset.bytes.length+" vs "+fullBytes.length+")");
+});
+test("documentCsv appends BasinMap columns only when basinMapDoc is supplied",()=>{
+ const bmRecords={a:{id:"a",col_id:"COL123",name:"Aphyosemion australe",accepted_name:"Aphyosemion australe",rank:"species",lineage:[]}};
+ const bmHits=[{page:1,ids:["a"],written:"Aphyosemion australe"}];
+ const withoutBm=documentCsv(bmHits,bmRecords,{title:"doc.pdf",basinMapDoc:null});
+ assert.doesNotMatch(withoutBm,/BasinMap URL/);
+ const fakeBmDoc={schema:"basinmap-species-maps/1",maps:[{id:"default",title:"Killifish"}],species:{COL123:["Aphyosemion australe",[[0,12,4]],{}]}};
+ const withBm=documentCsv(bmHits,bmRecords,{title:"doc.pdf",basinMapDoc:fakeBmDoc});
+ assert.match(withBm,/BasinMap URL/);
+ assert.match(withBm,/https:\/\/(?:staging\.)?basinmap\.org\/\?species=COL123/);
 });

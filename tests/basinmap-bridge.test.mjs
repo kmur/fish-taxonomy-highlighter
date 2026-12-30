@@ -9,15 +9,25 @@ import { documentCsv, basinMapLocalitiesCsv } from "../document-export.mjs";
 import {
   BASINMAP_ENABLED_KEY,
   BASINMAP_SYNC_KEY,
+  BASINMAP_TARGET_KEY,
   BASINMAP_CACHE_KEY,
   BASINMAP_ORIGIN,
   DEFAULT_PAUSED_ORIGINS,
   DEFAULT_PAUSED_APPLIED_KEY,
+  isBasinMapFeatureAvailable,
+  isBasinMapDefaultPrimary,
+  isFreshwaterFishRecord,
+  normalizeBasinMapTarget,
+  getBasinMapSiteOrigin,
+  setActiveBasinMapTarget,
   isBasinMapSiteUrl,
   applyDefaultPausedSites,
   lookupBasinMapSpecies,
   lookupBasinMapTaxon,
   matchesBasinMapFilter,
+  buildGenusPageUrl,
+  buildHabitatPageUrl,
+  buildComparePageUrl,
   buildMultiSpeciesMapUrl,
   buildBasinMapSearchUrl,
   buildBasinMapEmbedUrl,
@@ -50,12 +60,13 @@ test("bundled BasinMap snapshot matches DATA_SOURCES.json and expected species s
   assert.equal(fl4m.name, "Aphyosemion australe");
   assert.ok(fl4m.records > 0 && fl4m.basins > 1);
   assert.equal(fl4m.singleBasin, false);
-  assert.equal(fl4m.primaryUrl, "https://basinmap.org/?species=FL4M");
+  assert.equal(fl4m.primaryUrl, "https://staging.basinmap.org/?species=FL4M");
+  assert.equal(fl4m.habitatUrl, "https://staging.basinmap.org/habitat?species=FL4M");
 
   const carp = lookupBasinMapSpecies(doc, "33HRJ");
   assert.ok(carp);
   assert.equal(carp.invasiveWatch, true);
-  assert.equal(carp.invasiveUrl, "https://basinmap.org/?dataset=invasive-watch&report=species&species=33HRJ");
+  assert.equal(carp.invasiveUrl, "https://staging.basinmap.org/?dataset=invasive-watch&report=species&species=33HRJ");
 });
 
 test("lookupBasinMapSpecies handles single-basin, sensitive flags, and non-default maps", () => {
@@ -78,11 +89,11 @@ test("lookupBasinMapSpecies handles single-basin, sensitive flags, and non-defau
   assert.equal(rare.sensitive, true);
   assert.equal(rare.iucn, "CR");
   assert.equal(rare.invasiveWatch, false);
-  assert.equal(rare.primaryUrl, "https://basinmap.org/?dataset=cichlidae&report=species&species=RARE1");
+  assert.equal(rare.primaryUrl, "https://staging.basinmap.org/?dataset=cichlidae&report=species&species=RARE1");
 
   const inv = lookupBasinMapSpecies(doc, "INV2");
   assert.equal(inv.invasiveWatch, true);
-  assert.equal(inv.invasiveUrl, "https://basinmap.org/?dataset=invasive-watch&report=species&species=INV2");
+  assert.equal(inv.invasiveUrl, "https://staging.basinmap.org/?dataset=invasive-watch&report=species&species=INV2");
   assert.equal(lookupBasinMapSpecies(doc, "MISSING"), null);
 });
 
@@ -132,7 +143,7 @@ test("BasinMap external provider is opt-in and only attaches when enabled", asyn
     const bmLink = onLinks.find((l) => l.sourceKey === "basinmap");
     assert.deepEqual(bmLink, {
       label: "BasinMap",
-      url: "https://basinmap.org/?species=FL4M",
+      url: "https://staging.basinmap.org/?species=FL4M",
       sourceKey: "basinmap",
     });
 
@@ -210,37 +221,76 @@ test("loadBasinMapState defaults to enabled with bundled snapshot, respects fals
   }
 });
 
-test("buildMultiSpeciesMapUrl chooses optimal dataset and deduplicates keys", () => {
+test("buildMultiSpeciesMapUrl groups cross-map species cleanly without overlay flooding and deduplicates keys", () => {
   const doc = loadJson("data/basinmap-species.json");
   assert.equal(buildMultiSpeciesMapUrl(doc, ["UNKNOWN"]), null);
 
   const one = buildMultiSpeciesMapUrl(doc, ["FL4M", "UNKNOWN", "FL4M"]);
   assert.equal(one.count, 1);
-  assert.equal(one.url, "https://basinmap.org/?species=FL4M");
+  assert.equal(one.groups.length, 1);
+  assert.equal(one.url, "https://staging.basinmap.org/?species=FL4M");
 
   const multi = buildMultiSpeciesMapUrl(doc, ["FL4M", "D559C", "33HRJ", "FL4M"]);
-  assert.equal(multi.count, 3);
+  assert.equal(multi.totalCovered, 3);
+  assert.equal(multi.count, 2);
   assert.equal(multi.datasetId, "default");
-  assert.deepEqual(multi.overlays, ["invasive-watch"]);
-  assert.equal(multi.url, "https://basinmap.org/?ov=invasive-watch&species=FL4M,D559C,33HRJ");
+  assert.deepEqual(multi.overlays, []);
+  assert.equal(multi.multiMap, true);
+  assert.equal(multi.url, "https://staging.basinmap.org/?species=FL4M,D559C");
+  assert.equal(multi.groups.length, 2);
+  assert.equal(multi.groups[0].datasetId, "default");
+  assert.equal(multi.groups[1].datasetId, "cyprinidae");
+  assert.equal(multi.groups[1].url, "https://staging.basinmap.org/?dataset=cyprinidae&report=species&species=33HRJ");
+
+  const crossWithAllFishes = {
+    schema: "basinmap-species-maps/1",
+    maps: [
+      { id: "default", title: "Killifish" },
+      { id: "cyprinidae", title: "Cyprinids" },
+      { id: "all_fishes", title: "All fishes together" },
+    ],
+    species: {
+      FL4M: ["Aphyosemion australe", [[0, 38, 10]]],
+      "33HRJ": ["Cyprinus carpio", [[1, 321826, 2262]]],
+    },
+  };
+  const cross = buildMultiSpeciesMapUrl(crossWithAllFishes, ["FL4M", "33HRJ"]);
+  assert.equal(cross.datasetId, "all_fishes");
+  assert.equal(cross.url, "https://staging.basinmap.org/?dataset=all_fishes&species=FL4M,33HRJ");
 });
 
-test("lookupBasinMapTaxon covers genera/families and builds embed HTML safely", () => {
+test("lookupBasinMapTaxon covers genera/families including killifish & NA native families and builds embed HTML cleanly", () => {
   const doc = loadJson("data/basinmap-species.json");
   const genus = lookupBasinMapTaxon(doc, { rank: "genus", name: "Aphyosemion" });
   assert.ok(genus && genus.speciesCount > 5 && genus.records > 100);
   assert.equal(genus.primaryMapId, "default");
-  assert.equal(genus.primaryUrl, "https://basinmap.org/?taxon=genus%3AAphyosemion");
+  assert.equal(genus.primaryUrl, "https://staging.basinmap.org/genus?name=Aphyosemion");
 
   const family = lookupBasinMapTaxon(doc, { rank: "family", name: "Cichlidae" });
   assert.ok(family && family.speciesCount > 500);
   assert.equal(family.primaryMapId, "cichlidae");
-  assert.equal(family.primaryUrl, "https://basinmap.org/?dataset=cichlidae&taxon=family%3ACichlidae");
+  assert.equal(family.primaryUrl, "https://staging.basinmap.org/?dataset=cichlidae&taxon=family%3ACichlidae");
+
+  for (const [famName, expectedDs] of [
+    ["Nothobranchiidae", "default"],
+    ["Rivulidae", "default"],
+    ["Fundulidae", "default"],
+    ["Cyprinodontidae", "default"],
+    ["Goodeidae", "default"],
+    ["Poeciliidae", "default"],
+    ["Ictaluridae", "siluriformes"],
+    ["Cottidae", "sculpins"],
+    ["Esocidae", "esociformes"],
+  ]) {
+    const fHit = lookupBasinMapTaxon(doc, { rank: "family", name: famName });
+    assert.ok(fHit && fHit.primaryMapId === expectedDs, `Expected ${famName} -> ${expectedDs}, got ${JSON.stringify(fHit)}`);
+    assert.match(fHit.primaryUrl, new RegExp(`taxon=family%3A${famName}`));
+  }
 
   const sp = lookupBasinMapSpecies(doc, "FL4M");
-  assert.equal(buildBasinMapEmbedUrl(sp), "https://basinmap.org/?embed=1&taxon=species%3AAphyosemion%20australe");
+  assert.equal(buildBasinMapEmbedUrl(sp), "https://staging.basinmap.org/?embed=1&taxon=species%3AAphyosemion%20australe");
   const html = formatBasinMapEmbedHtml(genus);
-  assert.match(html, /^<iframe src="https:\/\/basinmap\.org\/\?embed=1&amp;taxon=genus%3AAphyosemion"/);
+  assert.match(html, /^<iframe src="https:\/\/staging\.basinmap\.org\/\?embed=1&amp;taxon=genus%3AAphyosemion"/);
   assert.match(html, /referrerpolicy="no-referrer"/);
 });
 
@@ -267,7 +317,7 @@ test("documentCsv appends BasinMap columns when basinMapDoc is supplied", () => 
   const lines = withBm.trim().split("\r\n");
   assert.equal(lines.length, 2);
   assert.match(lines[0], /,"BasinMap URL","BasinMap GBIF records","BasinMap basins \(L6\)","BasinMap flags"$/);
-  assert.match(lines[1], /,"https:\/\/basinmap\.org\/\?species=FL4M","38","10",""/);
+  assert.match(lines[1], /,"https:\/\/staging\.basinmap\.org\/\?species=FL4M","38","10",""/);
 });
 
 test("matchesBasinMapFilter and basinMapLocalitiesCsv support filter modes and locality uploads", () => {
@@ -331,26 +381,406 @@ test("buildBasinMapSearchUrl resolves covered taxa and falls back cleanly by tax
   const doc = loadJson("data/basinmap-species.json");
   assert.equal(
     buildBasinMapSearchUrl(doc, "Aphyosemion australe", { col_id: "FL4M", rank: "species", name: "Aphyosemion australe" }),
-    "https://basinmap.org/?species=FL4M"
+    "https://staging.basinmap.org/?species=FL4M"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Gadus morhua", { col_id: "GADV", rank: "species", name: "Gadus morhua" }),
-    "https://basinmap.org/?species=GADV"
+    "https://staging.basinmap.org/?species=GADV"
+  );
+  assert.equal(
+    buildBasinMapSearchUrl(doc, "Gadus", { rank: "genus", name: "Gadus" }),
+    "https://staging.basinmap.org/genus?name=Gadus"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Cyprinidae"),
-    "https://basinmap.org/?taxon=family%3ACyprinidae"
+    "https://staging.basinmap.org/?taxon=family%3ACyprinidae"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Nothobranchius"),
-    "https://basinmap.org/?taxon=genus%3ANothobranchius"
+    "https://staging.basinmap.org/genus?name=Nothobranchius"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "Nothobranchius (Aphyobranchius) janitor"),
-    "https://basinmap.org/?taxon=species%3ANothobranchius%20janitor"
+    "https://staging.basinmap.org/genus?name=Nothobranchius"
   );
   assert.equal(
     buildBasinMapSearchUrl(doc, "bluefin killifish"),
-    "https://basinmap.org/?taxon=common%3Abluefin%20killifish"
+    "https://staging.basinmap.org/?taxon=common%3Abluefin%20killifish"
   );
+});
+
+test("target switching (staging vs production), new deep-link builders, and store build gating work cleanly", async () => {
+  assert.equal(isBasinMapFeatureAvailable(), true);
+  assert.equal(normalizeBasinMapTarget(undefined), "staging");
+  assert.equal(getBasinMapSiteOrigin("production"), "https://basinmap.org");
+  assert.equal(buildGenusPageUrl("Aphyosemion", "production"), "https://basinmap.org/genus?name=Aphyosemion");
+  const doc = loadJson("data/basinmap-species.json");
+  assert.equal(buildHabitatPageUrl("FL4M", "staging"), "https://staging.basinmap.org/habitat?species=FL4M");
+  assert.equal(buildHabitatPageUrl("LH94", "cichlidae", "staging"), "https://staging.basinmap.org/habitat?dataset=cichlidae&species=LH94");
+  assert.equal(lookupBasinMapSpecies(doc, "LH94").habitatUrl, "https://staging.basinmap.org/habitat?dataset=cichlidae&species=LH94");
+  assert.equal(buildComparePageUrl(["FL4M"], doc, "staging"), "");
+  assert.equal(
+    buildComparePageUrl(["FL4M", "LH94", "3BL2Q"], doc, "staging"),
+    "https://staging.basinmap.org/compare?species=default:FL4M,cichlidae:LH94,percidae:3BL2Q"
+  );
+  assert.equal(buildComparePageUrl(["FL4M", "33HRJ", "FL4M", "D559C"], "production"), "https://basinmap.org/compare?species=FL4M,33HRJ,D559C");
+
+  setActiveBasinMapTarget("production");
+  try {
+    assert.equal(lookupBasinMapSpecies(doc, "FL4M").primaryUrl, "https://basinmap.org/?species=FL4M");
+  } finally {
+    setActiveBasinMapTarget("staging");
+  }
+
+  const prevConfig = globalThis.fthBuildConfig;
+  globalThis.fthBuildConfig = Object.freeze({
+    profile: "store",
+    basinMapFeatureAvailable: false,
+    basinMapDefaultEnabled: false,
+    basinMapDefaultTarget: "production",
+  });
+  try {
+    assert.equal(isBasinMapFeatureAvailable(), false);
+    const storeState = await loadBasinMapState({});
+    assert.equal(storeState.available, false);
+    assert.equal(storeState.enabled, false);
+    assert.equal(storeState.doc, null);
+  } finally {
+    globalThis.fthBuildConfig = prevConfig;
+    setActiveBasinMapTarget("staging");
+  }
+});
+
+test("freshwater covered fish promote BasinMap to primary link in basinmap-test profile only", () => {
+  const prevProviders = globalThis.fthExternalProviders;
+  const prevConfig = globalThis.fthBuildConfig;
+  try {
+    const doc = loadJson("data/basinmap-species.json");
+    let state = { enabled: true, doc };
+    installBasinMapExternalProvider(() => state);
+
+    const killiFresh = {
+      id: 1,
+      rank: "species",
+      name: "Aphyosemion australe",
+      accepted_name: "Aphyosemion australe",
+      col_id: "FL4M",
+      col: "https://www.catalogueoflife.org/data/taxon/FL4M",
+      environment: 1,
+      environment_text: "Freshwater",
+    };
+    const marineCoveredId = {
+      id: 2,
+      rank: "species",
+      name: "Atherinopsis californiensis",
+      accepted_name: "Atherinopsis californiensis",
+      col_id: "FL4M",
+      col: "https://www.catalogueoflife.org/data/taxon/FL4M",
+      environment: 4,
+      environment_text: "Marine",
+    };
+    const unmappedFresh = {
+      id: 3,
+      rank: "species",
+      name: "Unmapped freshwater fish",
+      accepted_name: "Unmapped freshwater fish",
+      col_id: "UNKNOWN",
+      col: "https://www.catalogueoflife.org/data/taxon/UNKNOWN",
+      environment: 1,
+      environment_text: "Freshwater",
+    };
+
+    assert.equal(isBasinMapDefaultPrimary(), true);
+    assert.equal(isFreshwaterFishRecord(killiFresh), true);
+    assert.equal(isFreshwaterFishRecord({ ...killiFresh, environment: 3, environment_text: "Freshwater / Brackish" }), true);
+    assert.equal(isFreshwaterFishRecord(marineCoveredId), false);
+    assert.equal(isFreshwaterFishRecord({ rank: "genus", name: "Aphyosemion", environment: 1 }), false);
+
+    // 1. Freshwater covered species promotes BasinMap over CoL in basinmap-test
+    const pres = globalThis.fthReferencePresentation(killiFresh, "preferred");
+    assert.equal(pres.primary.sourceKey, "basinmap");
+    assert.equal(pres.primary.shortLabel, "BasinMap");
+    assert.equal(pres.primary.url, "https://staging.basinmap.org/?species=FL4M");
+    assert.equal(pres.links[0].sourceKey, "basinmap");
+    assert.equal(pres.links[0].primary, true);
+    assert.equal(pres.links.find((l) => l.sourceKey === "col").primary, false);
+
+    // 2. Explicit mode="col" keeps CoL primary
+    const colPres = globalThis.fthReferencePresentation(killiFresh, "col");
+    assert.equal(colPres.primary.sourceKey, "col");
+    assert.equal(colPres.primary.shortLabel, "CoL");
+
+    // 3. Marine fish and unmapped freshwater fish keep CoL primary
+    assert.equal(globalThis.fthReferencePresentation(marineCoveredId, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(unmappedFresh, "preferred").primary.sourceKey, "col");
+
+    // 4. Explicit preferred reference pack (e.g. AKA KMI) still overrides BasinMap
+    const withPack = {
+      ...killiFresh,
+      preferred_provider: "aka-kmi-local-review",
+      pack_references: [
+        {
+          pack_id: "aka-kmi-local-review",
+          record_id: "AKA-1",
+          title: "AKA KMI",
+          name: "Aphyosemion australe",
+          col_id: "FL4M",
+          col_name: "Aphyosemion australe",
+          url: "https://aka.org/fish/AKA-1",
+          reference_origin: "https://aka.org",
+        },
+      ],
+    };
+    const packPres = globalThis.fthReferencePresentation(withPack, "preferred", [{ written: "Aphyosemion australe" }]);
+    assert.equal(packPres.primary.isPack, true);
+    assert.equal(packPres.primary.shortLabel, "AKA");
+
+    // 5. Covered genus promotes BasinMap; unmapped/marine genus stays CoL
+    const aphyoGenus = {
+      id: 4,
+      rank: "genus",
+      name: "Aphyosemion",
+      accepted_name: "Aphyosemion",
+      col_id: "Y5Q",
+      col: "https://www.catalogueoflife.org/data/taxon/Y5Q",
+      is_fish: true,
+    };
+    const gadusGenus = {
+      id: 5,
+      rank: "genus",
+      name: "Gadus",
+      accepted_name: "Gadus",
+      col_id: "4LNF",
+      col: "https://www.catalogueoflife.org/data/taxon/4LNF",
+      is_fish: true,
+      lineage: [{ rank: "family", name: "Gadidae" }, { rank: "genus", name: "Gadus" }],
+    };
+    const chromGenus = {
+      id: 6,
+      rank: "genus",
+      name: "Chromaphyosemion",
+      accepted_name: "Chromaphyosemion",
+      col_id: "D55HR",
+      col: "https://www.catalogueoflife.org/data/taxon/D55HR",
+      is_fish: true,
+      lineage: [{ rank: "family", name: "Nothobranchiidae" }, { rank: "genus", name: "Chromaphyosemion" }],
+    };
+    const genusPres = globalThis.fthReferencePresentation(aphyoGenus, "preferred");
+    assert.equal(genusPres.primary.sourceKey, "basinmap");
+    assert.equal(genusPres.primary.shortLabel, "BasinMap");
+    assert.equal(genusPres.primary.url, "https://staging.basinmap.org/genus?name=Aphyosemion");
+    assert.equal(globalThis.fthReferencePresentation(aphyoGenus, "col").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(gadusGenus, "preferred").primary.sourceKey, "col");
+
+    // Synonym/subgenus genus in a covered freshwater family also links to BasinMap /genus?name=
+    const chromPres = globalThis.fthReferencePresentation(chromGenus, "preferred");
+    assert.equal(chromPres.primary.sourceKey, "basinmap");
+    assert.equal(chromPres.primary.url, "https://staging.basinmap.org/genus?name=Chromaphyosemion");
+    const chromInfo = lookupBasinMapTaxon(doc, chromGenus);
+    assert.equal(chromInfo.viaFamily, true);
+    assert.equal(formatBasinMapTaxonSummary(chromInfo), "BasinMap genus page");
+
+    // Single-basin filter helper check
+    assert.equal(matchesBasinMapFilter(doc, { rank: "species", col_id: "339PS" }, "single-basin"), true);
+    assert.equal(matchesBasinMapFilter(doc, { rank: "species", col_id: "FL4M" }, "single-basin"), false);
+
+    // 6. Disabled runtime state reverts to CoL primary
+    state = { enabled: false, doc };
+    assert.equal(globalThis.fthReferencePresentation(killiFresh, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(aphyoGenus, "preferred").primary.sourceKey, "col");
+
+    // 7. Store build flag (basinMapDefaultPrimary: false) keeps CoL primary
+    state = { enabled: true, doc };
+    globalThis.fthBuildConfig = Object.freeze({
+      profile: "store",
+      basinMapFeatureAvailable: false,
+      basinMapDefaultEnabled: false,
+      basinMapDefaultTarget: "production",
+      basinMapDefaultPrimary: false,
+    });
+    assert.equal(isBasinMapDefaultPrimary(), false);
+    assert.equal(globalThis.fthReferencePresentation(killiFresh, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(aphyoGenus, "preferred").primary.sourceKey, "col");
+  } finally {
+    globalThis.fthBuildConfig = prevConfig;
+    globalThis.fthExternalProviders = prevProviders;
+  }
+});
+
+test("lookupBasinMapSpecies falls back by accepted binomial when col_id is null, and documentCsv inherits BasinMap IUCN fallback", () => {
+  const doc = loadJson("data/basinmap-species.json");
+
+  const tor = lookupBasinMapSpecies(doc, { col_id: null, accepted_name: "Tor tambroides", rank: "species" });
+  assert.ok(tor);
+  assert.equal(tor.key, "57FBV");
+  assert.equal(tor.records, 145);
+  assert.equal(tor.basins, 46);
+
+  const neo = lookupBasinMapSpecies(doc, "Neolissochilus stracheyi");
+  assert.ok(neo);
+  assert.equal(neo.key, "46L44");
+  assert.equal(neo.records, 225);
+  assert.equal(neo.basins, 28);
+
+  const multi = buildMultiSpeciesMapUrl(doc, ["Tor tambroides", "Neolissochilus stracheyi"]);
+  assert.ok(multi);
+  assert.equal(multi.datasetId, "cyprinidae");
+  assert.match(multi.url, /species=57FBV,46L44/);
+
+  // documentCsv inherits IUCN category from BasinMap when record.iucn_category is absent
+  const hits = [{ ids: [1], written: "Tenualosa thibaudeaui", uncertain: false, form: "accepted" }];
+  const records = {
+    1: {
+      id: 1,
+      rank: "species",
+      accepted_name: "Tenualosa thibaudeaui",
+      name: "Tenualosa thibaudeaui",
+      col_id: "55B8C",
+      environment_text: "Freshwater",
+      lineage: [
+        { rank: "order", name: "Clupeiformes" },
+        { rank: "family", name: "Dorosomatidae" },
+        { rank: "genus", name: "Tenualosa" },
+      ],
+    },
+  };
+  const csvWithBm = documentCsv(hits, records, { title: "Mekong EIA", basinMapDoc: doc });
+  const csvWithoutBm = documentCsv(hits, records, { title: "Mekong EIA" });
+  assert.match(csvWithBm, /,"Freshwater","VU",/);
+  assert.match(csvWithoutBm, /,"Freshwater","",/);
+});
+
+test("provisionally accepted and missing-environment covered taxa promote BasinMap in basinmap-test profile only", () => {
+  const prevProviders = globalThis.fthExternalProviders;
+  const prevConfig = globalThis.fthBuildConfig;
+  try {
+    const doc = loadJson("data/basinmap-species.json");
+    const state = { enabled: true, doc };
+    globalThis.fthBuildConfig = Object.freeze({
+      profile: "basinmap-test",
+      basinMapFeatureAvailable: true,
+      basinMapDefaultEnabled: true,
+      basinMapDefaultTarget: "staging",
+      basinMapDefaultPrimary: true,
+    });
+    setActiveBasinMapTarget("staging");
+    installBasinMapExternalProvider(() => state);
+
+    const provSpecies = {
+      id: 101,
+      rank: "species",
+      name: "Tellia apoda",
+      accepted_name: "Tellia apoda",
+      col_id: null,
+      col: "",
+      provisional: true,
+      is_fish: true,
+    };
+    const provSpeciesPres = globalThis.fthReferencePresentation(provSpecies, "preferred");
+    assert.equal(provSpeciesPres.primary.sourceKey, "basinmap");
+    assert.equal(provSpeciesPres.primary.shortLabel, "BasinMap");
+    assert.equal(provSpeciesPres.primary.url, "https://staging.basinmap.org/?species=556ZN");
+
+    const envZeroSpecies = {
+      id: 102,
+      rank: "species",
+      name: "Nothobranchius balamaensis",
+      accepted_name: "Nothobranchius balamaensis",
+      col_id: "R85QJ",
+      col: "https://www.catalogueoflife.org/data/taxon/R85QJ",
+      environment: 0,
+      environment_text: "",
+      is_fish: true,
+    };
+    const envZeroPres = globalThis.fthReferencePresentation(envZeroSpecies, "preferred");
+    assert.equal(envZeroPres.primary.sourceKey, "basinmap");
+    assert.equal(envZeroPres.primary.shortLabel, "BasinMap");
+
+    const provGenus = {
+      id: 103,
+      rank: "genus",
+      name: "Aphaniops",
+      accepted_name: "Aphaniops",
+      col_id: null,
+      col: "",
+      provisional: true,
+      is_fish: true,
+      lineage: [{ rank: "family", name: "Cyprinodontidae" }, { rank: "genus", name: "Aphaniops" }],
+    };
+    const provGenusPres = globalThis.fthReferencePresentation(provGenus, "preferred");
+    assert.equal(provGenusPres.primary.sourceKey, "basinmap");
+    assert.equal(provGenusPres.primary.url, "https://staging.basinmap.org/genus?name=Aphaniops");
+
+    const marineBrackish = {
+      id: 104,
+      rank: "species",
+      name: "Atherinops affinis",
+      accepted_name: "Atherinops affinis",
+      col_id: "6899P",
+      col: "https://www.catalogueoflife.org/data/taxon/6899P",
+      environment: 6,
+      environment_text: "Brackish, Marine",
+      is_fish: true,
+    };
+    assert.equal(globalThis.fthReferencePresentation(marineBrackish, "preferred").primary.sourceKey, "col");
+
+    // Coastal and missing-environment Fundulus species are categorized as freshwater
+    for (const fundulus of [
+      { id: 20901, name: "Fundulus jenkinsi", col_id: "6JRGG", environment: 7, environment_text: "Freshwater / Brackish / Marine" },
+      { id: 20906, name: "Fundulus luciae", col_id: "6JRFR", environment: 7, environment_text: "Freshwater / Brackish / Marine" },
+      { id: 20907, name: "Fundulus majalis", col_id: "6JRFQ", environment: 7, environment_text: "Freshwater / Brackish / Marine" },
+      { id: 20922, name: "Fundulus similis", col_id: "6K3GS", environment: 5, environment_text: "Freshwater / Marine" },
+    ]) {
+      const rec = {
+        id: fundulus.id,
+        rank: "species",
+        name: fundulus.name,
+        accepted_name: fundulus.name,
+        col_id: fundulus.col_id,
+        col: `https://www.catalogueoflife.org/data/taxon/${fundulus.col_id}`,
+        environment: fundulus.environment,
+        environment_text: fundulus.environment_text,
+        is_fish: true,
+      };
+      assert.equal(isFreshwaterFishRecord(rec), true, `Expected ${fundulus.name} to be freshwater`);
+      assert.equal(
+        globalThis.fthReferencePresentation(rec, "preferred").primary.sourceKey,
+        "basinmap",
+        `Expected ${fundulus.name} to promote BasinMap`
+      );
+      // Even a standalone Fundulus record with raw non-freshwater environment is treated as freshwater
+      assert.equal(
+        isFreshwaterFishRecord({ ...rec, environment: 6, environment_text: "Brackish / Marine" }),
+        true
+      );
+    }
+
+    const unmappedProv = {
+      id: 105,
+      rank: "species",
+      name: "Argolebias adrianae",
+      accepted_name: "Argolebias adrianae",
+      col_id: null,
+      col: "",
+      provisional: true,
+      is_fish: true,
+    };
+    assert.equal(globalThis.fthReferencePresentation(unmappedProv, "preferred").primary, null);
+
+    // Store profile keeps provisional and missing-col records unpromoted
+    globalThis.fthBuildConfig = Object.freeze({
+      profile: "store",
+      basinMapFeatureAvailable: false,
+      basinMapDefaultEnabled: false,
+      basinMapDefaultTarget: "production",
+      basinMapDefaultPrimary: false,
+    });
+    assert.equal(globalThis.fthReferencePresentation(provSpecies, "preferred").primary, null);
+    assert.equal(globalThis.fthReferencePresentation(envZeroSpecies, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(provGenus, "preferred").primary, null);
+  } finally {
+    globalThis.fthBuildConfig = prevConfig;
+    globalThis.fthExternalProviders = prevProviders;
+    setActiveBasinMapTarget("staging");
+  }
 });

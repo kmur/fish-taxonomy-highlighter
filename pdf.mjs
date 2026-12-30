@@ -23,6 +23,7 @@ import {createQuickSwitches} from "./quick-switches.mjs";
 import {getPackStore,notifyPackChange} from "./reference-packs.mjs";
 import {extractText, rectangles,pdfRectFromViewport} from "./pdf-text.mjs";
 import {takeLocalPdf} from "./local-handoff.mjs";
+import {extractPageMarginLines,buildPageNumberMap,extractIndexCandidates,resolveIndexLinks,extractBodyHeadings,crossReferenceIndexAndBody} from "./pdf-index-links.mjs";
 
 pdfjs.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("vendor/pdfjs/pdf.worker.min.mjs");
 let documentDisposal = Promise.resolve();
@@ -36,7 +37,7 @@ const badgesForced=new Set();
 let readingMode=false,readingModeRestore=null,ocrReturn=null;
 let pdfMode="historical", matching=normalizeMatching(), matchRevision=0, needsRescan=false, rescanning=false, printing=false;
 let pdfReady=false,largeMode="auto",profile=renderProfile();
-let renderFrame,visibleEntries=new Set(),outlinePages=[];
+let renderFrame,visibleEntries=new Set(),outlinePages=[],pageMap=null;
 let pdfPackIndex=emptyPackIndex();
 let data = {state: "idle", hits: [], records: {}};
 let ocrView="scan",ocrSearchSerial=0,ocrFindResults=[],ocrFindIndex=-1,ocrSearchRange=null,ocrTextBytes=0;
@@ -107,10 +108,27 @@ function updateSummary() {
   if(lookupTabId!=null)chrome.runtime.sendMessage({type:"lookup-pdf-updated",tabId:lookupTabId}).catch(()=>{});
 }
 
+function resolvePdfPrimary(hit, record) {
+  if (!record) return {effectiveUncertain: Boolean(hit.uncertain), primary: null, primaryUrl: ""};
+  const decorated = pdfPackIndex.decorate(record);
+  if (!hit.uncertain) {
+    const primary = referencePresentation(decorated, "preferred", [hit]).primary || null;
+    return {effectiveUncertain: false, primary, primaryUrl: primary?.url || record.col || ""};
+  }
+  if (hit.ids.length === 1 && record.provisional && !hit.review_reason && hit.form !== "former-genus") {
+    const primary = referencePresentation(decorated, "preferred", [hit]).primary || null;
+    if (primary?.sourceKey === "basinmap" && primary.url) {
+      return {effectiveUncertain: false, primary, primaryUrl: primary.url};
+    }
+  }
+  return {effectiveUncertain: true, primary: null, primaryUrl: ""};
+}
+
 function colorFor(hit) {
   if (isEmphasized(hit, filter, focus, data.records)) return "focus";
-  if (hit.uncertain) return "review";
-  return data.records[hit.ids[0]].rank !== "species" ? "higher" :
+  const record = data.records[hit.ids[0]];
+  if (resolvePdfPrimary(hit, record).effectiveUncertain) return "review";
+  return record.rank !== "species" ? "higher" :
     hit.form === "accepted" ? "species" : "alternative";
 }
 
@@ -129,8 +147,17 @@ function updateOverlays(entry) {
   // Underline style, chosen or automatic for a crowded page (badges would
   // cover neighbouring names), unless "Show badges" was chosen this session.
   const candidates = matches.filter(m => badgeKeys.has(m.hit.key) && m.rects.length);
+  const labelFor = m => {
+    const {hit} = m;
+    if (hit.form === "former-genus") return "Split";
+    if (hit.ambiguous_code) return "Needs review";
+    const rec = data.records[hit.ids[0]];
+    const {effectiveUncertain, primary, primaryUrl} = resolvePdfPrimary(hit, rec);
+    if (effectiveUncertain) return (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
+    return primaryUrl ? (primary?.shortLabel || "CoL") + " ↗" : "CoL ?";
+  };
   const crowded = display.linkStyle === "badge" && display.autoUnderline && !badgesForced.has(entry.number) &&
-    crowdedPage(candidates.map(m => ({rect: m.rects.at(-1), label: m.hit.ambiguous_code?"Needs review":m.hit.uncertain?"Review ?":"AKA ↗", index:entry.textRects?.length?-1:matches.indexOf(m)})),
+    crowdedPage(candidates.map(m => ({rect: m.rects.at(-1), label: labelFor(m), index:entry.textRects?.length?-1:matches.indexOf(m)})),
       entry.textRects?.length?entry.textRects:matches.map(m => m.rects.at(-1) || {x:0,y:0,width:0,height:0}), scale);
   const underline = display.linkStyle === "underline" || crowded;
   entry.element.classList.toggle("pdf-underlined", underline);
@@ -173,17 +200,18 @@ function updateOverlays(entry) {
     }
     if (!badgeKeys.has(hit.key) || !rects.length) continue;
     const rect = rects.at(-1);
-    const badge = make(hit.uncertain ? "span" : record.col ? "a" : "button", "pdf-badge " + color +
+    const {effectiveUncertain, primary, primaryUrl} = resolvePdfPrimary(hit, record);
+    const badge = make(effectiveUncertain ? "span" : primaryUrl ? "a" : "button", "pdf-badge " + color +
       (display.linkStyle === "subtle" && !hit.ambiguous_code ? " subtle" : ""));
     // Species codes: "BER · AKA ↗" beside a name, "RAC? · CoL ↗" for a mismatch,
     // "ELO ?" for several species; a standalone code (CHR) shows its link only.
     const codeText = display.linkStyle === "subtle" || hit.code_only ? "" : hit.code ? hit.code + " · " : hit.code_conflict ? hit.code_conflict + "? · " : "";
     const review = hit.ambiguous_code ? "Needs review" : display.linkStyle === "subtle" ? "?" : (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
-    const label = hit.form === "former-genus" ? "Split" : hit.uncertain ? review :
-      record.col ? (display.linkStyle === "subtle" ? "↗" : codeText+(referencePresentation(record,"preferred",[hit]).primary?.shortLabel||"CoL")+" ↗") : codeText+"CoL ?";
+    const label = hit.form === "former-genus" ? "Split" : effectiveUncertain ? review :
+      primaryUrl ? (display.linkStyle === "subtle" ? "↗" : codeText+(primary?.shortLabel||"CoL")+" ↗") : codeText+"CoL ?";
     badge.textContent = label;
     badge.dataset.key = hit.key;
-    if (!hit.uncertain) {
+    if (!effectiveUncertain) {
       wireColLink(badge, record,undefined,[hit]);
     } else badge.setAttribute("aria-label", "Review " + hit.written);
     const width = label.length > 1 ? Math.max(37, Math.round(label.length * 6.2 + 6)) : 16;
@@ -200,6 +228,24 @@ function updateOverlays(entry) {
     Object.assign(badge.style, {left: x + "px", top: y + "px"});
     preview.attach(badge, hit, data.records);
     entry.overlay.append(badge);
+  }
+  for (const link of entry.indexLinks || []) {
+    if (!link.rects?.length) continue;
+    const tip = "Go to p. " + link.printedPage + (link.targetPage !== link.printedPage ? " (PDF p. " + link.targetPage + ")" : "");
+    for (const rect of link.rects) {
+      const btn = make("button", "pdf-index-link");
+      btn.type = "button";
+      btn.title = tip;
+      btn.setAttribute("aria-label", tip);
+      Object.assign(btn.style, {
+        left: rect.x * scale + "px",
+        top: rect.y * scale + "px",
+        width: Math.max(12, rect.width * scale) + "px",
+        height: Math.max(10, rect.height * scale) + "px",
+      });
+      btn.addEventListener("click", () => jumpFromIndex(entry.number, link.targetPage));
+      entry.overlay.append(btn);
+    }
   }
 }
 
@@ -289,7 +335,7 @@ async function copyOcr(linked){
    for(const h of entry.matches.map(m=>m.hit).filter(h=>!h.uncertain&&h.start>=range.start&&h.end<=range.end&&isVisibleHit(h,filter,data.records)).sort((a,b)=>a.start-b.start)){
     if(h.start<cursor)continue;wrapper.append(document.createTextNode(ex.text.slice(cursor,h.start)));
     const record=data.records[h.ids[0]],a=document.createElement("a");a.textContent=ex.text.slice(h.start,h.end);
-    if(record?.col)a.href=referencePresentation(pdfPackIndex.decorate(record),"preferred",[h]).primary?.url||record.col;wrapper.append(a);cursor=h.end;
+    const primaryUrl=resolvePdfPrimary(h,record).primaryUrl;if(primaryUrl)a.href=primaryUrl;wrapper.append(a);cursor=h.end;
    }
    wrapper.append(document.createTextNode(ex.text.slice(cursor,range.end)));wrapper.style.whiteSpace="pre-wrap";
    await navigator.clipboard.write([new ClipboardItem({"text/plain":new Blob([value],{type:"text/plain"}),"text/html":new Blob([wrapper.outerHTML],{type:"text/html"})})]);
@@ -308,9 +354,20 @@ function captureReadingPosition(){
   const entry=currentPage(),scroll=$("pdf-scroll");
   return entry?readingPosition(entry.number,entry.element.getBoundingClientRect(),scroll.getBoundingClientRect()):null;
 }
+function showReturnJump(sourcePage){
+  const btn=$("pdf-return-jump");if(!btn)return;
+  if(!sourcePage||!ocrReturn){btn.hidden=true;btn.textContent="";return;}
+  btn.textContent="← Back to p. "+sourcePage;btn.hidden=false;
+}
+function jumpFromIndex(sourcePage,targetPage){
+  ocrReturn=captureReadingPosition();
+  $("ocr-return").disabled=!ocrReturn;
+  showReturnJump(sourcePage);
+  $("page-number").value=targetPage;goToPage();
+}
 function returnToReading(){
   const position=ocrReturn;if(!position)return;
-  ocrReturn=null;$("ocr-return").disabled=true;
+  ocrReturn=null;$("ocr-return").disabled=true;showReturnJump(null);
   // Cancel an unfinished search so it cannot jump after we return.
   ocrSearchSerial++;
   const entry=pages[position.page-1];if(!entry)return;
@@ -320,6 +377,7 @@ function returnToReading(){
   void ensureRendered(entry);updateToolbar();
 }
 $("ocr-return").addEventListener("click",returnToReading);
+$("pdf-return-jump")?.addEventListener("click",returnToReading);
 $("ocr-copy").addEventListener("click",()=>void copyOcr(false));$("ocr-copy-linked").addEventListener("click",()=>void copyOcr(true));
 $("ocr-highlight").addEventListener("click",()=>{
  const r=selectedRange();if(!r){$("ocr-status").textContent="Select text on a single PDF page first.";return;}
@@ -567,7 +625,7 @@ async function openPdf(sourceBytes, filename) {
   matchRevision++;
   pdfReady=false;needsRescan=false;rescanning=false;
   globalThis.CSS?.highlights?.delete("fth-ocr-session");corrections.clear();for(const k of Object.keys(correctionRecords))delete correctionRecords[k];userHighlights.clear();ocrFindResults=[];ocrFindIndex=-1;ocrSearchRange=null;savedSelection=null;ocrTextBytes=0;ocrSearchSerial++;
-  ocrReturn=null;$("ocr-return").disabled=true;$("ocr-search").value="";badgesForced.clear();
+  ocrReturn=null;$("ocr-return").disabled=true;showReturnJump(null);$("ocr-search").value="";badgesForced.clear();
   $("ocr-find-status").textContent="";$("ocr-status").textContent="Select text directly on the PDF. No fresh OCR is performed.";
   observer?.disconnect();
   renderQueue.reset();visibleEntries.clear();
@@ -593,7 +651,7 @@ async function openPdf(sourceBytes, filename) {
   $("document-name").textContent = filename;
   $("document-name").title = filename;
   $("pages").replaceChildren();
-  $("pdf-scroll").scrollTop=0;outlinePages=[];$("pdf-bookmarks").hidden=true;$("pdf-bookmark-list").replaceChildren();
+  $("pdf-scroll").scrollTop=0;outlinePages=[];pageMap=null;$("pdf-bookmarks").hidden=true;$("pdf-bookmark-list").replaceChildren();
   $("pdf-empty").hidden = true;
   showPdfLoading("Opening PDF…", filename);
   $("export").disabled = true;
@@ -612,6 +670,9 @@ async function openPdf(sourceBytes, filename) {
     if (active !== token) return; // Replacement already disposes this loading task.
     documentSource = pdf;
     totalPages = pdf.numPages;configureRenderProfile();
+    const pageLabels = await pdf.getPageLabels().catch(() => null);
+    if (active !== token) return;
+    pageMap = buildPageNumberMap(pageLabels, [], totalPages);
     void loadOutline(pdf,active);
     $("page-total").textContent = "/ " + totalPages;
     $("page-number").max = totalPages;
@@ -630,6 +691,7 @@ async function openPdf(sourceBytes, filename) {
       const extracted=extractText(content,entry.viewport);
       const {text,spans}=extracted;
       entry.textData=totalPages<=150?{...extracted,styles:content.styles}:null;
+      entry.marginLines=extractPageMarginLines(extracted);
       rememberOcrText(entry,text);
       textCharacters += text.trim().length;
       if (text.trim()) {
@@ -646,7 +708,25 @@ async function openPdf(sourceBytes, filename) {
           data.hits.push(hit);
           entry.matches.push({hit, rects});
         }
-        if(entry.matches.length>=6)entry.textRects=rectangles(spans.slice(0,1200),{start:0,end:text.length},entry.viewport,content.styles,pdfjs.Util.transform,measure);
+        if(entry.matches.length)entry.textRects=rectangles(spans.slice(0,1200),{start:0,end:text.length},entry.viewport,content.styles,pdfjs.Util.transform,measure);
+        const idxInfo=extractIndexCandidates(extracted,number);
+        if(idxInfo.isIndexPage){
+          entry.isIndexPage=true;
+          entry.indexBlocks=extracted.blocks.map(b=>({text:b.text,offset:b.offset,kind:b.kind}));
+          entry.indexCandidates=idxInfo.candidates.map(c=>({
+            ...c,
+            pageRefs:(c.pageRefs||[{printedPage:c.printedPage,numStart:c.numStart,numEnd:c.numEnd}]).map(r=>({
+              ...r,
+              rects:rectangles(spans,{start:r.numStart,end:r.numEnd},entry.viewport,content.styles,pdfjs.Util.transform,measure),
+            })),
+            epRects:c.isLinkOnly?[]:rectangles(spans,{start:c.epStart,end:c.epEnd},entry.viewport,content.styles,pdfjs.Util.transform,measure),
+          }));
+          if(pageMap?.confident)entry.indexLinks=resolveIndexLinks(entry.indexCandidates,pageMap,number,totalPages);
+        }
+        entry.bodyHeadings=extractBodyHeadings(extracted,number,entry.matches,data.records).map(h=>({
+          ...h,
+          rects:rectangles(spans,{start:h.start,end:h.end},entry.viewport,content.styles,pdfjs.Util.transform,measure),
+        }));
         updateOverlays(entry);
       }
       if(!entry.rendering&&!entry.canvas.width)page.cleanup?.();
@@ -658,6 +738,21 @@ async function openPdf(sourceBytes, filename) {
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     if (active !== token) return;
+    if (!pageMap?.confident) {
+      pageMap = buildPageNumberMap(null, pages.map(e => ({page: e.number, ...(e.marginLines || {})})), totalPages);
+      if (pageMap.confident) {
+        for (const entry of pages) {
+          if (entry.isIndexPage && entry.indexCandidates?.length) {
+            entry.indexLinks = resolveIndexLinks(entry.indexCandidates, pageMap, entry.number, totalPages);
+            updateOverlays(entry);
+          }
+        }
+      }
+    }
+    if (!needsRescan && startedRevision === matchRevision) {
+      await applyCrossReferencesTo(data, active, startedRevision);
+      if (active !== token) return;
+    }
     hidePdfLoading(false);
     data.state = "ready";
     pdfReady=true;
@@ -678,6 +773,57 @@ async function openPdf(sourceBytes, filename) {
     hidePdfLoading(true);
     updateSummary();
     showStatus("Unable to open or scan the PDF: " + error.message, true);
+  }
+}
+
+async function applyCrossReferencesTo(state,activeToken,checkRevision=null){
+  if(!pageMap?.confident||!matching.context||pdfMode==="strict")return;
+  const indexPages=[],bodyPages=[];
+  for(const entry of pages){
+    if(entry.isIndexPage&&entry.indexCandidates?.length){
+      indexPages.push({page:entry.number,blocks:entry.indexBlocks||[],candidates:entry.indexCandidates,matches:entry.matches});
+    }
+    const speciesHits=entry.matches.map(m=>m.hit).filter(h=>h.ids?.some(id=>state.records[id]?.rank==="species")).map(h=>{
+      const parts=String(h.inferred_name||h.written||"").trim().split(/\s+/);
+      return {ids:h.ids,writtenGenus:parts[0]||"",writtenEpithet:parts[1]||""};
+    });
+    const headings=(entry.bodyHeadings||[]).map(h=>{
+      const overlapping=entry.matches.map(m=>m.hit).filter(m=>m.start<h.end&&m.end>h.start&&m.ids?.some(id=>state.records[id]?.rank==="species"));
+      const hitIds=[...new Set(overlapping.flatMap(m=>m.ids).filter(id=>state.records[id]?.rank==="species"))];
+      return {...h,hitIds,resolved:overlapping.some(m=>!m.uncertain)};
+    });
+    if(headings.length||speciesHits.length)bodyPages.push({page:entry.number,headings,speciesHits});
+  }
+  if(!indexPages.length||!bodyPages.length)return;
+  const xref=await crossReferenceIndexAndBody({
+    indexPages,bodyPages,pageMap,records:state.records,
+    resolveOcrHeadings:async queries=>{
+      if(!queries.length)return {results:[],records:{}};
+      const res=await chrome.runtime.sendMessage({
+        type:"match-text",blocks:queries,
+        options:{...matching,pdfMode:"ocr",context:true,quotes:false},context:{},
+      });
+      if(res?.error)throw new Error(res.error);
+      return res;
+    },
+  });
+  if(activeToken!==token||(checkRevision!==null&&checkRevision!==matchRevision))return;
+  Object.assign(state.records,xref.extraRecords||{});
+  const touched=new Set();
+  for(const [pageNo,hitsList] of [...xref.indexHitsByPage.entries(),...xref.bodyHitsByPage.entries()]){
+    const entry=pages[pageNo-1];if(!entry)continue;
+    const existing=entry.matches.map(m=>m.hit),manual=corrections.get(pageNo)||[];
+    for(const xh of hitsList){
+      if(existing.some(h=>h.start<xh.end&&h.end>xh.start)||manual.some(h=>h.start<xh.end&&h.end>xh.start))continue;
+      if(!xh.rects?.length)continue;
+      const {rects,...hit}=xh;
+      entry.matches.push({hit,rects});state.hits.push(hit);touched.add(entry);
+    }
+    if(touched.has(entry))entry.matches.sort((a,b)=>a.hit.start-b.hit.start);
+  }
+  if(touched.size){
+    state.hits.sort((a,b)=>a.page-b.page||a.start-b.start);
+    for(const entry of touched)updateOverlays(entry);
   }
 }
 
@@ -714,7 +860,7 @@ async function rescanPdf() {
       if(!entry.rendering&&!entry.canvas.width)entry.page.cleanup?.();
       list=applyDocumentCorrections(list,corrections.get(entry.number),h=>ocrRects(extracted,h,entry.viewport,measure));
       next.hits.push(...list.map(m=>m.hit));
-      if(list.length>=6&&!entry.textRects)entry.textRects=rectangles(extracted.spans.slice(0,1200),{start:0,end:extracted.text.length},entry.viewport,extracted.styles,pdfjs.Util.transform,measure);
+      if(list.length&&!entry.textRects)entry.textRects=rectangles(extracted.spans.slice(0,1200),{start:0,end:extracted.text.length},entry.viewport,extracted.styles,pdfjs.Util.transform,measure);
       matches.push(list);
       showStatus("Updating matches · "+entry.number+" / "+totalPages);
       await new Promise(resolve=>setTimeout(resolve,0));
@@ -722,6 +868,8 @@ async function rescanPdf() {
     if(active!==token||revision!==matchRevision)return;
     focus=null;preview.hide();Object.assign(next.records,correctionRecords);data=next;
     pages.forEach((entry,i)=>{entry.matches=matches[i];updateOverlays(entry);});
+    await applyCrossReferencesTo(data,active,revision);
+    if(active!==token||revision!==matchRevision)return;
     updateSummary();showStatus("");
   }catch(error){if(active===token)showStatus("Unable to update matches: "+error.message,true);}
   finally{
@@ -1013,7 +1161,7 @@ async function exportPdf(event) {
   if(opts.csv){
     const records=Object.fromEntries(Object.entries(data.records).map(([id,r])=>[id,pdfPackIndex.decorate(r)]));
     const hits=pdfExportHits(data.hits,records,opts);
-    const csv=documentCsv(hits,records,{title:filename,mentions:opts.mentions,includeReview:opts.review,packIndex:pdfPackIndex});
+    const csv=documentCsv(hits,records,{title:filename,mentions:opts.mentions,includeReview:opts.review,packIndex:pdfPackIndex,basinMapDoc:summary.getBasinMapDoc?.()||null});
     const url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"})),anchor=make("a");
     anchor.href=url;anchor.download=documentExportFilename(filename,"csv",{page:opts.start===opts.end?opts.start:undefined});
     anchor.click();setTimeout(()=>URL.revokeObjectURL(url),15000);
@@ -1078,6 +1226,7 @@ function syncOptions(){
   $("pdf-match-mode").value=pdfMode;
   $("match-quotes").checked=matching.quotes;
   $("match-context").checked=matching.context;
+  if($("match-common-names"))$("match-common-names").checked=matching.commonNames;
   $("pdf-higher").value=display.higher;
   $("pdf-density").value=display.density;
   $("pdf-link-style").value=display.linkStyle;
@@ -1086,8 +1235,8 @@ function syncOptions(){
 }
 $("pdf-auto-underline").addEventListener("change",()=>chrome.storage.local.set({displaySettings:{...display,autoUnderline:$("pdf-auto-underline").checked}}));
 $("switch-underline").addEventListener("change",()=>{badgesForced.clear();chrome.storage.local.set({displaySettings:{...display,linkStyle:$("switch-underline").checked?"underline":"badge"}});});
-for(const [id,key] of [["match-quotes","quotes"],["match-context","context"]]){
-  $(id).addEventListener("change",()=>chrome.storage.local.set({matchingSettings:{...matching,[key]:$(id).checked}}));
+for(const [id,key] of [["match-quotes","quotes"],["match-context","context"],["match-common-names","commonNames"]]){
+  $(id)?.addEventListener("change",()=>chrome.storage.local.set({matchingSettings:{...matching,[key]:$(id).checked}}));
 }
 for(const [id,key] of [["pdf-higher","higher"],["pdf-density","density"],["pdf-link-style","linkStyle"]]){
   $(id).addEventListener("change",()=>chrome.storage.local.set({displaySettings:{...display,[key]:$(id).value}}));
@@ -1142,5 +1291,6 @@ else if(parameters.get("local")){
 }
 else if(parameters.get("open")==="url"){$("web-form").hidden=false;$("url").focus();}
 
+document.addEventListener("fth-basinmap-updated",()=>{if(data.hits.length){preview.hide();for(const entry of pages)updateOverlays(entry);}});
 const provenance=mountProvenanceFooter(document.querySelector("footer"));
 window.addEventListener("pagehide",()=>provenance?.dispose(),{once:true});

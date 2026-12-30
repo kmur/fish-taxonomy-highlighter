@@ -2,8 +2,9 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createMatcher, normalizeFilter, matchesFilter, isVisibleHit, isEmphasized, csvFor, summarize} from "../taxonomy.mjs";
+import {createLookupIndex} from "../quick-lookup.mjs";
 import {buildTaxonExternalLinks} from "../taxon-external-links.mjs";
-import {environmentText} from "../reference-filters.mjs";
+import {ENV_BITS, environmentText, effectiveEnvironment} from "../reference-filters.mjs";
 
 test("secondary links use actual numeric identifiers, not CoL keys", () => {
   const taxon = {accepted_name:"Nothobranchius attenboroughi",rank:"species",is_fish:true,col_id:"D55JB",
@@ -51,4 +52,35 @@ test("bundled data produces reference links, conservation and CSV offline",()=>{
   assert.match(csv,/IUCN category/);
   assert.match(csv,/2026-1/);
   assert.match(csv,/iNaturalist ID/);
+});
+test("all Fundulus species are categorized as freshwater across matcher, filters, and quick lookup",()=>{
+  const d=JSON.parse(readFileSync(new URL("../data/fish.json",import.meta.url)));
+  const m=createMatcher(d);
+  const {results,records}=m.scanBlocks(["Fundulus majalis. Fundulus similis. Fundulus jenkinsi. Fundulus luciae. Fundulus capensis."]);
+  const fwFilter=normalizeFilter({rank:"environment",code:"freshwater",mode:"only"});
+  assert.equal(results[0].length,5);
+  for(const hit of results[0]){
+    const rec=records[hit.ids[0]];
+    assert.ok(rec.environment & ENV_BITS.freshwater, `Expected freshwater bit on ${rec.name}`);
+    assert.match(rec.environment_text,/\bFreshwater\b/,`Expected Freshwater label on ${rec.name}`);
+    assert.ok(matchesFilter(hit,fwFilter,records),`Expected ${rec.name} to match freshwater filter`);
+  }
+  const fundulusSpecies=d.taxa.filter(row=>row.rank==="species"&&row.accepted_name.startsWith("Fundulus "));
+  assert.ok(fundulusSpecies.length>=40);
+  const allScan=m.scanBlocks([fundulusSpecies.map(row=>row.accepted_name).join(". ")+"."]);
+  assert.equal(allScan.results[0].length,fundulusSpecies.length);
+  for(const hit of allScan.results[0]){
+    const rec=allScan.records[hit.ids[0]];
+    assert.ok(rec.environment & ENV_BITS.freshwater, `Expected freshwater bit for ${rec.name}`);
+    assert.match(rec.environment_text,/\bFreshwater\b/,`Expected Freshwater label for ${rec.name}`);
+  }
+  assert.equal(effectiveEnvironment({rank:"species",accepted_name:"Fundulus capensis",environment:null}),1);
+  const lookup=createLookupIndex(d);
+  const majalis=lookup.search("Fundulus majalis",{filters:{rank:"species",habitat:"freshwater"}}).rows;
+  assert.ok(majalis.some(r=>r.record.name==="Fundulus majalis"));
+  assert.ok(majalis[0].record.environment & ENV_BITS.freshwater);
+  assert.match(majalis[0].record.environment_text,/\bFreshwater\b/);
+  const similis=lookup.search("Fundulus similis",{filters:{rank:"species",habitat:"freshwater"}}).rows;
+  assert.ok(similis.some(r=>r.record.name==="Fundulus similis"));
+  assert.ok(similis[0].record.environment & ENV_BITS.freshwater);
 });

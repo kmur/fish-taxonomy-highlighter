@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fish Taxonomy Highlighter</title><link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="settings.css"><link rel="icon" type="image/png" href="icons/32.png"></head>
 <body class="settings-page">
-<header class="brand settings-brand"><img src="icons/48.png" alt="" width="44" height="44"><div><h1>Fish Taxonomy Highlighter</h1><p id="version">Version 1.2.0</p></div></header>
+<header class="brand settings-brand"><img src="icons/48.png" alt="" width="44" height="44"><div><h1>Fish Taxonomy Highlighter</h1><p id="version">Version 1.3.0</p></div></header>
 <main>
 <nav class="settings-tabs segments" aria-label="Settings"><button data-tab="settings" aria-pressed="true">Settings</button><button data-tab="help" aria-pressed="false">Help</button><button data-tab="about" aria-pressed="false">About / Data &amp; Licenses</button></nav>
 <section id="settings" class="settings-section">
@@ -9,6 +9,8 @@
 <h2>Theme</h2>
 <label for="settings-theme">Appearance</label>
 <select id="settings-theme"><option value="system">System default</option><option value="light">Light</option><option value="dark">Dark</option></select>
+<label for="settings-temp-unit">Water temperature units</label>
+<select id="settings-temp-unit"><option value="c">Celsius first (°C)</option><option value="f">Fahrenheit first (°F)</option></select>
 <h2>Toolbar click</h2>
 <label for="settings-toolbar-mode">Open when clicking the extension icon</label>
 <select id="settings-toolbar-mode"><option value="panel">Side panel (default)</option><option value="popup">Compact popup</option></select>
@@ -16,13 +18,18 @@
 <h2 id="matching">Matching options</h2>
 <label class="setting-check"><input type="checkbox" id="settings-quotes"> Scan quoted names and text</label>
 <label class="setting-check"><input type="checkbox" id="settings-context"> Match species listed after a genus</label>
+<label class="setting-check"><input type="checkbox" id="settings-common-names"> Highlight unambiguous common names</label>
 <input type="checkbox" id="settings-lookup" hidden>
 <p class="notice">Matching options apply to webpages and PDFs.</p>
-<h2>BasinMap biogeography</h2>
+<div id="settings-basinmap-section">
+<h2 id="basinmap">BasinMap biogeography</h2>
 <label class="setting-check"><input type="checkbox" id="settings-basinmap" checked> Show BasinMap coverage, river basin counts, and range badges</label>
+<label for="settings-basinmap-target">BasinMap server</label>
+<select id="settings-basinmap-target"><option value="staging">Staging (staging.basinmap.org)</option><option value="production">Production (basinmap.org)</option></select>
 <label class="setting-check"><input type="checkbox" id="settings-basinmap-sync"> Sync updated coverage daily from data.basinmap.org</label>
-<div class="actions"><button id="settings-basinmap-now" type="button">Sync now</button><a href="https://basinmap.org/?report=maps" target="_blank" rel="noopener noreferrer" class="taxon-reference">All maps &amp; DOIs ↗</a><a href="https://data.basinmap.org/releases/alerts.atom" target="_blank" rel="noopener noreferrer" class="taxon-reference">New-record alerts ↗</a></div>
+<div class="actions"><button id="settings-basinmap-now" type="button">Sync now</button><a id="settings-basinmap-maps-link" href="https://staging.basinmap.org/?report=maps" target="_blank" rel="noopener noreferrer" class="taxon-reference">All maps &amp; DOIs ↗</a><a href="https://data.basinmap.org/releases/alerts.atom" target="_blank" rel="noopener noreferrer" class="taxon-reference">New-record alerts ↗</a></div>
 <p class="notice" id="settings-basinmap-status">Uses a bundled offline snapshot by default; optional daily sync only reads data.basinmap.org and never sends species or pages you read.</p>
+</div>
 <h2>Optional data packs</h2><div id="reference-packs-settings"></div>
 </section>
 <section id="help" class="settings-section" hidden>
@@ -47,5 +54,5 @@
 <details id="notice-view" hidden><summary id="notice-heading" data-no-i18n></summary><pre id="notice-text" data-no-i18n tabindex="0"></pre></details>
 </section>
 </main>
-<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script type="module" src="settings.mjs"></script>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script src="build-config.js"></script><script type="module" src="settings.mjs"></script>
 </body></html>

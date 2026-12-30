@@ -6,6 +6,7 @@
   <div class="quick-switches" role="group" aria-label="Quick switches">
     <label class="quick-switch"><input type="checkbox" id="switch-highlight" role="switch"><span>Highlighting</span></label>
     <label class="quick-switch" id="switch-underline-row" title="Underline names instead of badges" hidden><input type="checkbox" id="switch-underline" role="switch"><span>Underline</span></label>
+    <label class="quick-switch" id="switch-common-row" title="Highlight unambiguous common names" hidden><input type="checkbox" id="switch-common-names" role="switch"><span>Common names</span></label>
     <div class="segments scope-segments" id="highlight-scope" role="group" aria-label="Highlight" hidden><span class="scope-label">Highlight</span><button type="button" data-scope="all" aria-pressed="true">All fish</button><button type="button" data-scope="aka" aria-pressed="false">AKA only</button><button type="button" data-scope="off" aria-pressed="false">Off</button></div>
     <label class="quick-switch" id="switch-codes-row" hidden><input type="checkbox" id="switch-codes" role="switch"><span data-label>AKA codes</span><small id="switch-codes-note" hidden>No codes in this pack</small></label>
   </div>
@@ -78,4 +79,4 @@
 </section>
 <iframe id="panel-control-frame" title="Lookup &amp; controls" hidden></iframe>
 <footer>Taxonomy by <a href="https://doi.org/10.48580/dgzlf" target="_blank" rel="noopener">Catalogue of Life · 2026-10-16 XR</a><br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://www.checklistbank.org/dataset/316691" target="_blank" rel="noopener">Source release</a><br>References: <a href="https://doi.org/10.15468/0qnb58" target="_blank" rel="noopener noreferrer">IUCN Red List (CC BY 4.0)</a> · <a href="https://www.checklistbank.org/dataset/1010" target="_blank" rel="noopener noreferrer">FishBase (CC BY 4.0)</a> · <a href="https://www.inaturalist.org/pages/developers" target="_blank" rel="noopener noreferrer">iNaturalist taxonomy</a></footer>
-<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script src="reference-links.js"></script><script src="basinmap-bridge.js"></script><script src="preview.js"></script><script type="module" src="panel.mjs"></script></body></html>
+<script src="src/i18n/i18n.js"></script><script src="src/i18n/bootstrap.js"></script><script src="build-config.js"></script><script src="reference-links.js"></script><script src="basinmap-bridge.js"></script><script src="preview.js"></script><script type="module" src="panel.mjs"></script></body></html>

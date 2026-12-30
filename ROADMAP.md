@@ -1,6 +1,6 @@
 # Fish Taxonomy Highlighter — Development Roadmap
 
-Updated 2026-12-12. Current release candidate: v1.1.0 (common-name search, local bookmarks, per-document review decisions & UX polish); Chrome Web Store `v1.0.0` published (`v1.0.5` submitted).
+Updated 2026-12-30. Current release candidate: v1.3.0 (dual-profile `store` / `basinmap-test` builds, BasinMap biogeography preview, structured PDF catalogue & alphabetical back-index matching, clickable index page links, Index ↔ Body OCR cross-referencing, opt-in unambiguous common-name highlighting, freshwater temperature ranges, and provisional CoL species support); Chrome Web Store `v1.1.1` published (`v1.3.0` submitted).
 Status: **v0.11.0–v0.11.4.2 and v0.11.6–v0.11.7 implemented locally; 0.11.8–0.11.9.1 local release candidates prepared; first public standalone release remains the priority. Hosting and submission remain pending.** This document does not authorize public
 dataset redistribution, hosting changes, store submission, or publication.
 
@@ -241,15 +241,37 @@ without uninstalling the pack. Future packs use the same mechanism.
 
 ## Future BasinMap integration ideas (post-v1.2.0)
 
+- **Flip default target & public release:** Once `basinmap.org` v0.14.4+ staging fixes ship (including `embed=1` drawer suppression and cross-map URL handling), set `basinMapFeatureAvailable: true` and `basinMapDefaultTarget: "production"` in the Chrome Web Store profile.
 - **Optional BasinMap primary link:** Promote **`BasinMap ↗`** to position #2 right next to `CoL ↗` on covered species by default, and add an opt-in **Use BasinMap as primary link when covered** setting (off by default) in **Settings → BasinMap** so covered species can use `BasinMap ↗` as their badge/primary pill while keeping **Copy citation** and exported HTML/PDF links canonical Catalogue of Life by default.
 - **Opt-in non-fish BasinMap groups (`species-names.json`):** Add an off-by-default toggle in Settings/Controls to include mapped non-fish freshwater groups (amphibians and freshwater invertebrates such as poison dart frogs, crayfish, and mussels) synced via `https://data.basinmap.org/releases/species-names.json`, while keeping the bundled core Catalogue of Life fish matcher updated at extension build time.
 - **GRIIS introduced & climate/habitat snippets:** Surface GRIIS introduced indicators and compact habitat/climate range snippets on hover and Side Panel cards once added to `species-maps.json`.
 - **Large multi-species links (`#species=` hash):** Support `basinmap.org`'s upcoming `#species=` multi-map hash (up to ~200 species) beyond the current 40-key query cap.
+- **Refresh bundled BasinMap snapshot to `v0.14.4` (63 maps):** Sync [data/basinmap-species.json](data/basinmap-species.json) from 51 to 63 maps (59 fish maps + 1 amphibian + 2 invertebrate + invasive watch list) once ready to widen bundled coverage.
+- **Page-level "Compare on BasinMap ↗" (`/compare?species=...`):** Add a compact compare link beside `Map N on BasinMap ↗` when a webpage mentions 2–6 covered freshwater species.
+- **GRIIS introduced counts & taxonomic split/merger notices:** Surface GRIIS introduced country counts (e.g., *"Introduced in 66 countries"*) and CoL/recent taxonomic split notices once exposed in `species-maps.json`.
+- **Killifish specialist links (`/bag` and `/killi-names`):** For `Cyprinodontiformes`, link synonym/old-name hits to `/killi-names` (*Old killifish names*) and expose `/bag` (*What's behind the name on the bag?*) in Quick Actions when BasinMap is active.
+- **Freshwater thermal & trait data sources for BasinMap:** Enrich species reports, thermal habitat comparisons, and freshwater sport-fish summaries on BasinMap using open-licensed fisheries compilations:
+  1. **ORNL / DOE *Thermal Tolerance Metrics for Freshwater Fish, CONUS, v1*** (`DOI: 10.21951/GMLC_Thermal_Metric/1897392`, Welch & Jager, HydroSource) — 834 CONUS freshwater fish species across 13 harmonized metrics (`FTP` final temperature preferendum, `OGT` optimal growth, spawning `Tmin`/`Tmax`/`OS`, chronic `UILT`, acute `CTmax`).
+  2. **USGS *FishTraits Database*** (`DOI: 10.5066/F7WD3ZH8`, `CC0-1.0` Public Domain, Frimpong & Angermeier, ScienceBase `5a7c6e8ce4b00f54eb2318c0`) — 800+ U.S. freshwater species with 30-year range-centroid air temperatures (`MINTEMP`/`MAXTEMP`), spawning months (`JAN–DEC`), reproductive guilds, and habitat/trophic traits.
+  3. **ThermoFresh (2025)** (`DOI: 10.1038/s41597-025-05832-w`, `CC BY 4.0`, Zenodo `10.5281/zenodo.14056759` / `github.com/hsbayat/ThermoFresh`) & **GlobTherm** (`CC BY 4.0`, Bennett et al.) — global freshwater thermal tolerance compilations extending coverage outside North America.
+  4. **Great Lakes Fishery Commission — Wismer & Christie (1987)** (*Temperature Relationships of Great Lakes Fishes*, Special Pub. 87-3) — foundational preferred, spawning, and upper lethal temperature compilation for North American sport fishes.
+- **BasinMap `/river` linking (three targeted options, no inline prose highlighting):** Once `/river` supports query parameters (`?q=`, `?lat=&lon=`, `?hybas=<HYBAS_ID>`):
+  1. *Right-click river/locality search:* Add a context-menu search routing highlighted river or locality text to `/river?q=<text>`.
+  2. *Page-level Side Panel button:* Show an **Explore this river on BasinMap ↗** button on geo-tagged river pages (e.g., Wikipedia river articles with `<span class="geo">` coordinates) linking to `/river?lat=<lat>&lon=<lon>` or `/river?q=<title>`.
+  3. *Species-anchored basin links:* Surface clickable river-basin pills on species cards linking to `/river?hybas=<HYBAS_ID>` once top basin IDs/names are published in `species-maps.json`.
+  - *Explicitly out of scope:* Automatic inline DOM highlighting of river names inside webpage/PDF prose due to heavy disambiguation and false-positive noise (*Amazon*, *Congo*, *Niger*, *Colorado*, *Rio Negro*, etc.).
 
 ## Future common-name & lookup ideas (post-v1.2.0)
 
-- **Opt-in in-page multi-word common-name highlighting:** Add an off-by-default toggle under **Controls → Matching options** restricted strictly to unambiguous multi-word common names (e.g., *neon tetra*, *german blue ram*, *red-tailed shark*), styled with a subtle distinct common-name underline/pill so 1-word hobby names (`oscar`, `molly`, `ram`, `bass`) never create webpage false positives.
+- **Opt-in in-page multi-word common-name highlighting *(implemented locally in v1.2.0 build, off by default)*:** Toggle under **Controls → Matching options** restricted strictly to unambiguous multi-word common names (e.g., *neon tetra*, *german blue ram*, *red-tailed shark*) so 1-word hobby names (`oscar`, `molly`, `ram`, `bass`) never create webpage false positives.
 - **Multilingual vernaculars in Quick Lookup:** Index localized FishBase and Catalogue of Life common names (ES, FR, DE, PT, ZH, RU) tied to the user's selected extension UI language.
+- **Next full `fish.json` authorship & taxonomic-history rebuild:** Populate `authorship` (author and year, plus parenthetical recombination indicator where applicable) from Catalogue of Life XR `Name.authorship` during the next full `fish.json` rebuild, enabling authority disambiguation in Quick Lookup, hover cards, and academic citations; audit additional dissolved Nelson (2006) / pre-Betancur-R orders and suborders alongside future COL XR pack refreshes.
+
+## Future archival PDF & index ideas (post-v1.2.0)
+
+- **Synonym-block cross-referencing on cited body pages:** Resolve unindexed 19th-century combinations in alphabetical indexes (e.g., `Chromis affinis, 190.`) when their epithet differs from the accepted body heading by matching against the synonym block listed right below that body heading on the cited page.
+- **Card-level index-to-body jump links (`Go to p. X`):** Surface clickable target-page jump chips directly inside hover popovers and Side Panel cards for cross-referenced and index-cited entries.
+- **Multi-volume citations & split-token OCR ligatures:** Support multi-volume cross-references (`Vol. I, p. 42`) and additional split/substituted uppercase ligature tokens in archival headings (such as `WAPLOCHILUS MYAPOSZE`, `LUJ AS`).
 
 ## Scope boundaries
 

@@ -3,10 +3,20 @@ import {emptyPackIndex,confirmedPackHit} from "./pack-schema.mjs";
 import {documentCsv,basinMapLocalitiesCsv,documentExportFilename,matchExplanation} from "./document-export.mjs";
 import {createExportTools,researchExport} from "./export-ui.mjs";
 import {summarize, buildTree, csvFor, isVisibleHit} from "./taxonomy.mjs";
-import {IUCN_LABELS} from "./reference-filters.mjs";
+import {IUCN_LABELS, formatWaterRange, formatWaterRangeTitle, describeTaxonGroup} from "./reference-filters.mjs";
 import {createGroupFilter} from "./group-filter.mjs";
 import {wireColLink} from "./col-links.mjs";
-import {referencePresentation,renderTaxonExternalLinks} from "./taxon-external-links.mjs";
+import {referencePresentation,renderTaxonExternalLinks,renderLiteratureLinks} from "./taxon-external-links.mjs";
+import {
+  formatHtmlName,
+  formatBbcodeLink,
+  formatBibtexCitation,
+  formatRisCitation,
+  formatApaCitation,
+  formatMlaCitation,
+  formatDocumentSummaryParagraph,
+  formatDarwinCoreCsv,
+} from "./citation-formats.mjs";
 import {
   normalizeDocumentKey,
   reviewItemKey,
@@ -18,8 +28,12 @@ import {
 import {BOOKMARKS_KEY, bookmarkKeyFor, loadBookmarks, toggleBookmark} from "./bookmarks.mjs";
 import {
   BASINMAP_ENABLED_KEY,
+  BASINMAP_TARGET_KEY,
   BASINMAP_CACHE_KEY,
+  isBasinMapFeatureAvailable,
+  lookupBasinMapSpecies,
   appendBasinMapCards,
+  buildComparePageUrl,
   buildMultiSpeciesMapUrl,
   formatBasinMapEmbedHtml,
   formatTaxonCitation,
@@ -56,6 +70,7 @@ function addLinks(container, record, packIndex=emptyPackIndex(), mentions) {
     references.replaceChildren();
     if (!record.col) references.append(wireColLink(make("button", "taxon-primary", "Resolve CoL ID"), record, render));
     renderTaxonExternalLinks(references, packIndex.decorate(record),mentions);
+    renderLiteratureLinks(references, record, mentions);
   };
   render();
   container.append(references);
@@ -82,14 +97,17 @@ export function createSummary(root, callbacks) {
   let reviewDocKey = "";
   let reviewLoadToken = 0;
   let bookmarksMap = {};
-  const vernacularById = new Map();
+  const vernacularByIdByLang = new Map();
   const vernacularSearchById = new Map();
   if (typeof globalThis.chrome?.runtime?.getURL === "function" && typeof globalThis.fetch === "function") {
     const ingestVernacular = (data) => {
       for (const pair of data?.names || []) {
         if (!Array.isArray(pair) || typeof pair[0] !== "number" || typeof pair[1] !== "string") continue;
         const id = pair[0], label = pair[1];
-        if (!vernacularById.has(id)) vernacularById.set(id, label);
+        const lang = typeof pair[3] === "string" && pair[3].trim() ? pair[3].trim().toLowerCase() : "en";
+        let langMap = vernacularByIdByLang.get(lang);
+        if (!langMap) { langMap = new Map(); vernacularByIdByLang.set(lang, langMap); }
+        if (!langMap.has(id)) langMap.set(id, label);
         const low = label.toLocaleLowerCase();
         const spaced = /[-–—]/.test(low) ? low.replace(/[-–—]/g, " ") : "";
         const prev = vernacularSearchById.get(id);
@@ -102,7 +120,7 @@ export function createSummary(root, callbacks) {
     ]).then(([aquariumData, vernData]) => {
       ingestVernacular(aquariumData);
       ingestVernacular(vernData);
-      if (vernacularById.size && current.hits?.length) render(current, currentFocus);
+      if (vernacularByIdByLang.size && current.hits?.length) render(current, currentFocus);
     }).catch(() => {});
   }
   if (globalThis.chrome?.storage?.local) {
@@ -125,8 +143,17 @@ export function createSummary(root, callbacks) {
       basinMapState = bm;
       if (current.hits?.length) render(current, currentFocus);
     }).catch(() => {});
+    void globalThis.chrome.storage.local.get("tempUnit").then(res => {
+      globalThis.fthTempUnit = res?.tempUnit === "f" ? "f" : "c";
+      if (current.hits?.length) render(current, currentFocus);
+    }).catch(() => {});
     globalThis.chrome.storage.onChanged?.addListener((changes, area) => {
-      if (area === "local" && (changes[BASINMAP_ENABLED_KEY] || changes[BASINMAP_CACHE_KEY])) {
+      if (area !== "local") return;
+      if (changes.tempUnit) {
+        globalThis.fthTempUnit = changes.tempUnit.newValue === "f" ? "f" : "c";
+        if (current.hits?.length) render(current, currentFocus);
+      }
+      if (changes[BASINMAP_ENABLED_KEY] || changes[BASINMAP_TARGET_KEY] || changes[BASINMAP_CACHE_KEY]) {
         void loadBasinMapState(globalThis.chrome).then(bm => {
           basinMapState = bm;
           if (current.hits?.length) render(current, currentFocus);
@@ -134,6 +161,9 @@ export function createSummary(root, callbacks) {
       }
     });
   }
+  const offI18n = globalThis.fthI18n?.onChange?.(() => {
+    if (current.hits?.length) render(current, currentFocus);
+  });
   // Highlight scope "AKA only": the list opens on the AKA pack pill.
   const akaPack=()=>packIndex.packs.find(p=>/^aka-kmi/.test(p.pack_id))?.pack_id||null;
   const packClient=callbacks.packClient??createPackClient();
@@ -223,12 +253,27 @@ export function createSummary(root, callbacks) {
     filterRow.prepend(search);
   }
   if(callbacks.filterExtras){const extra=callbacks.filterExtras();if(extra){extra.classList.add("filter-extra");filterRow.append(extra);}}
-  const bmSelect=make("select","basinmap-filter");
-  bmSelect.setAttribute("aria-label","BasinMap filter");
-  bmSelect.hidden=true;
-  for(const [val,lbl] of [["all","All matches"],["mapped","Mapped on BasinMap"],["invasive","Invasive watch only"]]){
-    const opt=make("option","",lbl);opt.value=val;bmSelect.append(opt);
-  }
+  const bmSelect=make("select","basinmap-filter quick-match-filter");
+  bmSelect.setAttribute("aria-label","Filter species");
+  bmSelect.hidden=!interactive;
+  const syncQuickFilterOptions=(hasBasinMap)=>{
+    const options=[["all","All matches"],["synonyms","Synonyms / outdated names"]];
+    if(hasBasinMap)options.push(["mapped","Mapped on BasinMap"],["single-basin","1 basin (narrow range)"],["invasive","Invasive watch only"]);
+    options.push(["threatened","Threatened (VU / EN / CR)"]);
+    const sig=options.map(o=>o[0]).join(",");
+    if(bmSelect.dataset.optSig!==sig){
+      bmSelect.dataset.optSig=sig;
+      const prev=bmSelect.value||basinMapFilter||"all";
+      bmSelect.replaceChildren();
+      for(const [val,lbl] of options){
+        const opt=make("option","",lbl);opt.value=val;bmSelect.append(opt);
+      }
+      const valid=options.some(o=>o[0]===prev)?prev:"all";
+      bmSelect.value=valid;
+      basinMapFilter=valid;
+    }
+  };
+  syncQuickFilterOptions(false);
   bmSelect.addEventListener("change",()=>{basinMapFilter=bmSelect.value;render(current,currentFocus);});
   filterRow.append(bmSelect);
   const activeFiltersBar=make("div","active-filters-bar");
@@ -247,9 +292,33 @@ export function createSummary(root, callbacks) {
   if(typeof IntersectionObserver==="function"){
     new IntersectionObserver(([entry])=>filterRow.classList.toggle("stuck",!entry.isIntersecting&&entry.boundingClientRect.top<0)).observe(filterSentinel);
   }
+  const effectiveIucnFor=record=>{
+    if(!record)return {code:"",viaBasinMap:false};
+    if(record.iucn_category)return {code:record.iucn_category,viaBasinMap:false};
+    if(basinMapState.enabled&&basinMapState.doc&&record.rank==="species"){
+      const code=lookupBasinMapSpecies(basinMapState.doc,record)?.iucn||"";
+      if(code)return {code,viaBasinMap:true};
+    }
+    return {code:"",viaBasinMap:false};
+  };
   const scopedHits=()=> (current.hits||[]).filter(hit=>web?(scope==="review"?hit.uncertain:scope==="visible"?(pinnedKeys||visibleKeys).has(hit.key):true):!callbacks.pageViews||scope==="document"||scope==="review"&&hit.uncertain||scope==="current"&&hit.page===(pinned??pageNumber));
   const packAllowed=hit=>!packFilter||confirmedPackHit(hit,current.records,packIndex,packFilter);
-  const basinMapAllowed=hit=>basinMapFilter==="all"||!basinMapState.enabled||!basinMapState.doc||(!hit.uncertain&&hit.ids?.some(id=>matchesBasinMapFilter(basinMapState.doc,current.records[id],basinMapFilter)));
+  const basinMapAllowed=hit=>{
+    if(basinMapFilter==="all")return true;
+    if(basinMapFilter==="synonyms"){
+      if(hit.uncertain||["common-name","abbreviation","context"].includes(hit.form))return false;
+      if(hit.form==="alternative"||["synonym","historical_superseded","reader_verified_combination"].includes(hit.alias_status))return true;
+      const cleanWritten=String(hit.written||"").replace(/\s+/g," ").trim().toLowerCase();
+      return Boolean(cleanWritten&&hit.ids?.some(id=>{
+        const recName=String(current.records?.[id]?.name||"").replace(/\s+/g," ").trim().toLowerCase();
+        return recName&&recName!==cleanWritten;
+      }));
+    }
+    if(basinMapFilter==="threatened"){
+      return !hit.uncertain&&hit.ids?.some(id=>["VU","EN","CR"].includes(effectiveIucnFor(current.records[id]).code));
+    }
+    return !basinMapState.enabled||!basinMapState.doc||(!hit.uncertain&&hit.ids?.some(id=>matchesBasinMapFilter(basinMapState.doc,current.records[id],basinMapFilter)));
+  };
   const baseVisibleHits=()=>scopedHits().filter(hit=>isVisibleHit(hit,currentFilter,current.records));
   const matchesCommon=id=>{
     const text=vernacularSearchById.get(id);
@@ -322,13 +391,20 @@ export function createSummary(root, callbacks) {
     render(current, id);
   }
 
+  function fmtNum(number) {
+    const n = Number(number) || 0;
+    return globalThis.fthI18n?.number ? globalThis.fthI18n.number(n) : n.toLocaleString();
+  }
+
   function metric(number, label, onClick = null) {
     const box = onClick ? make("button", "metric-item metric-button") : make("span", "metric-item");
     if (onClick) {
       box.type = "button";
       box.addEventListener("click", onClick);
     }
-    box.append(make("strong", "", number.toLocaleString()), " ", make("span", "", label));
+    const labelEl = make("span", "", label);
+    labelEl.dataset.noI18n = "";
+    box.append(make("strong", "", fmtNum(number)), " ", labelEl);
     return box;
   }
 
@@ -342,8 +418,14 @@ export function createSummary(root, callbacks) {
     row.className = "match-row";
     if(!interactive||record.rank!=="species")row.append(rank);
     row.append(name);
+    if (record.authorship) {
+      const auth = make("span", "card-authorship", record.authorship);
+      auth.dataset.noI18n = "";
+      row.append(auth);
+    }
     if (record.rank === "species") {
-      const common = vernacularById.get(record.id);
+      const uiBase = String(globalThis.fthI18n?.locale || "en").split("_")[0].toLowerCase();
+      const common = vernacularByIdByLang.get(uiBase)?.get(record.id);
       if (common) {
         const cn = make("span", "card-common-name", common);
         cn.dataset.noI18n = "";
@@ -353,27 +435,75 @@ export function createSummary(root, callbacks) {
     if (currentFocus === record.id) box.classList.add("active-card");
     const otherNames = [...entry.written].filter(written => written !== record.name);
     box.append(row);
+    if (record.rank !== "species") {
+      const cardGroup = describeTaxonGroup(record, { style: "sentence" });
+      if (cardGroup) {
+        const gd = make("div", "card-group-desc", cardGroup);
+        gd.dataset.noI18n = "";
+        box.append(gd);
+      }
+    }
+    const commonOnly = entry.hits.length > 0 && entry.hits.every(h => h.form === "common-name");
     if (otherNames.length) {
       const map = make("div", "synonym-map");
       map.dataset.noI18n = "";
-      const tag = record.rank === "species" || record.rank === "genus" ? "i" : "span";
-      map.append(make(tag, "synonym-old", otherNames.join(" · ")), make("span", "synonym-arrow", " → "), make(tag, "synonym-current", record.name));
+      const curTag = record.rank === "species" || record.rank === "genus" ? "i" : "span";
+      const oldTag = commonOnly ? "span" : curTag;
+      map.append(make(oldTag, "synonym-old", otherNames.join(" · ")), make("span", "synonym-arrow", " → "), make(curTag, "synonym-current", record.name));
       box.append(map);
     }
     // Mention count sits with the habitat and Red List pills.
     const traits = make("div", "reference-traits");
     traits.append(make("span", "counts", entry.hits.length + (entry.hits.length === 1 ? " mention" : " mentions")));
+    if (commonOnly) traits.append(make("span", "common-name-pill", "Common name"));
+    if (record.provisional) {
+      const provPill = make("span", "provisional-pill", "Provisional");
+      provPill.title = (globalThis.fthI18n?.t?.("Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.")) ?? "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.";
+      provPill.setAttribute("aria-label", provPill.title);
+      traits.append(provPill);
+    }
     box.append(traits);
+    if (record.provisional) box.append(make("div", "written provisional-explain", "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled."));
     if(interactive&&record.rank==="species"){
       const family=record.lineage?.find(n=>n.rank==="family");
-      if(family){const familyLabel=make("span","card-family",family.name);familyLabel.dataset.noI18n="";traits.append(familyLabel);}
+      if(family){
+        const famLower=family.name.toLocaleLowerCase();
+        const famBtn=action(family.name,()=>{
+          query=query===famLower?"":famLower;
+          const searchEl=filterRow.querySelector(".match-search");
+          if(searchEl)searchEl.value=query;
+          render(current,currentFocus);
+        },"taxonomy-jump-pill card-family-btn");
+        famBtn.dataset.noI18n="";
+        famBtn.setAttribute("aria-pressed",String(query===famLower));
+        const famGroup=describeTaxonGroup({rank:"family",name:family.name});
+        famBtn.title=(famGroup?famGroup+" · ":"")+((globalThis.fthI18n?.t?.("Filter to family {name}"))??"Filter to family {name}").replace("{name}",family.name);
+        traits.append(famBtn);
+      }
     }
     if (record.rank === "species") {
+      const spGroup = describeTaxonGroup(record, { style: "short" });
+      const famName = record.lineage?.find(n => n.rank === "family")?.name || "";
+      if (spGroup && spGroup.toLowerCase() !== famName.toLowerCase()) {
+        const gp = make("span", "group-desc-pill", spGroup);
+        gp.dataset.noI18n = "";
+        traits.append(gp);
+      }
       if (record.environment_text) traits.append(make("span", "environment-pill", record.environment_text));
-      if (record.iucn_category) {
-        const category = make("span", "conservation-pill iucn-" + record.iucn_category,
-          interactive?record.iucn_category:record.iucn_category + " · " + (IUCN_LABELS[record.iucn_category] || record.iucn_category));
-        category.title = (IUCN_LABELS[record.iucn_category] || record.iucn_category)+" · IUCN Red List " + record.iucn_version + (record.iucn_match === "synonym" ? " · matched via synonym" : "");
+      if (record.water_range) {
+        const wrText = formatWaterRange(record.water_range);
+        if (wrText) {
+          const wr = make("span", "water-range-pill", wrText);
+          wr.dataset.noI18n = "";
+          wr.title = formatWaterRangeTitle(record.water_range);
+          traits.append(wr);
+        }
+      }
+      const {code:iucnCode,viaBasinMap:iucnViaBm}=effectiveIucnFor(record);
+      if (iucnCode) {
+        const category = make("span", "conservation-pill iucn-" + iucnCode,
+          interactive?iucnCode:iucnCode + " · " + (IUCN_LABELS[iucnCode] || iucnCode));
+        category.title = (IUCN_LABELS[iucnCode] || iucnCode)+" · "+(iucnViaBm?((globalThis.fthI18n?.t?.("IUCN Red List (via BasinMap)"))??"IUCN Red List (via BasinMap)"):"IUCN Red List " + record.iucn_version + (record.iucn_match === "synonym" ? " · matched via synonym" : ""));
         category.setAttribute("aria-label",category.title);traits.append(category);
       }
     }
@@ -451,10 +581,16 @@ export function createSummary(root, callbacks) {
   function copyMenu(links, record, bmTarget){
     const anchors=[...links.querySelectorAll("a.taxon-reference[href]")];
     const citation=formatTaxonCitation(record);
+    const apa=formatApaCitation(record);
+    const mla=formatMlaCitation(record);
+    const bibtex=formatBibtexCitation(record);
+    const ris=formatRisCitation(record);
     const embedHtml=bmTarget?formatBasinMapEmbedHtml(bmTarget):"";
-    if(!anchors.length&&!citation&&!embedHtml)return null;
+    if(!anchors.length&&!citation&&!apa&&!mla&&!bibtex&&!ris&&!embedHtml)return null;
     const menu=make("details","copy-menu"),summary=make("summary","","⧉");
-    const copyHint=(globalThis.fthI18n?.t?.("Copy link, citation & BasinMap embed"))??"Copy link, citation & BasinMap embed";
+    const copyHint=isBasinMapFeatureAvailable()
+      ?((globalThis.fthI18n?.t?.("Copy link, citation & BasinMap embed"))??"Copy link, citation & BasinMap embed")
+      :((globalThis.fthI18n?.t?.("Copy link & citation"))??"Copy link & citation");
     summary.title=copyHint;summary.setAttribute("aria-label",copyHint);
     const items=make("div","copy-items");
     const copy=(label,text)=>{const b=action(label,async event=>{
@@ -466,7 +602,16 @@ export function createSummary(root, callbacks) {
       copy("Copy main link",()=>main.href);
       if(anchors.length>1)copy("Copy all links",()=>anchors.map(a=>a.href).join("\n"));
     }
+    const mainHref=links.querySelector(".taxon-primary[href]")?.href||anchors[0]?.href||"";
+    const htmlName=formatHtmlName(record);
+    if(htmlName)copy("Copy HTML",()=>htmlName);
+    const bbcode=formatBbcodeLink(record,mainHref);
+    if(bbcode)copy("Copy BBCode",()=>bbcode);
     if(citation)copy("Copy citation",()=>citation);
+    if(apa)copy("Copy APA",()=>apa);
+    if(mla)copy("Copy MLA",()=>mla);
+    if(bibtex)copy("Copy BibTeX",()=>bibtex);
+    if(ris)copy("Copy RIS",()=>ris);
     if(embedHtml)copy("Copy BasinMap embed",()=>embedHtml);
     menu.append(summary,items);return menu;
   }
@@ -492,6 +637,15 @@ export function createSummary(root, callbacks) {
     const summary = make("summary");
     const label = make("span", "node-text");
     label.append(make("span", "node-rank", node.rank.toUpperCase()), document.createTextNode(" " + node.name));
+    if (["family", "order", "genus"].includes(node.rank)) {
+      const nodeRec = current?.records?.[node.id] || { rank: node.rank, name: node.name };
+      const nodeGroup = describeTaxonGroup(nodeRec, { style: node.rank === "genus" ? "short" : "sentence" });
+      if (nodeGroup) {
+        const gd = make("span", "node-group-desc", " · " + nodeGroup);
+        gd.dataset.noI18n = "";
+        label.append(gd);
+      }
+    }
     if (node.breadcrumb?.length) label.prepend(make("span", "node-breadcrumb", node.breadcrumb.join(" › ") + " › "));
     const selectButton = action("Highlight", event => {
       event.preventDefault();
@@ -595,8 +749,9 @@ export function createSummary(root, callbacks) {
       webExport.disabled=current.state==="idle"||current.state==="error"||Boolean(packFilter&&packFilter!==scopePack);
     }
     if(pdfExport)pdfExport.disabled=state!=="ready"||!current.total;
-    bmSelect.hidden=!(basinMapState.enabled&&basinMapState.doc);
-    if(bmSelect.hidden&&basinMapFilter!=="all"){basinMapFilter="all";bmSelect.value="all";}
+    const hasBm=Boolean(basinMapState.enabled&&basinMapState.doc);
+    syncQuickFilterOptions(hasBm);
+    bmSelect.hidden=!interactive;
     filterRow.classList.toggle("has-basinmap",!bmSelect.hidden);
     activeFiltersBar.hidden=emptyIdle||!(query||basinMapFilter!=="all"||packFilter);
     updatePackControls();
@@ -624,13 +779,19 @@ export function createSummary(root, callbacks) {
       bmSelect.value = basinMapFilter;
       render(current, currentFocus);
     } : null;
+    const tMetric = (n, singularKey, pluralKey, fallback) => {
+      const key = n === 1 ? singularKey : pluralKey;
+      const val = globalThis.fthI18n?.t?.(key);
+      return val && val !== key ? val : fallback;
+    };
+    const higherTotal = summary.higher.reduce((count, entry) => count + entry.hits.length, 0);
     const metricEntries = [
-      [tree.species, "Species"],
-      [tree.mentions, "Mentions"],
-      [summary.higher.reduce((count, entry) => count + entry.hits.length, 0), "Higher-rank"],
+      [tree.species, tMetric(tree.species, "Species", "summary.species.plural", "Species")],
+      [tree.mentions, tMetric(tree.mentions, "Mention", "Mentions", tree.mentions === 1 ? "Mention" : "Mentions")],
+      [higherTotal, tMetric(higherTotal, "Higher-rank", "summary.higher.plural", "Higher-rank")],
     ];
-    if (mappedCount > 0) metricEntries.push([mappedCount, "on BasinMap", toggleMapped, "basinmap"]);
-    metricEntries.push([pendingReviewCount, "Review", openReview, "review"]);
+    if (mappedCount > 0) metricEntries.push([mappedCount, tMetric(mappedCount, "on BasinMap", "on BasinMap", "on BasinMap"), toggleMapped, "basinmap"]);
+    metricEntries.push([pendingReviewCount, tMetric(pendingReviewCount, "Review", "Review", "Review"), openReview, "review"]);
     metricEntries.forEach(([number, label, onClick, kind], i) => {
       if (i) metrics.append(make("span", "sep", "·"));
       const item = metric(number, label, onClick);
@@ -681,26 +842,51 @@ export function createSummary(root, callbacks) {
       metricsActions.append(copyBtn);
       if (basinMapState.enabled && basinMapState.doc) {
         const colKeys = [
-          ...displayed.species.map(entry => entry.record?.col_id),
-          ...confirmedReviews.map(item => item.record?.col_id),
+          ...displayed.species.map(entry => entry.record?.col_id || entry.record?.accepted_name || entry.record?.name),
+          ...confirmedReviews.map(item => item.record?.col_id || item.record?.accepted_name || item.record?.name),
         ].filter(Boolean);
         const multi = buildMultiSpeciesMapUrl(basinMapState.doc, colKeys);
         if (multi) {
           lastMultiMapUrl = multi.url;
-          const mapAll = link(
-            multi.count === 1
-              ? ((globalThis.fthI18n?.t?.("Map on BasinMap ↗")) ?? "Map on BasinMap ↗")
-              : ((globalThis.fthI18n?.t?.("Map {n} on BasinMap ↗")) ?? "Map {n} on BasinMap ↗").replace("{n}", String(multi.count)),
-            multi.url
-          );
+          const t = (k) => (globalThis.fthI18n?.t?.(k)) ?? k;
+          const mapLabel = multi.groups?.length > 1 && multi.datasetId !== "all_fishes"
+            ? t("Map {n} ({map}) ↗").replace("{n}", String(multi.count)).replace("{map}", multi.datasetShortTitle || multi.datasetId)
+            : (multi.count === 1 ? t("Map on BasinMap ↗") : t("Map {n} on BasinMap ↗").replace("{n}", String(multi.count)));
+          const mapAll = link(mapLabel, multi.url);
           mapAll.className = "taxon-reference basinmap-map-all";
-          if (multi.count > 1) mapAll.dataset.noI18n = "";
-          if (multi.totalCovered > multi.count) {
-            mapAll.title = ((globalThis.fthI18n?.t?.("Opens first {n} covered species on BasinMap")) ?? "Opens first {n} covered species on BasinMap").replace("{n}", String(multi.count));
+          if (multi.count > 1 || multi.groups?.length > 1) mapAll.dataset.noI18n = "";
+          if (multi.groups?.length > 1) {
+            mapAll.title = (multi.datasetTitle || multi.datasetId) + " — " + t("Plot covered species together on basinmap.org");
+          } else if (multi.totalCovered > multi.count) {
+            mapAll.title = t("Opens first {n} covered species on BasinMap").replace("{n}", String(multi.count));
           } else {
-            mapAll.title = (globalThis.fthI18n?.t?.("Plot covered species together on basinmap.org")) ?? "Plot covered species together on basinmap.org";
+            mapAll.title = t("Plot covered species together on basinmap.org");
           }
           metricsActions.append(mapAll);
+          if (multi.groups && multi.groups.length > 1) {
+            const byMapMenu = make("details", "copy-menu basinmap-map-menu");
+            const byMapSum = make("summary", "", t("By map ({n})").replace("{n}", String(multi.groups.length)));
+            byMapSum.dataset.noI18n = "";
+            const byMapItems = make("div", "copy-items");
+            for (const grp of multi.groups) {
+              const glink = link(`${grp.shortTitle || grp.datasetId} (${grp.count}) ↗`, grp.url);
+              glink.dataset.noI18n = "";
+              glink.title = grp.title || grp.datasetId;
+              byMapItems.append(glink);
+            }
+            byMapMenu.append(byMapSum, byMapItems);
+            metricsActions.append(byMapMenu);
+          }
+          if (multi.keys.length >= 2) {
+            const cmpUrl = buildComparePageUrl(multi.keys, basinMapState.doc);
+            if (cmpUrl) {
+              const cmpLink = link(t("Compare {n} ↗").replace("{n}", String(Math.min(multi.keys.length, 3))), cmpUrl);
+              cmpLink.className = "taxon-reference basinmap-compare";
+              cmpLink.dataset.noI18n = "";
+              cmpLink.title = t("Compare up to 3 covered species side by side on BasinMap");
+              metricsActions.append(cmpLink);
+            }
+          }
         }
       }
       metrics.append(metricsActions);
@@ -748,18 +934,31 @@ export function createSummary(root, callbacks) {
         try{await navigator.clipboard.writeText(exportCsv());event.target.textContent="Copied";}
         catch{event.target.textContent="Copy unavailable";}
       }));
+      if(displayed.species.length)copyActions.append(action("Copy summary",async event=>{
+        try{
+          const text=formatDocumentSummaryParagraph(displayed.species,{title:current.title,totalMentions:tree.mentions});
+          if(!text)return;
+          await navigator.clipboard.writeText(text);
+          event.target.textContent="Copied";
+        }catch{event.target.textContent="Copy unavailable";}
+      }));
       const copyGroup = make("div", "export-group");
       copyGroup.append(make("span", "export-group-title", "Quick copy"), copyActions);
 
       const fileActions = make("div", "actions export-group-buttons");
       fileActions.append(action("Download CSV", () => downloadCsv(exportCsv(),csvName())));
-      if(displayed.species.length)fileActions.append(action("BasinMap localities CSV",()=>downloadCsv(
+      if(displayed.species.length)fileActions.append(action("Darwin Core CSV",()=>downloadCsv(
+        formatDarwinCoreCsv(searchedHits(),current.records,{title:current.title,includeReview:includeReview.checked||scope==="review"}),
+        documentExportFilename(current.title,"csv",{kind:"darwincore"})
+      )));
+      const showBmFiles = isBasinMapFeatureAvailable() && displayed.species.length > 0;
+      if(showBmFiles)fileActions.append(action("BasinMap localities CSV",()=>downloadCsv(
         basinMapLocalitiesCsv(searchedHits(),current.records,{title:current.title}),
         documentExportFilename(current.title,"csv",{kind:"basinmap-localities"})
       )));
       const fileGroup = make("div", "export-group");
-      fileGroup.append(make("span", "export-group-title", "Files & BasinMap"), fileActions);
-      if(displayed.species.length)fileGroup.append(make("small", "export-group-hint", "Template for plotting localities on basinmap.org"));
+      fileGroup.append(make("span", "export-group-title", isBasinMapFeatureAvailable() ? "Files & BasinMap" : "Files"), fileActions);
+      if(showBmFiles)fileGroup.append(make("small", "export-group-hint", "Template for plotting localities on basinmap.org"));
 
       const actions = make("div");
       actions.append(copyGroup, fileGroup);
@@ -785,9 +984,15 @@ export function createSummary(root, callbacks) {
     }
     if(web&&["document","visible"].includes(scope)){
       const sorted=entries=>[...entries].sort((a,b)=>webSort==="alpha"?a.record.name.localeCompare(b.record.name):webSort==="frequency"?b.hits.length-a.hits.length||a.record.name.localeCompare(b.record.name):0);
-      for(const [name,entries] of [["Species",displayed.species],["Higher-rank mentions",displayed.higher]]){
+      const rawSpHeading=globalThis.fthI18n?.t?.("summary.species.heading");
+      const spHeading=displayed.species.length===1?"Species":(rawSpHeading&&rawSpHeading!=="summary.species.heading"?rawSpHeading:"Species");
+      for(const [name,entries,noI18n] of [[spHeading,displayed.species,displayed.species.length!==1],["Higher-rank mentions",displayed.higher,false]]){
         const list=make("div","page-match-list");for(const entry of sorted(entries))list.append(card(entry));
-        if(list.children.length)fragment.append(section(name,"",list));
+        if(list.children.length){
+          const sec=section(name,"",list);
+          if(noI18n){const h=sec.querySelector("h2");if(h)h.dataset.noI18n="";}
+          fragment.append(sec);
+        }
       }
       if(!allHits.length&&state!=="idle"&&state!=="error")fragment.append(make("p","empty",scope==="visible"?"No matches in this visible section. Scroll to another section.":"No matches on this webpage."));
     } else if (scope==="current"||scope==="document"&&view==="page") {
@@ -812,8 +1017,24 @@ export function createSummary(root, callbacks) {
         a.record.name.localeCompare(b.record.name))) list.append(card(entry));
       if (list.children.length) fragment.append(section("Matches", "", list));
     } else if ((scope==="document"||web&&scope==="taxonomy")&&displayedTree.species) {
+      const sortedOrders=[...displayedTree.children.values()].sort((a,b)=>a.name.localeCompare(b.name));
       const nodes = make("div", "tree");
-      for (const node of [...displayedTree.children.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+      if(sortedOrders.length>=3){
+        const jumpBar=make("div","taxonomy-jump-bar");
+        jumpBar.setAttribute("role","navigation");
+        jumpBar.setAttribute("aria-label",(globalThis.fthI18n?.t?.("Jump to order"))??"Jump to order");
+        for(const orderNode of sortedOrders){
+          const pill=action(orderNode.name,()=>{
+            openNodes.add(orderNode.id);collapsedNodes.delete(orderNode.id);
+            const targetEl=[...nodes.children].find(el=>el.tagName==="DETAILS"&&Number(el.dataset.id)===orderNode.id);
+            if(targetEl){targetEl.open=true;targetEl.scrollIntoView?.({block:"nearest"});}
+          },"taxonomy-jump-pill");
+          pill.dataset.noI18n="";
+          jumpBar.append(pill);
+        }
+        fragment.append(jumpBar);
+      }
+      for (const node of sortedOrders) {
         nodes.append(nodeElement(node, 0));
       }
       fragment.append(section("Taxonomic summary", "Expand a group or highlight its matches without hiding other badges.", nodes));
@@ -834,6 +1055,17 @@ export function createSummary(root, callbacks) {
         }
       };
       const nodes = make("div", "tree");
+      const appendReviewIucn = (targetEl, record) => {
+        if (!record || record.rank !== "species") return;
+        const { code: iucnCode, viaBasinMap: iucnViaBm } = effectiveIucnFor(record);
+        if (!iucnCode) return;
+        const category = make("span", "conservation-pill iucn-" + iucnCode, iucnCode);
+        category.title = (IUCN_LABELS[iucnCode] || iucnCode) + " · " + (iucnViaBm
+          ? ((globalThis.fthI18n?.t?.("IUCN Red List (via BasinMap)")) ?? "IUCN Red List (via BasinMap)")
+          : "IUCN Red List " + record.iucn_version + (record.iucn_match === "synonym" ? " · matched via synonym" : ""));
+        category.setAttribute("aria-label", category.title);
+        targetEl.append(category);
+      };
       for (const {itemKey, hit, count} of pendingReviews) {
         const box = make("div", "species-card review-card");
         const raw=make("strong", "", hit.written.replace(/\s+/g, " ") + " · " + count +
@@ -850,6 +1082,7 @@ export function createSummary(root, callbacks) {
           const record = current.records[id];
           const candidate = make("div", "links review-candidate");
           const candidateName=make("strong","",record.name);candidateName.dataset.noI18n="";candidate.append(candidateName);
+          appendReviewIucn(candidate, record);
           if(limited(id))candidate.append(make("span","written","Limited record"));
           addLinks(candidate, record,emptyPackIndex(),[hit]);
           candidate.append(action("Confirm", () => void setDecision(itemKey, {status: "confirmed", recordId: id}), "secondary"));
@@ -857,6 +1090,10 @@ export function createSummary(root, callbacks) {
         }
         box.append(rowActions);
         if (candidatesBox.childElementCount) box.append(candidatesBox);
+        if (hit.ids.length === 1 && basinMapState.enabled && basinMapState.doc) {
+          const onlyRec = current.records[hit.ids[0]];
+          if (onlyRec) appendBasinMapCards(document, box, onlyRec, basinMapState.doc, { interactive: true });
+        }
         nodes.append(box);
       }
       if (confirmedReviews.length) {
@@ -866,12 +1103,17 @@ export function createSummary(root, callbacks) {
           const box = make("div", "species-card review-card");
           const row = make("div", "review-actions");
           const titleEl = make("strong", "", record.name); titleEl.dataset.noI18n = "";
-          row.append(titleEl, action("Undo", () => void setDecision(itemKey, null), "secondary"));
+          row.append(titleEl);
+          appendReviewIucn(row, record);
+          row.append(action("Undo", () => void setDecision(itemKey, null), "secondary"));
           const orig = make("div", "written", "Matched as " + hit.written.replace(/\s+/g, " "));
           const links = make("div", "links");
           links.append(action("Find in text", () => callbacks.jump(hit.key)));
           addLinks(links, record, emptyPackIndex(), [hit]);
           box.append(row, orig, links);
+          if (basinMapState.enabled && basinMapState.doc) {
+            appendBasinMapCards(document, box, record, basinMapState.doc, { interactive: true });
+          }
           confirmedBox.append(box);
         }
         nodes.append(confirmedBox);
@@ -914,9 +1156,11 @@ export function createSummary(root, callbacks) {
     render,
     setScope,
     setBasinMapFilter(value){
-      const next = ["all", "mapped", "invasive"].includes(value) ? value : "all";
-      basinMapFilter = next;
-      bmSelect.value = next;
+      const allowed=["all","threatened","mapped","single-basin","invasive"];
+      const next=allowed.includes(value)?value:"all";
+      const valid=[...bmSelect.options].some(o=>o.value===next)?next:"all";
+      basinMapFilter = valid;
+      bmSelect.value = valid;
       render(current, currentFocus);
     },
     clearFilters,
@@ -926,6 +1170,26 @@ export function createSummary(root, callbacks) {
         exportTools.scrollIntoView?.({ block: "nearest" });
       }
     },
+    async copySummaryParagraph(){
+      const hits=searchedHits();
+      const disp=summarize(hits,current.records||{});
+      const text=formatDocumentSummaryParagraph(disp.species,{title:current.title,totalMentions:hits.length});
+      if(!text)return false;
+      await navigator.clipboard.writeText(text);
+      return true;
+    },
+    downloadDarwinCoreCsv(){
+      const hits=searchedHits();
+      if(!hits.length)return false;
+      downloadCsv(
+        formatDarwinCoreCsv(hits,current.records,{title:current.title,includeReview:includeReview.checked||scope==="review"}),
+        documentExportFilename(current.title,"csv",{kind:"darwincore"})
+      );
+      return true;
+    },
+    getBasinMapDoc(){
+      return basinMapState.enabled && basinMapState.doc ? basinMapState.doc : null;
+    },
     getBasinMapInfo(){
       return {
         enabled: Boolean(basinMapState.enabled && basinMapState.doc),
@@ -933,5 +1197,5 @@ export function createSummary(root, callbacks) {
         multiUrl: lastMultiMapUrl,
       };
     },
-    dispose(){packClient.dispose();},setVisible(keys){const next=new Set(keys||[]);if(next.size===visibleKeys.size&&[...next].every(k=>visibleKeys.has(k)))return;visibleKeys=next;if(web&&scope==="visible"&&!pinnedKeys)render(current,currentFocus);},needsViewport(){return web&&scope==="visible"&&!pinnedKeys;},resetPage(){pageNumber=1;pinned=null;occurrences.clear();},setPage(number){if(number===pageNumber)return;pageNumber=number;if(callbacks.pageViews&&scope==="current"&&pinned===null)render(current,currentFocus);}};
+    dispose(){offI18n?.();packClient.dispose();},setVisible(keys){const next=new Set(keys||[]);if(next.size===visibleKeys.size&&[...next].every(k=>visibleKeys.has(k)))return;visibleKeys=next;if(web&&scope==="visible"&&!pinnedKeys)render(current,currentFocus);},needsViewport(){return web&&scope==="visible"&&!pinnedKeys;},resetPage(){pageNumber=1;pinned=null;occurrences.clear();},setPage(number){if(number===pageNumber)return;pageNumber=number;if(callbacks.pageViews&&scope==="current"&&pinned===null)render(current,currentFocus);}};
 }

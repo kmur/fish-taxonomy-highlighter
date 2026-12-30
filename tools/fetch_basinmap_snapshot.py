@@ -123,6 +123,7 @@ def build_from_datasets(datasets_doc: dict) -> dict:
       records = int(row.get("records") or row.get("occurrence_count") or row.get("count") or 0)
       basins = int(row.get("basin_count") or row.get("basins") or 0)
       iucn = str(row.get("iucn_category") or row.get("iucn") or "").strip().upper()
+      fam = str(row.get("family") or "").strip()
       is_sens = bool(row.get("sensitive")) or (key in sensitive_keys)
       map_species_count += 1
 
@@ -133,6 +134,8 @@ def build_from_datasets(datasets_doc: dict) -> dict:
       elif name and not entry["name"]:
         entry["name"] = name
       entry["pairs"].append([map_idx, records, basins])
+      if fam and "family" not in entry["flags"]:
+        entry["flags"]["family"] = fam
       if iucn in THREATENED and "iucn" not in entry["flags"]:
         entry["flags"]["iucn"] = iucn
       if is_sens:

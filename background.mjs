@@ -19,6 +19,7 @@ import {
   BASINMAP_ORIGIN,
   SYNC_INTERVAL_MS,
   DEFAULT_PAUSED_APPLIED_KEY,
+  isBasinMapFeatureAvailable,
   isBasinMapSiteUrl,
   applyDefaultPausedSites,
   buildBasinMapSearchUrl,
@@ -39,7 +40,10 @@ async function getBasinMapStateForMessage() {
     }
   }
   return {
+    available: state.available,
     enabled: state.enabled,
+    target: state.target,
+    siteOrigin: state.siteOrigin,
     doc: state.doc,
     syncedAt: state.syncedAt,
     source: state.source,
@@ -108,11 +112,15 @@ chrome.storage.onChanged?.addListener((changes,area)=>{
 refreshIcon(false);
 let matcherPromise;
 function getMatcher() {
-  if (!matcherPromise) matcherPromise = fetch(chrome.runtime.getURL("data/fish.json"))
-    .then(response => {
+  if (!matcherPromise) matcherPromise = Promise.all([
+    fetch(chrome.runtime.getURL("data/fish.json")).then(response => {
       if (!response.ok) throw new Error("Unable to load the local taxonomy index");
       return response.json();
-    }).then(createMatcher).then(async matcher => {
+    }),
+    fetch(chrome.runtime.getURL("data/vernacular.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(chrome.runtime.getURL("data/aquarium-aliases.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
+    fetch(chrome.runtime.getURL("data/water-ranges.json")).then(r => (r.ok ? r.json() : null)).catch(() => null),
+  ]).then(([source, vernaculars, aquariumAliases, waterRanges]) => createMatcher(source, { vernaculars, aquariumAliases, waterRanges })).then(async matcher => {
       // Restore verified IDs without new requests; never override the release.
       const cached = await chrome.storage.local.get(null);
       for (const [key, value] of Object.entries(cached)) {
@@ -181,7 +189,7 @@ async function register(settings) {
     if (existing.length) await chrome.scripting.unregisterContentScripts({ids: [registrationId]});
     return;
   }
-  const script = {id: registrationId, matches, excludeMatches, js: ["src/i18n/i18n.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"], css: ["page.css"],
+  const script = {id: registrationId, matches, excludeMatches, js: ["src/i18n/i18n.js", "build-config.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"], css: ["page.css"],
     runAt: "document_idle", persistAcrossSessions: true};
   if (existing.length) await chrome.scripting.updateContentScripts([script]);
   else await chrome.scripting.registerContentScripts([script]);
@@ -283,7 +291,7 @@ chrome.action?.onClicked?.addListener(tab=>{
 
 const exportMenus={
   "fth-lookup-selection":{title:"Look up selected fish name",lookup:true},
-  "fth-search-basinmap":{title:"Search selected name on BasinMap",basinmap:true},
+  ...(isBasinMapFeatureAvailable()?{"fth-search-basinmap":{title:"Search selected name on BasinMap",basinmap:true}}:{}),
   "fth-copy-rich":{title:"Copy linked selection — Rich text",format:"rich",source:"selection"},
   "fth-copy-html":{title:"Copy linked selection — Clean HTML",format:"html",source:"selection"},
   "fth-copy-markdown":{title:"Copy linked selection — Markdown",format:"markdown",source:"selection"},
@@ -352,7 +360,7 @@ async function injectAndScanPage(tabId, mode, onlyIfMissing = false) {
   if (!status || status.version !== 5) {
     if (status) await chrome.tabs.sendMessage(tabId, {type: "clear-page"}).catch(() => {});
     await chrome.scripting.insertCSS({target: {tabId}, files: ["page.css"]});
-    await chrome.scripting.executeScript({target: {tabId}, files: ["src/i18n/i18n.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"]});
+    await chrome.scripting.executeScript({target: {tabId}, files: ["src/i18n/i18n.js", "build-config.js", "reference-links.js", "basinmap-bridge.js", "preview.js", "page.js"]});
   } else if (onlyIfMissing && !(status.state === "ready" && status.missingBadgeCount > 0)) return {ok: true};
   return chrome.tabs.sendMessage(tabId, {type: "scan-page", mode});
 }
@@ -572,6 +580,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
     task = getMatcher().then(matcher => matcher.scanBlocks(message.blocks,message.options,message.context || {},Array.isArray(message.hints)?message.hints:[],Array.isArray(message.pdfHyphens)?message.pdfHyphens:[])).then(result=>decorateMatches(result,message.blocks));
+  } else if (message.type === "collect-genera") {
+    if (!Array.isArray(message.words) || !message.words.every(word => typeof word === "string")) {
+      sendResponse({genera: []});
+      return;
+    }
+    task = getMatcher().then(matcher => ({genera: matcher.collectGenera(message.words.slice(0, 4000))}));
   } else if (message.type === "open-col") {
     task = getMatcher().then(async matcher => {
       if (!Number.isInteger(message.id) || message.id < 0) throw new Error("Invalid taxon");

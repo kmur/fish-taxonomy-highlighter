@@ -1,13 +1,17 @@
 import {resolveSubgenus,latinEndingForms} from "./subgenus-matcher.mjs";
-import {createHistoricalPdfMatcher,pdfHeadingToken} from "./historical-pdf.mjs";
+import {createHistoricalPdfMatcher,pdfHeadingToken,isSmallCapsWord} from "./historical-pdf.mjs";
 import {maskNonTaxonText} from "./non-taxon-text.mjs";
 import {normalizeMatching} from "./matching-options.mjs";
 
 const WORD = /[\p{L}\p{M}][\p{L}\p{M}-]*/gu;
 const UPPER = /^\p{Lu}/u, LOWER = /^\p{Ll}/u;
-const QUALIFIERS = new Set(["sp","cf","aff"]);
+const QUALIFIERS = new Set(["sp","spec","cf","aff"]);
 const STOP = new Set("a an and are as at be but by can do fish fishes for from genus genera good had has have in is it its many may more most new no not of on one or other our same so some species ssp subsp the their them there these they this those to two use very was were what which while will with would year years".split(" "));
+const PROSE_NON_EPITHET = new Set("color cross delta east females forms group hybrid major males media minor morph north river south strain types water west white".split(" "));
 const QUOTE = /["'“”‘’]/u;
+export const INVERTED_ABBR_HINT = /[\p{Ll}]{3,}\s+(?:[\p{Lu}\p{L}'&.-]+\s+){0,3}[\p{Lu}][\p{L}\p{M}]{0,10}\./u;
+export const INVERTED_ABBR_LINE = /^\s*(?:["“”„‟'‘’•·▪\-–—*]\s*)?([\p{Ll}][\p{L}\p{M}-]{2,})(?:\s+([\p{Lu}][\p{L}\p{M}'.-]{1,24}(?:\s+(?:&|and|et|de|da|del|di|van|von|le|la)\s+[\p{Lu}][\p{L}\p{M}'.-]{1,24}){0,2}))?\s+([\p{Lu}][\p{L}\p{M}]{0,10})\.(?:\s*(?:\([A-Za-z0-9]{1,4}\)|,\s*\d[\d,\s.–-]*\.?|[.;:])\s*)*$/u;
+const NON_GENUS_ABBR = new Set("dr mr mrs ms st mt ave rd blvd ln ct pl hwy fig no vol ed eq pt ch sec inc ltd co corp jr sr jan feb mar apr aug sep sept oct nov dec mon tue wed thu fri sat sun rev prof gen col capt sgt lt gov sen rep pres vs etc".split(" "));
 
 // Pair quotation marks without treating apostrophes embedded in words as quotes.
 // Keep the original UTF-16 offsets for webpage ranges and PDF coordinates.
@@ -50,7 +54,8 @@ function maskQuotes(text, ranges, include) {
   }
   return chars.join("");
 }
-const folded = text => text.normalize("NFC");
+const ligatureFold = text => text.replace(/æ/g,"ae").replace(/Æ/g,"Ae").replace(/œ/g,"oe").replace(/Œ/g,"Oe");
+const folded = text => typeof text === "string" && text ? ligatureFold(text.normalize("NFC")) : "";
 // Damerau-Levenshtein distance with early exit above `cap`.
 function editDistance(a,b,cap=2){
   if(Math.abs(a.length-b.length)>cap)return cap+1;
@@ -80,7 +85,8 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     else if (name.includes(" ") && ids.some(id=>index.taxa[id][1]===3)) genera.add(name.split(" ")[0]);
   }
   const find = (name,rank) => (names.get(folded(name))||[]).filter(id=>index.taxa[id][1]===rank);
-  const known = name => genera.has(name);
+  const known = name => genera.has(folded(name));
+  const knownHeading = name => known(name) || (names.get(folded(name))||[]).some(id=>index.taxa[id][1]<=1);
   // epithet -> genera with that species name, for an initial with no genus
   // anywhere on the page ("F. gardneri p82"). Built on first use.
   let byEpithet=null;
@@ -108,24 +114,169 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     if(!familyCache.has(genus))familyCache.set(genus,new Set(find(genus,2).map(familyOf).filter(id=>id>=0)));
     return familyCache.get(genus);
   }
-  function spellingSuggestion(genus,epithet){
-    if(!genus||!known(genus)||epithet.length<5)return {ids:[],variants:[]};
-    const variants=new Set();
-    for(let i=1;i<epithet.length;i++){
-      if(epithet[i]===epithet[i-1])variants.add(epithet.slice(0,i)+epithet.slice(i+1));
-      if(/[bcdfglmnprst]/.test(epithet[i]))variants.add(epithet.slice(0,i)+epithet[i]+epithet.slice(i));
+  const orderOf=id=>{for(let p=id;p>=0;p=index.taxa[p][2])if(index.taxa[p][1]===0)return p;return -1;};
+  const orderCache=new Map();
+  function genusOrderOf(genus){
+    if(!orderCache.has(genus)){
+      const ord=find(genus,2).map(orderOf).find(id=>id>=0);
+      orderCache.set(genus,ord??-1);
     }
-    if(epithet.includes("colour"))variants.add(epithet.replace("colour","color"));
-    if(epithet.includes("color"))variants.add(epithet.replace("color","colour"));
+    return orderCache.get(genus);
+  }
+  function dominantOrder(genusSet){
+    if(genusSet.size<5)return -1;
+    const counts=new Map();
+    let total=0;
+    for(const g of genusSet){
+      const ord=genusOrderOf(g);
+      if(ord<0)continue;
+      total++;
+      counts.set(ord,(counts.get(ord)||0)+1);
+    }
+    if(total<5)return -1;
+    let bestOrd=-1,bestCount=0;
+    for(const [ord,count] of counts)if(count>bestCount){bestOrd=ord;bestCount=count;}
+    return bestCount>=5&&bestCount/total>=0.8?bestOrd:-1;
+  }
+  let invCache=null;
+  function invertedIndex(){
+    if(invCache)return invCache;
+    const epMap=new Map(), seenTuples=new Set(), genusPrefixes=new Set();
+    for(const g of genera){
+      const gl=folded(g).toLowerCase();
+      for(let k=1;k<=Math.min(12,gl.length);k++)genusPrefixes.add(gl.slice(0,k));
+    }
+    for(const [name,ids] of names){
+      const parts=name.split(" ");
+      if(parts.length!==2)continue;
+      const wg=parts[0], ep=parts[1].toLowerCase();
+      for(const id of ids){
+        if(index.taxa[id][1]!==3)continue;
+        const ag=index.taxa[id][0].split(" ")[0];
+        const key=ep+"|"+wg+"|"+ag+"|"+id;
+        if(seenTuples.has(key))continue;
+        seenTuples.add(key);
+        if(!epMap.has(ep))epMap.set(ep,[]);
+        epMap.get(ep).push({writtenGenus:wg,acceptedGenus:ag,id,order:orderOf(id)});
+      }
+    }
+    return invCache={byEpithet:epMap,genusPrefixes};
+  }
+  function subseqMatch(abbrLower,genus){
+    const gl=genus.toLowerCase();
+    if(abbrLower.length<2||abbrLower[0]!==gl[0])return false;
+    let idx=0;
+    for(let i=0;i<gl.length&&idx<abbrLower.length;i++)if(gl[i]===abbrLower[idx])idx++;
+    return idx===abbrLower.length;
+  }
+  function resolveInvertedAbbrev(epNorm,abbrRaw,allPageGenera,pageOrder,indexLineCount){
+    const a=folded(abbrRaw).toLowerCase();
+    if(!a||STOP.has(epNorm))return null;
+    const invIdx=invertedIndex();
+    const isKnownPrefix=invIdx.genusPrefixes.has(a);
+    const hasCorroboration=allPageGenera.size>0||pageOrder>=0||indexLineCount>=2;
+    if(NON_GENUS_ABBR.has(a)&&!hasCorroboration)return null;
+    if(a.length===1&&!hasCorroboration)return null;
+    if(a.length===2&&a!=="fp"&&!hasCorroboration&&epNorm.length<5)return null;
+    const forms=[epNorm,...latinEndingForms(epNorm)];
+    const matchPrefix=g=>g.toLowerCase().startsWith(a);
+    const matchSubseq=g=>!isKnownPrefix&&a.length>=2&&subseqMatch(a,g);
+    const pick=(entries,useAcc,matchFn)=>{
+      const matched=entries.filter(e=>matchFn(useAcc?e.acceptedGenus:e.writtenGenus));
+      if(!matched.length)return null;
+      const byId=new Map();
+      for(const e of matched)if(!byId.has(e.id))byId.set(e.id,useAcc?e.acceptedGenus:e.writtenGenus);
+      if(byId.size===1){
+        const [id,genus]=[...byId.entries()][0];
+        const e=matched[0];
+        return {ids:[id],genus,onPage:allPageGenera.has(e.writtenGenus)||allPageGenera.has(e.acceptedGenus),orderMatched:pageOrder>=0&&e.order===pageOrder};
+      }
+      const onPage=matched.filter(e=>allPageGenera.has(e.writtenGenus)||allPageGenera.has(e.acceptedGenus));
+      if(onPage.length){
+        const pIds=new Map();
+        for(const e of onPage)if(!pIds.has(e.id))pIds.set(e.id,useAcc?e.acceptedGenus:e.writtenGenus);
+        if(pIds.size===1){
+          const [id,genus]=[...pIds.entries()][0];
+          return {ids:[id],genus,onPage:true,orderMatched:true};
+        }
+        return {ids:[...pIds.keys()],genus:"",ambiguous:true,onPage:true,orderMatched:true};
+      }
+      if(pageOrder>=0){
+        const inOrder=matched.filter(e=>e.order===pageOrder);
+        if(inOrder.length){
+          const oIds=new Map();
+          for(const e of inOrder)if(!oIds.has(e.id))oIds.set(e.id,useAcc?e.acceptedGenus:e.writtenGenus);
+          if(oIds.size===1){
+            const [id,genus]=[...oIds.entries()][0];
+            return {ids:[id],genus,onPage:false,orderMatched:true};
+          }
+          return {ids:[...oIds.keys()],genus:"",ambiguous:true,onPage:false,orderMatched:true};
+        }
+      }
+      return {ids:[...byId.keys()],genus:"",ambiguous:true,onPage:false,orderMatched:false};
+    };
+    let res=null,ending=false,matchedEpithet=epNorm;
+    for(let fi=0;fi<forms.length;fi++){
+      const entries=invIdx.byEpithet.get(forms[fi]);
+      if(!entries?.length)continue;
+      res=pick(entries,false,matchPrefix)||pick(entries,true,matchPrefix)||
+        (!isKnownPrefix&&a.length>=2?(pick(entries,false,matchSubseq)||pick(entries,true,matchSubseq)):null);
+      if(res){ending=fi>0;matchedEpithet=forms[fi];break;}
+    }
+    if(!res||res.ids.length>4)return null;
+    if(NON_GENUS_ABBR.has(a)&&!res.onPage&&!res.orderMatched&&indexLineCount<3)return null;
+    let unanchored=false;
+    if(a.length===1&&!res.onPage&&!res.orderMatched){
+      if(epNorm.length<5||res.ids.length!==1)return null;
+      unanchored=true;
+    }
+    const review=Boolean(res.ambiguous||ending||unanchored);
+    const reason=res.ambiguous?"Ambiguous genus abbreviation":ending?"Possible Latin gender-ending variation":unanchored?"Genus not named on the page":"";
+    return {ids:res.ids,genus:res.genus,epithet:matchedEpithet,review,reason};
+  }
+  function filterGenera(words){
+    const out=new Set();
+    if(!Array.isArray(words))return [];
+    const limit=Math.min(words.length,4000);
+    for(let i=0;i<limit;i++){
+      const w=folded(words[i]);
+      if(!w||!known(w)||geo.has(w))continue;
+      out.add(w);
+      for(const id of find(w,2))out.add(index.taxa[id][0]);
+    }
+    return [...out];
+  }
+  function collectGeneraFromTexts(texts){
+    const words=new Set();
+    if(!Array.isArray(texts))return [];
+    for(const t of texts){
+      if(typeof t!=="string"||!t)continue;
+      for(const m of t.matchAll(/\b[\p{Lu}][\p{Ll}\p{M}-]{2,}\b/gu)){
+        words.add(m[0]);
+        if(words.size>=4000)return filterGenera([...words]);
+      }
+    }
+    return filterGenera([...words]);
+  }
+  function spellingSuggestion(genus,epithet){
+    const g=folded(genus), e=folded(epithet).toLowerCase();
+    if(!g||!known(g)||e.length<5)return {ids:[],variants:[]};
+    const variants=new Set();
+    for(let i=1;i<e.length;i++){
+      if(e[i]===e[i-1])variants.add(e.slice(0,i)+e.slice(i+1));
+      if(/[bcdfglmnprst]/.test(e[i]))variants.add(e.slice(0,i)+e[i]+e.slice(i));
+    }
+    if(e.includes("colour"))variants.add(e.replace("colour","color"));
+    if(e.includes("color"))variants.add(e.replace("color","colour"));
     const found=new Map();
     for(const variant of variants){
-      const ids=find(genus+" "+variant,3);
-      if(ids.length)found.set(genus+" "+variant,ids);
+      const ids=find(g+" "+variant,3);
+      if(ids.length)found.set(g+" "+variant,ids);
     }
     const ids=[...new Set([...found.values()].flat())];
     if(ids.length===1)return {ids,variants:[...found.keys()]};
     if(found.size)return {ids:[],variants:[]};
-    return looseSpelling(genus,epithet);
+    return looseSpelling(g,e);
   }
   // Wider spelling help, always a review candidate and only when exactly one
   // species results: one-letter slips within the genus (viridie -> viridis),
@@ -156,7 +307,31 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
       add(name,find(name,3).filter(id=>acceptedGenus(id)===genus));
     }
     const ids=[...new Set([...found.values()].flat())];
-    return ids.length===1?{ids,variants:[...found.keys()]}:{ids:[],variants:[]};
+    if(ids.length!==1)return {ids:[],variants:[]};
+    const variants=[...found.keys()];
+    const kind=variants.every(v=>v.split(" ")[0]!==genus)?"combination":"spelling";
+    return {ids,variants,kind};
+  }
+  function familyCombination(genus,epithet){
+    const g=folded(genus), e=folded(epithet).toLowerCase();
+    if(!g||!known(g)||e.length<6||STOP.has(e)||PROSE_NON_EPITHET.has(e))return {ids:[],variants:[]};
+    const fams=genusFamilies(g);
+    if(!fams.size)return {ids:[],variants:[]};
+    const {byEpithet}=fuzzyIndex();
+    for(const phase of [[e],latinEndingForms(e)]){
+      const found=new Map();
+      for(const form of phase){
+        for(const name of byEpithet.get(form)||[]){
+          for(const id of find(name,3)){
+            if(!fams.has(familyOf(id)))continue;
+            if(!found.has(id))found.set(id,index.taxa[id][0]);
+          }
+        }
+      }
+      if(found.size===1)return {ids:[...found.keys()],variants:[...found.values()],kind:"combination"};
+      if(found.size>1)return {ids:[],variants:[]};
+    }
+    return {ids:[],variants:[]};
   }
   // Misspelled genus ("Simsonichythys santanae" -> Simpsonichthys): only
   // genera that actually carry this epithet are compared.
@@ -176,19 +351,46 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     prefixes.get(key).push(genus);
   }
   prefixes.set("fp",genera.has("Fundulopanchax")?["Fundulopanchax"]:[]);
-  const geo = new Set(["Mars","Morocco","Niger","Sierra"]);
+  const geo = new Set([
+    "Angola","Argentina","Columbia","Ego","Liza","Lotus","Mars","Media","Morocco",
+    "Niger","Oman","Patagonia","Peter","Rita","Satan","Sierra","Ucla","Victor","Yoga","Zeus",
+  ]);
   const explicitTaxonContext=(text,start,end)=>/\b(?:genus|genera|taxon|synonym)\s+(?:of\s+)?$/i.test(text.slice(Math.max(0,start-50),start))||/^\s*\(\s*(?:genus|taxon|synonym)\s*\)/i.test(text.slice(end,end+40));
+  function catalogueHeadingGenus(line) {
+    if (typeof line!=="string") return "";
+    const trimmed=line.trim();
+    if (!trimmed || trimmed.length>120) return "";
+    const m=trimmed.match(/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:(?:\d{1,3}|[A-Za-z])\s*[.),:;]{0,3}\s*)?(?:(?:[Tt]he\s+)?[Gg]enus\s+)?([\p{Lu}][\p{L}\p{M}-]+)(.*)$/u);
+    if (!m) return "";
+    const rawGenus=m[1], genus=folded(rawGenus), tail=m[2]||"";
+    if (!known(genus) || (geo.has(genus) && !/\bgenus\s+/i.test(trimmed))) return "";
+    // Reject bare binomial / prose sentences directly after the genus word.
+    if (/^\s+[\p{Ll}][\p{L}\p{M}-]{2,}/u.test(tail) && !/^\s+(?:con\.|cont\.|continued)\b/i.test(tail)) return "";
+    if (/\b(?:is|are|was|were|has|have|had|the|that|which|from|with|into|found|occurs|described|belongs|includes|comprises|lives|inhabit)\b/i.test(tail)) return "";
+    if (tail.trim() && !/^(?:\s*(?:\(\s*con(?:t|tinued)?\.?\s*\)|\(\s*=[^)]+\)|\([^)]*species\)|[:,.;\-–—·]|\bpage\b|\d+))/.test(tail.trim().toLowerCase()) &&
+      !/^\s*,\s*[\p{L}&.\s-]{1,40}(?:[.·\s]+\d*)?$/u.test(tail)) {
+      const lowerWords=(tail.match(/\b[\p{Ll}]{3,}\b/gu)||[]).length;
+      if (lowerWords>=3) return "";
+    }
+    return genus;
+  }
   function headingGenus(text) {
     if (typeof text!=="string" || text.length>300) return "";
     const m=text.trim().match(/^(?:(?:the\s+)?genus\s+)?([\p{Lu}][\p{L}\p{M}-]+)(?:\s*[:.]|\s*)$/u) ||
       text.trim().match(/^(?:the\s+)?genus\s+([\p{Lu}][\p{L}\p{M}-]+)\s*$/iu);
-    return m && known(m[1]) && (!geo.has(m[1])||/\bgenus\s+/i.test(text)) ? m[1] : "";
+    if (m && known(m[1]) && (!geo.has(folded(m[1]))||/\bgenus\s+/i.test(text))) return folded(m[1]);
+    return catalogueHeadingGenus(text);
   }
   function nearestExplicit(text) {
     if(typeof text!=="string") return "";
+    const lines=text.split(/\r?\n/);
+    for(let i=lines.length-1;i>=0;i--) {
+      const cg=catalogueHeadingGenus(lines[i]);
+      if(cg) return cg;
+    }
     const tokens=[...text.slice(-1200).matchAll(WORD)];
     for(let i=tokens.length-1;i>=0;i--) {
-      const word=tokens[i][0];
+      const word=folded(tokens[i][0]);
       if(known(word)&&!geo.has(word)) return word;
     }
     return "";
@@ -199,14 +401,22 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     return genus.toLowerCase().startsWith(a) ||
       (a==="fp" && genus==="Fundulopanchax");
   }
-  function abbreviatedCandidates(abbrev, epithet, last, heading, seen) {
+  function abbreviatedCandidates(abbrev, rawEpithet, last, heading, seen) {
+    const epithet=folded(rawEpithet);
     if(abbrev.toLowerCase()==="chrom"&&known("Chromaphyosemion"))return {genus:"Chromaphyosemion",ids:find("Chromaphyosemion "+epithet,3)};
     const preferred=[last,heading,...seen.slice().reverse()].filter((g,i,a)=>g&&a.indexOf(g)===i&&matchesAbbrev(abbrev,g));
     // A nearby compatible genus wins: a historical list must not jump to
     // newly accepted genera introduced by earlier synonym resolutions.
     if(preferred.length) {
       const genus=preferred[0], ids=find(genus+" "+epithet,3);
-      return {genus,ids};
+      if(ids.length) return {genus,ids};
+      const fallbacks=preferred.slice(1).map(g=>({genus:g,ids:find(g+" "+epithet,3)})).filter(x=>x.ids.length);
+      if(fallbacks.length===1) return fallbacks[0];
+      if(fallbacks.length>1){
+        const union=[...new Set(fallbacks.flatMap(x=>x.ids))];
+        return union.length===1?{genus:fallbacks[0].genus,ids:union}:{genus:"",ids:union,ambiguous:true};
+      }
+      return {genus,ids:[]};
     }
     if(abbrev.length<3 && abbrev.toLowerCase()!=="fp") {
       // No genus on the page fits: an initial whose species name belongs to
@@ -288,13 +498,13 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
       }
       const quoted=ranges.some(r=>r.start<end&&r.end>start);
       const others=ids.length===1&&inferred===index.taxa[ids[0]][0]?alsoSynonymOf.get(inferred):undefined;
-      hits.push({start,end,written,ids,form,uncertain:Boolean(details.review||ids.length>1||ids.some(id=>index.taxa[id][3]&1)),
+      hits.push({start,end,written,ids,form,uncertain:Boolean(details.review||ids.length>1||ids.some(id=>(index.taxa[id][3]&1)&&index.taxa[id][1]!==3)),
         alias_status:alias,...(spelling?{spelling_variant:spelling}:{}),...(historical?{historical_combination:historical}:{}),...(details.context_genus?{context_genus:details.context_genus}:{}),
         ...(inferred?{inferred_name:inferred}:{}),...(quoted?{quoted:true}:{}),...(others?{also_synonym_of:others}:{}),
         ...(details.reason?{review_reason:details.reason}:{}),...(details.method?{match_method:details.method}:{}),...(details.author_tentative?{author_tentative:true}:{})});
     }
     for(let i=0;i<tokens.length;i++) {
-      const t=tokens[i], word=historical?pdfHeadingToken(t.word,known):t.word;
+      const t=tokens[i], word=historical?pdfHeadingToken(t.word,knownHeading):t.word;
       if(headingPositions.has(t.start)&&options.context) heading=headingPositions.get(t.start);
       // A lower-case initial is only meaningful with an established compatible genus.
       const contextualInitial=word.length===1&&LOWER.test(word)&&masked[t.end]==="."&&[last,heading,...seen].some(g=>g&&matchesAbbrev(word,g));
@@ -302,7 +512,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
       let used=false;
       // A name in capitals ("NOTHOBRANCHIUS RACHOVII"), as in some listing
       // titles: a review candidate only. Three-letter codes stay separate.
-      if(/^\p{Lu}{5,}$/u.test(t.word)&&tokens[i+1]&&/^\p{Lu}{4,}$/u.test(tokens[i+1].word)&&pairGap(masked.slice(t.end,tokens[i+1].start))){
+      if(!(historical&&word!==t.word)&&/^\p{Lu}{5,}$/u.test(t.word)&&tokens[i+1]&&/^\p{Lu}{4,}$/u.test(tokens[i+1].word)&&pairGap(masked.slice(t.end,tokens[i+1].start))){
         const genus=t.word[0]+t.word.slice(1).toLowerCase(),ep=tokens[i+1].word.toLowerCase();
         const ids=known(genus)&&!STOP.has(ep)?find(genus+" "+ep,3):[];
         if(ids.length&&ids.length<=3){
@@ -321,8 +531,10 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         // authorities or unrelated parentheses.
         const sub=masked.slice(genusEnd,genusEnd+180).match(/^\s*\(\s*([\p{Lu}][\p{L}\p{M}-]+)\s*\)\s+([\p{Ll}][\p{L}\p{M}-]+)/u);
         if(sub&&known(sub[1])&&!STOP.has(sub[2])&&(!abbr?known(word):true)){
-          const preferred=abbr?[last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)):[];
-          const parents=abbr?(preferred.length?[preferred[0]]:[...genera].filter(g=>matchesAbbrev(word,g))):[word];
+          const preferred=abbr?[...new Set([last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)))]:[];
+          const subFam=genusFamilies(sub[1]);
+          const famPreferred=preferred.filter(g=>[...genusFamilies(g)].some(f=>subFam.has(f)));
+          const parents=abbr?(famPreferred.length?[famPreferred[0]]:[...genera].filter(g=>matchesAbbrev(word,g))):[word];
           const result=resolveSubgenus({parents,subgenus:sub[1],epithet:sub[2],find:name=>find(name,3),genusFamilies});
           if(result){
             let end=genusEnd+sub[0].length;
@@ -348,10 +560,11 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         // than one resulting taxon goes to review.
         const subAbbr=!(sub&&known(sub[1]))&&masked.slice(genusEnd,genusEnd+70).match(/^(\s*(?:[/|]\s*)?)\(\s*([\p{Lu}][\p{L}\p{M}]{0,15})[\s.?]{0,4}\)(\s*(?:[/|]\s*)?)([\p{Ll}][\p{L}\p{M}-]+)/u);
         if(subAbbr&&!STOP.has(subAbbr[4])&&(abbr||known(word))&&(!/[/|]/.test(subAbbr[1]+subAbbr[3])||shortRow(t.start))){
-          const preferred=abbr?[last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)):[];
-          const parent=abbr?preferred[0]:word;
-          if(parent){
-            const a=subAbbr[2],epithet=subAbbr[4],families=genusFamilies(parent);
+          const preferred=abbr?[...new Set([last,heading,...seen.slice().reverse()].filter(g=>g&&matchesAbbrev(word,g)))]:[word];
+          const a=subAbbr[2],epithet=subAbbr[4];
+          let matchedSubAbbr=false;
+          for(const parent of preferred){
+            const families=genusFamilies(parent);
             const expansions=known(a)?[a]:parent.toLowerCase().startsWith(a.toLowerCase())?[parent]:
               [...genera].filter(g=>g!==parent&&matchesAbbrev(a,g)&&[...genusFamilies(g)].some(f=>families.has(f)));
             const ids=[...new Set([...expansions,parent].flatMap(g=>find(g+" "+epithet,3)))];
@@ -362,9 +575,11 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
                 review:ids.length>1,reason:ids.length>1?"Ambiguous subgenus abbreviation":undefined,method:"abbreviated-subgenus"});
               markGenus(parent,end);listEnd=end;previousSpecies=true;
               while(i+1<tokens.length&&tokens[i+1].end<=end)i++;
-              continue;
+              matchedSubAbbr=true;
+              break;
             }
           }
+          if(matchedSubAbbr)continue;
         }
         const parenthetical=masked.slice(genusEnd).match(/^\s*\(\s*=\s*([\p{Lu}][\p{L}\p{M}-]+)\s*\)\s*/u);
         if(parenthetical&&known(parenthetical[1])) {
@@ -378,44 +593,100 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
           qualified=true;cursor=tokens[j].end+1;j++;
         }
         const originalEp=tokens[j];
-        const ep=historical&&word!==t.word&&originalEp&&originalEp.word===originalEp.word.toUpperCase()&&find(word+" "+originalEp.word.toLowerCase(),3).length
+        const foldedWord=folded(word);
+        const ep=historical&&word!==t.word&&originalEp&&isSmallCapsWord(originalEp.word)&&find(foldedWord+" "+folded(originalEp.word).toLowerCase(),3).length
           ?{...originalEp,word:originalEp.word.toLowerCase()}:originalEp;
-        if(ep&&LOWER.test(ep.word)&&!STOP.has(ep.word)&&(cursor===ep.start||pairGap(masked.slice(cursor,ep.start))||
+        const epFolded=ep?folded(ep.word):"";
+        if(ep&&LOWER.test(ep.word)&&!STOP.has(epFolded)&&(cursor===ep.start||pairGap(masked.slice(cursor,ep.start))||
           (/^\s*[/|]\s*$/.test(masked.slice(cursor,ep.start))&&shortRow(t.start)))) {
-          let resolution=abbr?abbreviatedCandidates(word,ep.word,last,heading,seen):{genus:word,ids:find(word+" "+ep.word,3)};
+          let resolution=abbr?abbreviatedCandidates(word,epFolded,last,heading,seen):{genus:foldedWord,ids:find(foldedWord+" "+epFolded,3)};
           let ids=resolution.ids, genus=resolution.genus;
-          let spellingReview=null;
-          if(!ids.length&&!abbr&&!known(word)){
-            const fixed=fuzzyGenus(word,ep.word);
-            if(fixed){ids=fixed.ids;genus=fixed.genus;spellingReview={ids:fixed.ids,variants:[fixed.name]};}
-          }
-          if(!ids.length&&genus&&(known(genus)||abbr)){
-            spellingReview=spellingSuggestion(genus,ep.word);
-            if(spellingReview.ids.length)ids=spellingReview.ids;
-          }
-          if(alternate) ids=[...new Set([...ids,...find(alternate+" "+ep.word,3)])];
-          if(ids.length) {
-            let end=ep.end, reason=qualified?"Qualified name":resolution.ambiguous?"Ambiguous genus abbreviation":resolution.unanchored?"Genus not named on the page":"",review=qualified||resolution.ambiguous||resolution.unanchored;
-            if(spellingReview?.ids.length){review=true;reason="Possible spelling variant of "+spellingReview.variants.join(" / ");}
-            const next=tokens[j+1];
-            // Three-part historical combinations must not silently reduce
-            // to the middle species. Check a second indexed epithet or a
-            // Latin-looking token following a quoted middle epithet.
-            if(next&&LOWER.test(next.word)&&!STOP.has(next.word)&&pairGap(masked.slice(ep.end,next.start))) {
-              const second=genus?find(genus+" "+next.word,3):[];
-              const middleQuoted=quotedToken(text,ranges,ep);
-              const latinLike=middleQuoted&&next.word.length>=5&&/(?:us|um|is|ii|ae|ensis|i|a)$/u.test(next.word);
-              if(second.length||next.word===ep.word||latinLike) {
-                end=next.end;j++;
-                if(next.word!==ep.word) {
-                  ids=[...new Set([...ids,...second])];review=true;reason="Historical three-part name; check taxon";
+          let spellingReview=null, synonymGenusResolved=false;
+          const lookupGenus=abbr?genus:foldedWord;
+          if(!ids.length&&lookupGenus&&(abbr||pdfMode!=="ocr")){
+            const gIds=find(lookupGenus,2);
+            if(gIds.length===1&&index.taxa[gIds[0]][0]!==lookupGenus&&!(formerGenera.get(lookupGenus)?.size>1)){
+              const accGenus=index.taxa[gIds[0]][0];
+              const epLower=epFolded.toLowerCase();
+              const exactIds=find(accGenus+" "+epLower,3);
+              if(exactIds.length){
+                ids=exactIds;genus=accGenus;synonymGenusResolved=true;
+              }else{
+                const formHits=new Map();
+                for(const form of latinEndingForms(epLower)){
+                  for(const id of find(accGenus+" "+form,3))formHits.set(id,accGenus+" "+form);
+                }
+                if(formHits.size===1){
+                  const [[singleId,variant]]=[...formHits.entries()];
+                  ids=[singleId];genus=accGenus;synonymGenusResolved=true;
+                  spellingReview={ids:[singleId],variants:[variant],kind:"combination"};
                 }
               }
             }
-            const inferred=(genus||word)+" "+ep.word;
-            const form=abbr?"abbreviation":ids.length===1&&index.taxa[ids[0]][0]===inferred?"accepted":"alternative";
-            push(t.start,end,ids,form,{inferred_name:inferred,context_genus:abbr?genus:undefined,review,reason});
-            markGenus(genus||word,end);listEnd=end;previousSpecies=true;i=j;used=true;
+          }
+          if(!ids.length&&!abbr&&!known(foldedWord)){
+            const fixed=fuzzyGenus(foldedWord,epFolded);
+            if(fixed){ids=fixed.ids;genus=fixed.genus;spellingReview={ids:fixed.ids,variants:[fixed.name]};}
+          }
+          if(!ids.length&&genus&&(known(genus)||abbr)){
+            spellingReview=spellingSuggestion(genus,epFolded);
+            if(spellingReview.ids.length)ids=spellingReview.ids;
+          }
+          if(!ids.length&&!resolution.ambiguous&&genus&&known(genus)){
+            const famCombo=familyCombination(genus,epFolded);
+            if(famCombo.ids.length){ids=famCombo.ids;spellingReview=famCombo;}
+          }
+          if(!ids.length&&historical&&genus&&(known(genus)||abbr)){
+            const ocrEp=historicalPdf.resolveOcrEpithet(genus,ep.word,abbr?2:1);
+            if(ocrEp?.ids?.length){
+              ids=ocrEp.ids;
+              spellingReview={ids:ocrEp.ids,variants:[ocrEp.inferred],kind:"ocr",reason:ocrEp.reason,method:ocrEp.method};
+            }
+          }
+          if(alternate) ids=[...new Set([...ids,...find(folded(alternate)+" "+epFolded,3)])];
+          if(ids.length) {
+            let end=ep.end, reason=qualified?"Qualified name":resolution.ambiguous?"Ambiguous genus abbreviation":resolution.unanchored?"Genus not named on the page":"",review=qualified||resolution.ambiguous||resolution.unanchored;
+            if(spellingReview?.ids.length){
+              review=true;
+              reason=spellingReview.kind==="ocr"
+                ?spellingReview.reason
+                :spellingReview.kind==="combination"
+                  ?"Possible genus combination (indexed as "+spellingReview.variants.join(" / ")+")"
+                  :"Possible spelling variant of "+spellingReview.variants.join(" / ");
+            }
+            const rawNext=tokens[j+1];
+            const next=historical&&word!==t.word&&rawNext&&isSmallCapsWord(rawNext.word)&&
+              ((genus&&find(genus+" "+folded(rawNext.word).toLowerCase(),3).length)||(ids.length===1&&find(acceptedGenus(ids[0])+" "+folded(rawNext.word).toLowerCase(),3).length))
+              ?{...rawNext,word:rawNext.word.toLowerCase()}:rawNext;
+            const nextFolded=next?folded(next.word):"";
+            // Three-part historical combinations must not silently reduce
+            // to the middle species. Check a second indexed epithet or a
+            // Latin-looking token following a quoted middle epithet.
+            if(next&&LOWER.test(next.word)&&!STOP.has(nextFolded)&&pairGap(masked.slice(ep.end,next.start))) {
+              const trinomialGenera=[...new Set([genus,...(ids.length===1?[acceptedGenus(ids[0])]:[])].filter(Boolean))];
+              let second=[...new Set(trinomialGenera.flatMap(g=>find(g+" "+nextFolded,3)))];
+              if(!second.length){
+                const forms=latinEndingForms(nextFolded);
+                second=[...new Set(trinomialGenera.flatMap(g=>forms.flatMap(f=>find(g+" "+f,3))))];
+              }
+              const middleQuoted=quotedToken(text,ranges,ep);
+              const latinLike=middleQuoted&&nextFolded.length>=5&&/(?:us|um|is|ii|ae|ensis|i|a)$/u.test(nextFolded);
+              if(second.length||nextFolded===epFolded||latinLike) {
+                end=next.end;j++;
+                if(nextFolded!==epFolded) {
+                  const merged=[...new Set([...ids,...second])];
+                  ids=merged;
+                  if(merged.length>1||!second.length){
+                    review=true;reason="Historical three-part name; check taxon";
+                  }
+                }
+              }
+            }
+            const inferred=(genus||foldedWord)+" "+epFolded;
+            const form=abbr?"abbreviation":!synonymGenusResolved&&ids.length===1&&index.taxa[ids[0]][0]===inferred?"accepted":"alternative";
+            push(t.start,end,ids,form,{inferred_name:inferred,context_genus:abbr?genus:undefined,review,reason,
+              ...(spellingReview?.method?{method:spellingReview.method}:{})});
+            markGenus(genus||foldedWord,end);listEnd=end;previousSpecies=true;i=j;used=true;
           }
         }
         // Capitalised epithet ("Geophagus Altifrons", "Simsonichythys Santanae"):
@@ -435,18 +706,48 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
           }
         }
         if(used) continue;
-        const ids=(names.get(word)||[]).filter(id=>index.taxa[id][1]<3);
-        const related=formerGenera.get(word);
-        const scientificContext=!geo.has(word)||explicitTaxonContext(text,t.start,t.end);
-        if(scientificContext&&(ids.length||related?.size>1)) {
+        const wordFolded=folded(word);
+        let ids=(names.get(wordFolded)||[]).filter(id=>index.taxa[id][1]<3);
+        let famRepaired="";
+        if(!ids.length&&historical&&/^\p{Lu}[\p{Ll}]{3,}idee?$/u.test(wordFolded)){
+          const fam=wordFolded.replace(/idee?$/,"idae");
+          const fIds=(names.get(fam)||[]).filter(id=>index.taxa[id][1]===1);
+          if(fIds.length===1){ids=fIds;famRepaired=fam;}
+        }
+        const related=formerGenera.get(wordFolded);
+        const scientificContext=!geo.has(wordFolded)||explicitTaxonContext(text,t.start,t.end);
+        const inPostTaxonLocalityQuote=(()=>{
+          const prevHit=hits.at(-1);
+          if(!prevHit)return false;
+          const qRange=ranges.find(r=>r.start<t.start&&r.end>t.end&&r.start>=prevHit.end);
+          if(!qRange)return false;
+          const between=text.slice(prevHit.end,qRange.start);
+          if(between.includes("\n"))return false;
+          return /^\s+(?:(?:sp|spec|spp|cf|aff|ssp|subsp)\.\s+)*$/i.test(between);
+        })();
+        if(!inPostTaxonLocalityQuote&&scientificContext&&(ids.length||related?.size>1)) {
           const chosen=related?.size>1?[...related].sort((a,b)=>index.taxa[a][0].localeCompare(index.taxa[b][0])):ids;
-          push(t.start,t.end,chosen,related?.size>1?"former-genus":chosen.length===1&&index.taxa[chosen[0]][0]===word?"accepted":"alternative",
-            {inferred_name:word,review:related?.size>1});
-          if(known(word)){markGenus(word,t.end);listEnd=t.end;previousSpecies=false;}
+          push(t.start,t.end,chosen,related?.size>1?"former-genus":famRepaired?"alternative":chosen.length===1&&index.taxa[chosen[0]][0]===wordFolded?"accepted":"alternative",
+            {inferred_name:famRepaired||wordFolded,review:related?.size>1||Boolean(famRepaired),...(famRepaired?{method:"ocr-candidate",reason:"OCR ligature variant of "+famRepaired}:{})});
+          if(known(wordFolded)){markGenus(wordFolded,t.end);listEnd=t.end;previousSpecies=false;}
+        } else if (!inPostTaxonLocalityQuote&&word.includes("-")) {
+          const hy = /^([A-Z][a-z]{2,})-([A-ZÄÖÜ][a-zäöüß]{2,})$/u.exec(word);
+          const prefix = hy?.[1] || "";
+          if (prefix && known(prefix) && !geo.has(prefix)) {
+            const gIds = (names.get(prefix) || []).filter(id => index.taxa[id][1] === 2);
+            if (gIds.length) {
+              const pEnd = t.start + prefix.length;
+              push(t.start, pEnd, gIds, gIds.length === 1 && index.taxa[gIds[0]][0] === prefix ? "accepted" : "alternative", { inferred_name: prefix });
+              markGenus(prefix, pEnd); listEnd = pEnd; previousSpecies = false;
+            }
+          }
         }
         continue;
       }
-      if(!options.context||blockedBareEpithets.has(t.start)||!LOWER.test(word)||word.length<3||STOP.has(word)||QUALIFIERS.has(word)) continue;
+      if(!options.context||blockedBareEpithets.has(t.start)) continue;
+      const wordFolded=folded(word);
+      const wordLower=wordFolded.toLowerCase();
+      if(!LOWER.test(word)||wordLower.length<3||STOP.has(wordLower)||QUALIFIERS.has(wordLower)) continue;
       const context=last&&t.start-lastAt<=1200?last:heading;
       if(!context) continue;
       let gap=Number.isFinite(listEnd)&&t.start-listEnd<=100?text.slice(listEnd,t.start):"";
@@ -463,17 +764,367 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         (Boolean(heading)&&following&&listGap(text.slice(t.end,following.start))));
       const inlineList=!previousSpecies&&Number.isFinite(listEnd)&&t.start-listEnd<=35&&/^\s*[:(]\s*$/.test(text.slice(listEnd,t.start));
       if(!localList&&!strongQuote&&!atListStart&&!inlineList)continue;
-      let ids=find(context+" "+word,3);
-      const spelling=ids.length?null:spellingSuggestion(context,word);
+      let ids=find(context+" "+wordLower,3);
+      const spelling=ids.length?null:spellingSuggestion(context,wordLower);
       if(!ids.length)ids=spelling.ids;
       if(!ids.length)continue;
-      push(t.start,t.end,ids,"context",{context_genus:context,inferred_name:context+" "+word,
+      push(t.start,t.end,ids,"context",{context_genus:context,inferred_name:context+" "+wordLower,
         ...(spelling?{review:true,reason:"Possible spelling variant of "+spelling.variants.join(" / ")}:{})});
       listEnd=t.end;previousSpecies=true;lastAt=t.end;
     }
+    // Structured genus-led numbered/bulleted catalogues and alphabetical back
+    // indexes ("abbreviata (Polycentropsis), 100.", "„ bicolor, 9.").
+    let catalogueGenus="", catalogueLastNumber=0;
+    if(options.context){
+      const allPageGenera=new Set(seen);
+      if(Array.isArray(incoming.allPageGenera)){
+        for(const rawG of incoming.allPageGenera){
+          const g=folded(rawG);
+          if(g&&known(g)&&!geo.has(g))allPageGenera.add(g);
+        }
+      }
+      let pageOrderCache;
+      const getPageOrder=()=>pageOrderCache!==undefined?pageOrderCache:(pageOrderCache=dominantOrder(allPageGenera));
+      let invLineCountCache;
+      const getInvLineCount=()=>{
+        if(invLineCountCache!==undefined)return invLineCountCache;
+        let c=0;
+        for(const ln of masked.split("\n"))if(INVERTED_ABBR_LINE.test(ln))c++;
+        return invLineCountCache=Math.max(c,Number(incoming.invertedBlockCount)||0);
+      };
+      let pending=incoming.catalogue?.genus&&known(incoming.catalogue.genus)?{...incoming.catalogue}:null;
+      let blankRun=0, lastUnrecognizedHeading="", potentialHeading="", unanchoredRun=[], indexEpithet="";
+      const runningHeader=/^\s*(?:systematic\s+index\.?|i\s*n\s*d\s*e\s*x\.?|page|[ivxlcdm]+|\d{1,4}(?:\s*,\s*\d{1,4})+\.?)\s*$/i;
+      const proseVerbTail=/^\s+(?:is|are|was|were|has|have|had|can|may|will|would|could|should|do|does|did|in|on|at|to|for|of|with|from|by|as|or|and|the|that|which|being|found|occurs|rivers?|streams?|lakes?|mentioned)\b/i;
+      const itemRegex=historical
+        ?/^\s*(?:(\d{1,3})(?!\+)\s*[.,:;)-]{1,2}|[.,;•·▪\-–—=»›\\/|]|(?:[A-Za-z]\d{1,2}|\d{1,2}[A-Za-z+]|[IlL]{1,2}|[A-Za-z]{1,2})[.,:;)+-]{1,2})\s*[‘'“"–—-]?([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u
+        :/^\s*(?:(\d{1,3})\s*[.),:;]|[-•·▪◦*–—])\s+([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u;
+      const overlapsExisting=(s,e)=>hits.some(h=>h.start<e&&h.end>s);
+      const hasSpeciesOverlap=(s,e)=>hits.some(h=>h.start<e&&h.end>s&&h.ids.some(id=>index.taxa[id][1]===3));
+      const replaceGenusOnlyOverlaps=(s,e)=>{
+        for(let k=hits.length-1;k>=0;k--){
+          const h=hits[k];
+          if(h.start<e&&h.end>s&&h.ids.every(id=>index.taxa[id][1]<3))hits.splice(k,1);
+        }
+      };
+      const repairHistoricalGenus=raw=>{
+        const g=folded(raw);
+        if(known(g)&&!geo.has(g))return {genus:g,repaired:false};
+        if(!historical||g.length<5)return null;
+        const found=new Set();
+        const tryAll=(re,rep)=>{for(const m of g.matchAll(new RegExp(re.source,"g"))){const c=g.slice(0,m.index)+rep+g.slice(m.index+m[0].length);if(known(c)&&!geo.has(c))found.add(c);}};
+        tryAll(/ee/,"oe");tryAll(/ee/,"ae");tryAll(/e/,"ae");tryAll(/e/,"oe");tryAll(/a/,"ae");
+        if(found.size===1)return {genus:[...found][0],repaired:true};
+        return null;
+      };
+      const repairHistoricalEpithet=(genus,epNorm)=>{
+        if(!historical||epNorm.length<4)return null;
+        const cands=[];
+        if(epNorm.endsWith("e"))cands.push(epNorm.slice(0,-1)+"ae");
+        if(epNorm.startsWith("z"))cands.push("ae"+epNorm.slice(1));
+        for(const [re,rep] of [[/ee/g,"ae"],[/ee/g,"oe"],[/e/g,"ae"],[/e/g,"oe"]]){
+          for(const m of epNorm.matchAll(re))cands.push(epNorm.slice(0,m.index)+rep+epNorm.slice(m.index+m[0].length));
+        }
+        for(const cand of cands){
+          const ids=find(genus+" "+cand,3);
+          if(ids.length)return {ids,epithet:cand,review:true,reason:"OCR ligature variant of "+genus+" "+cand};
+        }
+        return null;
+      };
+      const resolveCataloguePair=(genus,epNorm,repairedGenus)=>{
+        let ids=find(genus+" "+epNorm,3),review=Boolean(repairedGenus),reason=repairedGenus?"OCR ligature variant in genus "+genus:"",method="",epithet=epNorm;
+        if(!ids.length){
+          const sp=spellingSuggestion(genus,epNorm);
+          if(sp.ids.length){ids=sp.ids;review=true;reason="Possible spelling variant of "+sp.variants.join(" / ");}
+        }
+        if(!ids.length){
+          const lig=repairHistoricalEpithet(genus,epNorm);
+          if(lig){ids=lig.ids;epithet=lig.epithet;review=true;reason=lig.reason;method="ocr-candidate";}
+        }
+        if(!ids.length&&historical){
+          const res=historicalPdf.resolve(genus,epNorm,pdfMode==="ocr");
+          if(res?.ids?.length){ids=res.ids;review=Boolean(res.review);reason=res.reason||"";method=res.method||"";}
+        }
+        return ids.length?{ids,review,reason,method,epithet}:null;
+      };
+      const recoverGenusFromHeading=(rawHeading,run)=>{
+        if(!rawHeading||!run.length)return "";
+        const stripped=rawHeading.trim().replace(/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:\d{1,3}|[A-Za-z]{1,3})\s*[.,:;)]{1,3}\s*/,"");
+        const headPart=stripped.split(/[,:;]|[.·]{2,}/)[0]||"";
+        const candWords=[...headPart.matchAll(/[\p{L}\p{M}-]{6,}/gu)].map(x=>folded(x[0]).toLowerCase()).slice(0,2);
+        if(!candWords.length)return "";
+        const cands=new Set();
+        for(const rw of candWords){
+          const cap=rw.length>=8?2:1;
+          for(const g of genera){
+            if(geo.has(g)||g.length<5)continue;
+            const gl=g.toLowerCase();
+            if((gl.length>=6&&rw.startsWith(gl))||editDistance(rw,gl,cap)<=cap)cands.add(g);
+          }
+        }
+        if(!cands.size)return "";
+        const scored=[];
+        for(const g of cands){
+          let score=0;
+          for(const it of run){
+            if(find(g+" "+it.epNorm,3).length||spellingSuggestion(g,it.epNorm).ids.length)score++;
+          }
+          if(score>0)scored.push({g,score});
+        }
+        scored.sort((a,b)=>b.score-a.score);
+        if(!scored.length)return "";
+        if(run.length===1)return scored.length===1?scored[0].g:"";
+        return scored.length===1||scored[0].score>scored[1].score?scored[0].g:"";
+      };
+      const recoverGenusFromConsensus=run=>{
+        if(run.length<3)return "";
+        const {byEpithet}=fuzzyIndex();
+        const counts=new Map();
+        for(const it of run){
+          const matchedHere=new Set();
+          for(const name of byEpithet.get(it.epNorm)||[]){
+            const g=name.split(" ")[0];
+            if(!g||geo.has(g)||matchedHere.has(g))continue;
+            if(find(g+" "+it.epNorm,3).length){matchedHere.add(g);counts.set(g,(counts.get(g)||0)+1);}
+          }
+        }
+        const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+        if(!ranked.length)return "";
+        const [bestGenus,bestCount]=ranked[0], secondCount=ranked[1]?.[1]||0;
+        return bestCount>=3&&bestCount>=secondCount*2?bestGenus:"";
+      };
+      const flushUnanchored=()=>{
+        if(!historical||!unanchoredRun.length){unanchoredRun=[];lastUnrecognizedHeading="";return;}
+        const recovered=recoverGenusFromHeading(lastUnrecognizedHeading,unanchoredRun)||recoverGenusFromConsensus(unanchoredRun);
+        if(recovered){
+          const reason="Inferred genus "+recovered+" from numbered species list; heading unreadable in OCR";
+          for(const it of unanchoredRun){
+            if(overlapsExisting(it.epStart,it.epEnd))continue;
+            let ids=find(recovered+" "+it.epNorm,3), method="genus-list";
+            if(!ids.length)ids=spellingSuggestion(recovered,it.epNorm).ids;
+            if(!ids.length){
+              const res=historicalPdf.resolve(recovered,it.epNorm,pdfMode==="ocr");
+              if(res?.ids?.length){ids=res.ids;method=res.method||"genus-list";}
+            }
+            if(ids.length){
+              push(it.epStart,it.epEnd,ids,"context",{context_genus:recovered,inferred_name:recovered+" "+it.epNorm,method,review:true,reason});
+            }
+          }
+        }
+        unanchoredRun=[];lastUnrecognizedHeading="";
+      };
+      let lineStart=0;
+      while(lineStart<=masked.length){
+        const curStart=lineStart;
+        const nl=masked.indexOf("\n",curStart);
+        const lineEnd=nl<0?masked.length:nl;
+        const rawLine=masked.slice(curStart,lineEnd);
+        lineStart=lineEnd+1;
+        const trimmed=rawLine.trim();
+        if(!trimmed||rawLine.includes("\u0000")){
+          if(rawLine.includes("\u0000")){flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";indexEpithet="";}
+          else if(++blankRun>=2){flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";indexEpithet="";}
+          continue;
+        }
+        blankRun=0;
+        if(/^\s*(?:subord|ord|fam|subfam|tribe|class|section|key\s+to)\b/i.test(trimmed)){
+          flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";indexEpithet="";continue;
+        }
+        if((pending||catalogueGenus||indexEpithet)&&runningHeader.test(trimmed))continue;
+
+        // Pass 1A: Inverted alphabetical index entry: "abbreviata (Polycentropsis), 100."
+        const inv=rawLine.match(/^\s*(?:["“”„‟'‘’.,;•·▪\-–—=»›\\/|]\s*)?([\p{Ll}][\p{L}\p{M}-]{2,})\s*\(\s*([\p{Lu}][\p{L}\p{M}-]{2,})\s*\)\s*(?:,\s*\d|[.,;:]?\s*$)/u);
+        if(inv){
+          const epRaw=inv[1], genusRaw=inv[2], epNorm=folded(epRaw).toLowerCase();
+          if(!STOP.has(epNorm)){
+            indexEpithet=epNorm;
+            catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";
+            const gInfo=repairHistoricalGenus(genusRaw);
+            if(gInfo){
+              const res=resolveCataloguePair(gInfo.genus,epNorm,gInfo.repaired);
+              if(res){
+                const epOffset=rawLine.indexOf(epRaw);
+                const closeParen=rawLine.indexOf(")",epOffset+epRaw.length);
+                const sStart=curStart+epOffset, sEnd=curStart+(closeParen>=0?closeParen+1:epOffset+epRaw.length);
+                if(!hasSpeciesOverlap(sStart,sEnd)){
+                  replaceGenusOnlyOverlaps(sStart,sEnd);
+                  const inferred=gInfo.genus+" "+res.epithet;
+                  const form=!res.review&&res.ids.length===1&&index.taxa[res.ids[0]][0]===inferred?"accepted":"alternative";
+                  push(sStart,sEnd,res.ids,form,{context_genus:gInfo.genus,inferred_name:inferred,method:res.method||"inverted-index",review:res.review,reason:res.reason});
+                }
+              }
+            }
+            continue;
+          }
+        }
+
+        // Pass 1B: Ditto-epithet alphabetical index entry: "„ (Pelmatochromis), 406."
+        const dittoEp=indexEpithet&&rawLine.match(/^\s*(?:["“”„‟'‘’»›.,;:*\-–—=•·]{1,3}\s*|(?:[A-Za-z0-9]{1,3}[.,:;'"”]?)\s+)?\(\s*([\p{Lu}][\p{L}\p{M}-]{2,})\s*\)\s*(?:,\s*\d|[.,;:]?\s*$)/u);
+        if(dittoEp){
+          const openParen=rawLine.indexOf("("), pre=rawLine.slice(0,openParen).trim();
+          if(!/[\p{L}\p{M}]{4,}/u.test(pre)){
+            const gInfo=repairHistoricalGenus(dittoEp[1]);
+            if(gInfo){
+              const res=resolveCataloguePair(gInfo.genus,indexEpithet,gInfo.repaired);
+              if(res){
+                const closeParen=rawLine.indexOf(")",openParen);
+                const sStart=curStart+openParen, sEnd=curStart+(closeParen>=0?closeParen+1:openParen+dittoEp[1].length+2);
+                if(!hasSpeciesOverlap(sStart,sEnd)){
+                  replaceGenusOnlyOverlaps(sStart,sEnd);
+                  const inferred=gInfo.genus+" "+res.epithet;
+                  push(sStart,sEnd,res.ids,"context",{context_genus:gInfo.genus,inferred_name:inferred,method:res.method||"inverted-index",review:res.review,reason:res.reason});
+                }
+              }
+            }
+            continue;
+          }
+        }
+
+        // Pass 1E: Inverted abbreviated-genus checklist/index entry: "abacinum A. (O)", "caeruleum Meinken A.", "amieti Fp. (O)"
+        const invAbbr=rawLine.match(INVERTED_ABBR_LINE);
+        if(invAbbr){
+          const epRaw=invAbbr[1], abbrRaw=invAbbr[3], epNorm=folded(epRaw).toLowerCase();
+          const res=resolveInvertedAbbrev(epNorm,abbrRaw,allPageGenera,getPageOrder(),getInvLineCount());
+          if(res){
+            const epOffset=rawLine.indexOf(epRaw);
+            const abbrToken=abbrRaw+".";
+            let abbrOffset=rawLine.lastIndexOf(abbrToken);
+            if(abbrOffset<epOffset+epRaw.length)abbrOffset=rawLine.indexOf(abbrToken,epOffset+epRaw.length);
+            if(epOffset>=0&&abbrOffset>=epOffset+epRaw.length){
+              const sStart=curStart+epOffset, sEnd=curStart+abbrOffset+abbrToken.length;
+              if(!hasSpeciesOverlap(sStart,sEnd)){
+                replaceGenusOnlyOverlaps(sStart,sEnd);
+                const inferred=res.genus?res.genus+" "+res.epithet:undefined;
+                push(sStart,sEnd,res.ids,"abbreviation",{context_genus:res.genus||undefined,inferred_name:inferred,method:"inverted-abbreviation",review:res.review,reason:res.reason});
+              }
+              catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";indexEpithet="";
+              continue;
+            }
+          }
+        }
+
+        // Pass 1C: Binomial-led alphabetical index starter: "Anguilla bengalensis, 7."
+        const binHead=rawLine.match(/^\s*([\p{Lu}][\p{L}\p{M}-]{2,})\s+([\p{Ll}][\p{L}\p{M}-]{2,})\s*,\s*\d[\d,\s.]*$/u);
+        if(binHead){
+          const gInfo=repairHistoricalGenus(binHead[1]);
+          if(gInfo){
+            flushUnanchored();
+            catalogueGenus=gInfo.genus;catalogueLastNumber=0;pending=null;potentialHeading="";indexEpithet="";
+            const epNorm=folded(binHead[2]).toLowerCase();
+            const gOffset=rawLine.indexOf(binHead[1]);
+            const epOffset=rawLine.indexOf(binHead[2],gOffset+binHead[1].length);
+            const sStart=curStart+gOffset, sEnd=curStart+epOffset+binHead[2].length;
+            if(!hasSpeciesOverlap(sStart,sEnd)&&!STOP.has(epNorm)){
+              const res=resolveCataloguePair(gInfo.genus,epNorm,gInfo.repaired);
+              if(res){
+                replaceGenusOnlyOverlaps(sStart,sEnd);
+                const inferred=gInfo.genus+" "+res.epithet;
+                const form=!res.review&&res.ids.length===1&&index.taxa[res.ids[0]][0]===inferred?"accepted":"alternative";
+                push(sStart,sEnd,res.ids,form,{context_genus:gInfo.genus,inferred_name:inferred,method:res.method||"inverted-index",review:res.review,reason:res.reason});
+              }
+            }
+            continue;
+          }
+        }
+
+        const hg=catalogueHeadingGenus(rawLine) || (historical && (() => {
+          const gm=rawLine.match(/^\s*([\p{Lu}][\p{L}\p{M}-]{3,})\s*,\s*\d/u);
+          return gm?repairHistoricalGenus(gm[1])?.genus||"":"";
+        })());
+        if(hg){
+          flushUnanchored();
+          catalogueGenus=hg;catalogueLastNumber=0;pending=null;potentialHeading="";indexEpithet="";continue;
+        }
+        // Any non-ditto capitalized heading (e.g. "Anguillidae, 3.", "Acanthopterygii, 89.") clears index state.
+        if(/^\s*[\p{Lu}][\p{L}\p{M}-]{3,}\s*,\s*\d/u.test(rawLine)){
+          indexEpithet="";catalogueGenus="";catalogueLastNumber=0;pending=null;continue;
+        }
+        const m=rawLine.match(itemRegex);
+        if(m){
+          const num=m[1]?Number(m[1]):0;
+          const epRaw=m[2], tail=m[3]||"";
+          const epNorm=folded(epRaw).toLowerCase();
+          const canCapHistorical=historical&&/^\p{Lu}[\p{Ll}\p{M}-]{2,}$/u.test(epRaw)&&!known(epRaw);
+          if(catalogueGenus&&num===1&&(catalogueLastNumber>=3||potentialHeading)){
+            flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;
+            if(potentialHeading){lastUnrecognizedHeading=potentialHeading;potentialHeading="";}
+          }
+          if((catalogueGenus||pending)&&(LOWER.test(epRaw)||canCapHistorical)&&!STOP.has(epNorm)&&!proseVerbTail.test(tail)){
+            const useGenus=catalogueGenus||((num>0&&num>pending.lastNumber&&num<=pending.lastNumber+5)?pending.genus:"");
+            if(useGenus){
+              const epStart=curStart+rawLine.length-epRaw.length-tail.length;
+              const epEnd=epStart+epRaw.length;
+              if(!overlapsExisting(epStart,epEnd)){
+                let ids=find(useGenus+" "+epNorm,3), review=false, reason="", method="genus-list";
+                if(!ids.length){
+                  const sp=spellingSuggestion(useGenus,epNorm);
+                  if(sp.ids.length){ids=sp.ids;review=true;reason="Possible spelling variant of "+sp.variants.join(" / ");}
+                }
+                if(!ids.length&&historical){
+                  const res=historicalPdf.resolve(useGenus,epNorm,pdfMode==="ocr");
+                  if(res?.ids?.length){ids=res.ids;review=Boolean(res.review);reason=res.reason||"";method=res.method||"genus-list";}
+                }
+                if(ids.length){
+                  if(!catalogueGenus&&pending){catalogueGenus=pending.genus;pending=null;}
+                  potentialHeading="";
+                  push(epStart,epEnd,ids,"context",{context_genus:catalogueGenus,inferred_name:catalogueGenus+" "+epNorm,method,review,reason});
+                  catalogueLastNumber=num>0?num:(catalogueLastNumber+1);
+                  continue;
+                }
+              }
+            }
+          }
+          if(historical&&!catalogueGenus&&!pending&&(LOWER.test(epRaw)||(canCapHistorical&&unanchoredRun.length>0))&&!STOP.has(epNorm)&&!proseVerbTail.test(tail)){
+            if(num===1&&unanchoredRun.length>=2){
+              const prevHeading=potentialHeading;
+              flushUnanchored();
+              lastUnrecognizedHeading=prevHeading;
+            }
+            if(!lastUnrecognizedHeading&&potentialHeading)lastUnrecognizedHeading=potentialHeading;
+            potentialHeading="";
+            const epStart=curStart+rawLine.length-epRaw.length-tail.length;
+            const epEnd=epStart+epRaw.length;
+            unanchoredRun.push({epRaw,epNorm,epStart,epEnd,num});
+            continue;
+          }
+          if(historical&&!catalogueGenus&&!pending&&unanchoredRun.length>0&&num>1&&num<=(unanchoredRun.at(-1).num||0)+2){
+            continue;
+          }
+        }
+        // Pass 1D: Alphabetical ditto-genus lines: "„ bicolor, 9.", "te desfontainesi, 303.", "livingstonii, 286."
+        const dittoGen=catalogueGenus&&rawLine.match(/^\s*(?:["“”„‟'‘’»›.,;:*\-–—=•·]{1,3}\s+|(?:[A-Za-z0-9]{1,3}[.,:;'"”]?)\s+)?([\p{Ll}][\p{L}\p{M}-]{2,})\s*,\s*\d[\d,\s.]*(?:[.,;]|["”'.)\d]{0,3})?\s*$/u);
+        if(dittoGen){
+          const epRaw=dittoGen[1], epNorm=folded(epRaw).toLowerCase();
+          if(!STOP.has(epNorm)){
+            const epOffset=rawLine.lastIndexOf(epRaw,rawLine.indexOf(","));
+            const epStart=curStart+epOffset, epEnd=epStart+epRaw.length;
+            if(!overlapsExisting(epStart,epEnd)){
+              const res=resolveCataloguePair(catalogueGenus,epNorm,false);
+              if(res){
+                push(epStart,epEnd,res.ids,"context",{context_genus:catalogueGenus,inferred_name:catalogueGenus+" "+res.epithet,method:res.method||"genus-list",review:res.review,reason:res.reason});
+              }
+            }
+            continue;
+          }
+        }
+        pending=null;
+        if(historical&&/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:\d{1,3}\s*[.,:;)]{1,3}\s*|[A-Za-z]{1,3}\s*[.,:;)]{1,3}\s*)?[\p{Lu}][\p{L}\p{M}-]{4,}/u.test(trimmed)&&trimmed.length<=120){
+          if(!catalogueGenus){
+            if(unanchoredRun.length)flushUnanchored();
+            lastUnrecognizedHeading=rawLine;
+          } else {
+            potentialHeading=rawLine;
+          }
+        } else if(trimmed.length>120&&(trimmed.match(/\b[\p{Ll}]{3,}\b/gu)||[]).length>=10){
+          flushUnanchored();catalogueGenus="";catalogueLastNumber=0;potentialHeading="";
+        }
+      }
+      flushUnanchored();
+    }
     if(historical)historicalPdf.extend(text,masked,hits,push,{pdfMode});
     return {hits:hits.sort((a,b)=>a.start-b.start),context:{headingGenus:heading,
-      genus:last&&text.length-lastAt<=250?last:"",listStart:Number.isFinite(listEnd)&&text.length-listEnd<=100}};
+      genus:last&&text.length-lastAt<=250?last:"",listStart:Number.isFinite(listEnd)&&text.length-listEnd<=100,
+      catalogue:catalogueGenus?{genus:catalogueGenus,lastNumber:catalogueLastNumber}:null}};
   }
-  return {scan};
+  return {scan,filterGenera,collectGeneraFromTexts};
 }

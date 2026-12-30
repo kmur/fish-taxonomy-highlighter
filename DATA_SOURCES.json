@@ -224,26 +224,43 @@
   },
   "aquarium_aliases": {
     "path": "data/aquarium-aliases.json",
-    "sha256": "daec71c34dbcadf375c992f0c3db2be9ae8c6b214870573aa36e947685cd93e5",
-    "byte_count": 43576,
-    "entry_count": 1486,
-    "taxon_count": 1332,
-    "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated aquarium aliases",
+    "sha256": "fb4d71f989a9f9ae22e20ed672999b73427c805f7b467e78e7f4e829774ac97f",
+    "byte_count": 50708,
+    "entry_count": 1747,
+    "taxon_count": 1454,
+    "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated aquarium & DATZ L-number aliases",
     "urls": [
       "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species",
       "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species"
     ],
-    "retrieved_at": "2026-12-18T23:53:36Z",
+    "retrieved_at": "2026-12-29T18:01:31Z",
     "license": "CC-BY-SA-4.0"
+  },
+  "water_ranges": {
+    "path": "data/water-ranges.json",
+    "sha256": "5763d680be98656140c4d492e6108455fe425b6e536a864c53f4fd0fffc7f377",
+    "byte_count": 21882,
+    "species_count": 561,
+    "wikipedia_species_count": 184,
+    "ornl_species_count": 381,
+    "source": "Wikipedia: List of freshwater & marine aquarium fish species + curated Wikipedia species articles; ORNL / DOE Thermal Tolerance Metrics for Freshwater Fish, CONUS, v1 (Welch & Jager)",
+    "doi": "10.21951/GMLC_Thermal_Metric/1897392",
+    "urls": [
+      "https://en.wikipedia.org/wiki/List_of_freshwater_aquarium_fish_species",
+      "https://en.wikipedia.org/wiki/List_of_marine_aquarium_fish_species",
+      "https://doi.org/10.21951/GMLC_Thermal_Metric/1897392"
+    ],
+    "retrieved_at": "2026-12-29T18:00:50Z",
+    "license": "CC-BY-SA-4.0 (Wikipedia aquarium ranges); U.S. DOE/ORNL open scientific data (ORNL CONUS v1)"
   },
   "basinmap": {
     "path": "data/basinmap-species.json",
-    "sha256": "a9d47dfad7de88eb3fe31a2c0a4df4f35a7a406d5cb99eb7162476f05d2c81f0",
-    "byte_count": 176940,
-    "map_count": 5,
-    "species_count": 3349,
+    "sha256": "de5c6fe95a2b93f63bf36637cc058379aa04900b50c086c9c59cf30358e411c9",
+    "byte_count": 1450530,
+    "map_count": 51,
+    "species_count": 19634,
     "source": "BasinMap (https://basinmap.org) CoL XR species maps index derived from GBIF occurrences and HydroBASINS Level 6",
-    "retrieved_at": "2026-12-13T02:31:55Z",
+    "retrieved_at": "2026-12-25T07:59:10Z",
     "enabled_by_default": true
   },
   "audit_evidence": "AUDIT_EVIDENCE.json"

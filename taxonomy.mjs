@@ -1,12 +1,14 @@
 import {scanWithPdfHyphens} from "./pdf-hyphens.mjs";
 import {lineTails,nameAcrossBreak} from "./pdf-breaks.mjs";
 import {REVIEWED_SPELLINGS,REVIEWED_COMBINATIONS} from "./spelling-variants.mjs";
-import {createContextScanner} from "./context-matcher.mjs";
-import {EXTRA_FILTERS, referenceMatches, environmentText} from "./reference-filters.mjs";
+import {createContextScanner,INVERTED_ABBR_HINT,INVERTED_ABBR_LINE} from "./context-matcher.mjs";
+import {createCommonNameMatcher} from "./common-name-matcher.mjs";
+import {normalizeMatching} from "./matching-options.mjs";
+import {EXTRA_FILTERS, referenceMatches, environmentText, effectiveEnvironment} from "./reference-filters.mjs";
 import {buildTaxonExternalLinks} from "./taxon-external-links.mjs";
 export const RANKS = ["order", "family", "genus", "species"];
 export const CITATION = "Catalogue of Life (2026). Catalogue of Life, 2026-10-16 XR. https://doi.org/10.48580/dgzlf. CC BY 4.0. Adapted local index; FishBase, ChecklistBank 1010, 2026-11-01, https://doi.org/10.48580/d37v (CC BY 4.0); IUCN Red List 2026-1, https://doi.org/10.15468/0qnb58 (CC BY 4.0); iNaturalist taxonomy snapshot 2026-11-01, https://www.inaturalist.org/pages/developers (taxon IDs).";
-export function describe(index, id) {
+export function describe(index, id, extras = null) {
   const row = index.taxa[id];
   if (!row) return null;
   const lineage = [];
@@ -17,16 +19,21 @@ export function describe(index, id) {
   const canonical = index.canonical[id];
   const external_links = buildTaxonExternalLinks(canonical);
   const url = key => external_links.find(link => link.sourceKey === key)?.url || "";
+  const water_range = extras?.waterRanges?.ranges?.[String(id)] || null;
+  const effEnv = effectiveEnvironment(canonical, lineage);
   return {
-    ...canonical, id, name: canonical.accepted_name, lineage, external_links,
+    ...canonical,
+    ...(effEnv != null ? { environment: effEnv } : {}),
+    id, name: canonical.accepted_name, lineage, external_links,
     provisional: Boolean(row[3] & 1), extinct: Boolean(row[3] & 2),
     col: url("col"), direct: Boolean(url("col")), gbif: url("gbif"),
     fishbase: url("fishbase"), inat: url("inat"), iucn: url("iucn"),
-    environment_text: environmentText(canonical.environment), iucn_version: index.sources?.iucn?.version || ""
+    environment_text: environmentText(effEnv), iucn_version: index.sources?.iucn?.version || "",
+    ...(water_range ? { water_range } : {})
   };
 }
 
-export function createMatcher(source) {
+export function createMatcher(source, extras = {}) {
   // The persisted canonical objects own identifiers; compact rows are an
   // internal scan optimization. Aliases only reference accepted record IDs.
   const canonical = source.taxa.map((row, id) => Array.isArray(row) ? {
@@ -112,45 +119,97 @@ export function createMatcher(source) {
   }
 
   const scanner = createContextScanner({index,names,aliasStatuses,formerGenera,reviewedSpellings,alsoSynonymOf});
+  let commonMatcher = null;
+  function getCommonMatcher() {
+    if (!commonMatcher && (extras?.vernaculars || extras?.aquariumAliases)) {
+      commonMatcher = createCommonNameMatcher(index, extras);
+    }
+    return commonMatcher;
+  }
   function scan(text, options, context) {
-    return scanner.scan(text,options,context).hits;
+    const hits = scanner.scan(text,options,context).hits;
+    if (normalizeMatching(options).commonNames) {
+      const cm = getCommonMatcher();
+      if (cm) return [...hits, ...cm.scan(text, hits)].sort((a, b) => a.start - b.start);
+    }
+    return hits;
+  }
+
+  function contextSnippet(text, start, end) {
+    if (typeof text !== "string" || !text) return "";
+    const pad = 45;
+    let lo = Math.max(0, start - pad);
+    let hi = Math.min(text.length, end + pad);
+    if (lo > 0) {
+      const ws = text.slice(lo, start).search(/\s+/);
+      if (ws > 0 && ws < 16) lo += ws + 1;
+    }
+    if (hi < text.length) {
+      const tail = text.slice(end, hi);
+      const lastWs = tail.lastIndexOf(" ");
+      if (lastWs > 0 && tail.length - lastWs < 16) hi = end + lastWs;
+    }
+    const core = text.slice(lo, hi).replace(/\s+/g, " ").trim();
+    if (!core) return "";
+    return (lo > 0 ? "… " : "") + core + (hi < text.length ? " …" : "");
   }
 
   function scanBlocks(blocks, options, context = {}, hints = [], pdfHyphens = []) {
     const records = {};
     let next = context;
+    const matchOpts = normalizeMatching(options);
+    const cm = matchOpts.commonNames ? getCommonMatcher() : null;
     // Genera named so far on the page, most recent last (see context-matcher).
-    const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-12);
+    const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-40);
+    // Whole-page genera pre-collected for inverted abbreviated-genus index entries.
+    let allPageGenera=Array.isArray(context?.allPageGenera)?context.allPageGenera.filter(g=>typeof g==="string"):[];
+    let invertedBlockCount=0;
+    const hasInvHint=matchOpts.context&&blocks.length>1&&blocks.some(b=>typeof b==="string"&&INVERTED_ABBR_HINT.test(b));
+    if(hasInvHint){
+      if(!allPageGenera.length)allPageGenera=scanner.collectGeneraFromTexts(blocks);
+      for(const b of blocks){
+        if(typeof b!=="string"||!b)continue;
+        for(const ln of b.split("\n")){
+          if(INVERTED_ABBR_LINE.test(ln)&&++invertedBlockCount>=10)break;
+        }
+        if(invertedBlockCount>=10)break;
+      }
+    }
     const acrossBreaks=Boolean(options?.pdfMode);
     let tails=acrossBreaks&&Array.isArray(context?.tails)?context.tails.filter(t=>typeof t?.line==="string"&&Array.isArray(t.genera)):[];
     const results = blocks.map((text,i) => {
-      const base=hints[i] || (options?.sequence ? next : context);
-      const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice()};
+      const base=hints[i] || (options?.sequence ? next : options?.catalogueSequence ? {catalogue:next?.catalogue||null} : context);
+      const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice(),...(allPageGenera.length?{allPageGenera}:{}),...(invertedBlockCount>=2?{invertedBlockCount}:{})};
       const result=Array.isArray(pdfHyphens[i])?scanWithPdfHyphens(scanner,text,options,incoming,pdfHyphens[i]):scanner.scan(text,options,incoming);
       next = result.context;
       if (acrossBreaks && tails.length) {
         const hit=nameAcrossBreak((joined,near)=>scanner.scan(joined,options,near).hits,tails,text,result.hits,id=>index.taxa[id][1]===3);
         if (hit) result.hits=[...result.hits,hit].sort((a,b)=>a.start-b.start);
       }
-      for (const hit of result.hits) {
+      const blockHits = cm ? [...result.hits, ...cm.scan(text, result.hits)].sort((a, b) => a.start - b.start) : result.hits;
+      for (const hit of blockHits) {
+        if (!hit.context_snippet && typeof text === "string" && text.length > hit.end - hit.start) {
+          const snip = contextSnippet(text, hit.start, hit.end);
+          if (snip) hit.context_snippet = snip;
+        }
         for (const id of hit.ids) {
           if (records[id]) continue;
-          records[id] = describe(index,id);
+          records[id] = describe(index,id,extras);
           for (const ancestor of records[id].lineage) {
-            if (!records[ancestor.id]) records[ancestor.id] = describe(index,ancestor.id);
+            if (!records[ancestor.id]) records[ancestor.id] = describe(index,ancestor.id,extras);
           }
         }
-        if (hit.uncertain || hit.ids.length !== 1) continue;
+        if (hit.uncertain || hit.ids.length !== 1 || hit.form === "common-name") continue;
         // A subgenus or synonym genus counts as its accepted genus too.
         const record = records[hit.ids[0]];
         const genera = [record?.rank === "genus" ? record.name : record?.rank === "species" ? String(record.name).split(" ")[0] : "",
           String(hit.written || "").split(/[\s(]/)[0]];
         for (const g of genera) if (/^\p{Lu}\p{Ll}{2,}$/u.test(g)) { const at = pageGenera.indexOf(g); if (at >= 0) pageGenera.splice(at, 1); pageGenera.push(g); }
-        if (pageGenera.length > 12) pageGenera.splice(0, pageGenera.length - 12);
+        if (pageGenera.length > 40) pageGenera.splice(0, pageGenera.length - 40);
       }
       // The body can end a block or two before the footer or a side caption.
       if (acrossBreaks) tails=[...(i?tails:[]),...lineTails(text,pageGenera)].slice(-8);
-      return result.hits;
+      return blockHits;
     });
     return {results, records, context:acrossBreaks?{...next,tails}:next, pageGenera};
   }
@@ -169,10 +228,10 @@ export function createMatcher(source) {
     return groups.sort((a, b) => a.name.localeCompare(b.name) || a.parent.localeCompare(b.parent) || a.id - b.id);
   }
 
-  return {scan, scanBlocks, groupOptions, getRecord: id => describe(index, id),
+  return {scan, scanBlocks, groupOptions, collectGenera: words => scanner.filterGenera(words), getRecord: id => describe(index, id, extras),
     setResolvedColId(id, colId) {
       if (canonical[id] && typeof colId === "string" && /^[A-Z0-9]+$/.test(colId)) canonical[id].col_id ||= colId;
-      return describe(index, id);
+      return describe(index, id, extras);
     }};
 }
 
@@ -279,7 +338,8 @@ export function badgeBoxes(items, scale) {
 // A crowded page: enough badges, and many of them would sit on top of other
 // matched names or of each other (dense checklists, show results).
 export function crowdedPage(badges, textRects, scale) {
-  if (badges.length < 6) return false;
+  const hasBodyText = badges.some(b => b.index === -1);
+  if (!badges.length || (!hasBodyText && badges.length < 6)) return false;
   const boxes = badgeBoxes(badges, scale);
   const texts = textRects.map(r => ({x: r.x * scale, y: r.y * scale, width: r.width * scale, height: r.height * scale}));
   const overlap = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
@@ -315,7 +375,7 @@ export function csvFor(summary) {
     const links=Object.fromEntries(buildTaxonExternalLinks(record).map(link=>[link.sourceKey,link.url]));
     rows.push([rankName("order"), rankName("family"), rankName("genus"), record.name,
       record.rank, [...entry.written].sort().join(" | "), entry.hits.length,
-      record.extinct ? "extinct" : "confirmed", links.col || "", links.gbif || "", links.fishbase || "", record.col_id ?? "", record.fb_spec_code ?? "", links.inat || "", record.inat_taxon_id ?? "", links.iucn || "", record.iucn_taxon_id ?? "", record.iucn_assessment_id ?? "", record.iucn_category || "", record.iucn_category ? record.iucn_version : "", record.iucn_match || "", record.environment_text || "", CITATION, [...new Set(entry.hits.map(h=>h.form+(h.context_genus?" ("+h.context_genus+")":"")))].join(" | "), [...new Set(entry.hits.map(h=>h.inferred_name).filter(Boolean))].join(" | "), entry.hits.filter(h=>h.quoted).length, [...new Set(entry.hits.map(h=>h.spelling_variant).filter(Boolean))].join(" | "), [...new Set(entry.hits.map(h=>h.historical_combination).filter(Boolean))].join(" | "), entry.hits.filter(h=>h.rejoined_line_break).length]);
+      record.extinct ? "extinct" : record.provisional ? "provisional" : "confirmed", links.col || "", links.gbif || "", links.fishbase || "", record.col_id ?? "", record.fb_spec_code ?? "", links.inat || "", record.inat_taxon_id ?? "", links.iucn || "", record.iucn_taxon_id ?? "", record.iucn_assessment_id ?? "", record.iucn_category || "", record.iucn_category ? record.iucn_version : "", record.iucn_match || "", record.environment_text || "", CITATION, [...new Set(entry.hits.map(h=>h.form+(h.context_genus?" ("+h.context_genus+")":"")))].join(" | "), [...new Set(entry.hits.map(h=>h.inferred_name).filter(Boolean))].join(" | "), entry.hits.filter(h=>h.quoted).length, [...new Set(entry.hits.map(h=>h.spelling_variant).filter(Boolean))].join(" | "), [...new Set(entry.hits.map(h=>h.historical_combination).filter(Boolean))].join(" | "), entry.hits.filter(h=>h.rejoined_line_break).length]);
   }
   return rows.map(row => row.map(value => {
     let safe = String(value);

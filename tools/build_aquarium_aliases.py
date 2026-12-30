@@ -128,6 +128,322 @@ CURATED_ALIASES = [
     ("Cobitidae", "family", "Loach"),
     ("Tetraodontidae", "family", "Pufferfish"),
     ("Syngnathidae", "family", "Seahorse"),
+    # US TFH freshwater staples
+    ("Erpetoichthys calabaricus", "species", "Ropefish"),
+    ("Erpetoichthys calabaricus", "species", "Reedfish"),
+    ("Danio margaritatus", "species", "Galaxy rasbora"),
+    ("Danio margaritatus", "species", "Celestial pearl danio"),
+    ("Labidochromis caeruleus", "species", "Yellow lab"),
+    ("Labidochromis caeruleus", "species", "Electric yellow cichlid"),
+    ("Andinoacara pulcher", "species", "Electric blue acara"),
+    ("Andinoacara pulcher", "species", "Blue acara"),
+    ("Kryptopterus vitreolus", "species", "Glass catfish"),
+    ("Melanotaenia boesemani", "species", "Boesemani rainbowfish"),
+    ("Melanotaenia boesemani", "species", "Boeseman's rainbowfish"),
+    ("Boraras brigittae", "species", "Chili rasbora"),
+    ("Hyphessobrycon amandae", "species", "Ember tetra"),
+    ("Rocio octofasciata", "species", "Jack Dempsey"),
+    ("Apteronotus albifrons", "species", "Black ghost knifefish"),
+    ("Dichotomyctere ocellatus", "species", "Figure 8 puffer"),
+    # US TFH marine / reef staples
+    ("Nemateleotris magnifica", "species", "Firefish"),
+    ("Nemateleotris magnifica", "species", "Firefish goby"),
+    ("Nemateleotris decora", "species", "Purple firefish"),
+    ("Synchiropus splendidus", "species", "Mandarin dragonet"),
+    ("Synchiropus splendidus", "species", "Mandarinfish"),
+    ("Synchiropus splendidus", "species", "Mandarin fish"),
+    ("Synchiropus splendidus", "species", "Mandarin goby"),
+    ("Pterapogon kauderni", "species", "Banggai cardinalfish"),
+    ("Sphaeramia nematoptera", "species", "Pajama cardinalfish"),
+    ("Gramma loreto", "species", "Royal gramma"),
+    ("Amphiprion biaculeatus", "species", "Maroon clownfish"),
+    ("Centropyge loriculus", "species", "Flame angelfish"),
+    ("Centropyge bispinosa", "species", "Coral beauty"),
+    ("Paracanthurus hepatus", "species", "Hippo tang"),
+    ("Paracanthurus hepatus", "species", "Blue tang"),
+    ("Pseudocheilinus hexataenia", "species", "Six line wrasse"),
+    ("Chromis viridis", "species", "Blue-green chromis"),
+    ("Chelmon rostratus", "species", "Copperband butterflyfish"),
+    ("Pterois volitans", "species", "Lionfish"),
+    ("Pterois volitans", "species", "Red lionfish"),
+    ("Calloplesiops altivelis", "species", "Marine betta"),
+    # Florida & SE/Appalachian NANFA native fishes
+    ("Elassoma okefenokee", "species", "Okefenokee pygmy sunfish"),
+    ("Elassoma gilberti", "species", "Gulf Coast pygmy sunfish"),
+    ("Elassoma boehlkei", "species", "Carolina pygmy sunfish"),
+    ("Elassomatidae", "family", "Pygmy sunfish"),
+    ("Jordanella floridae", "species", "Florida flagfish"),
+    ("Leptolucania ommata", "species", "Pygmy killifish"),
+    ("Enneacanthus gloriosus", "species", "Bluespotted sunfish"),
+    ("Enneacanthus obesus", "species", "Banded sunfish"),
+    ("Aphredoderus sayanus", "species", "Pirate perch"),
+    ("Pteronotropis hypselopterus", "species", "Sailfin shiner"),
+    ("Pteronotropis metallicus", "species", "Metallic shiner"),
+    ("Notropis lutipinnis", "species", "Yellowfin shiner"),
+    ("Cyprinella caerulea", "species", "Blue shiner"),
+    ("Chrosomus erythrogaster", "species", "Southern redbelly dace"),
+    ("Etheostoma fusiforme", "species", "Swamp darter"),
+    ("Etheostoma edwini", "species", "Brown darter"),
+    ("Etheostoma okaloosae", "species", "Okaloosa darter"),
+    ("Etheostoma zonale", "species", "Banded darter"),
+    ("Noturus gyrinus", "species", "Tadpole madtom"),
+    ("Noturus miurus", "species", "Brindled madtom"),
+    ("Noturus baileyi", "species", "Smoky madtom"),
+    ("Fundulus catenatus", "species", "Northern studfish"),
+    ("Fundulus olivaceus", "species", "Blackspotted topminnow"),
+    ("Etheostoma", "genus", "Darter"),
+    ("Noturus", "genus", "Madtom"),
+    # Beginner aquarium & high school / AP Biology staples
+    ("Betta splendens", "species", "Betta fish"),
+    ("Corydoras", "genus", "Cory catfish"),
+    ("Corydoras", "genus", "Cory cat"),
+    ("Carassius auratus", "species", "Fancy goldfish"),
+    ("Danio rerio", "species", "GloFish"),
+    ("Gymnocorymbus ternetzi", "species", "GloFish"),
+    ("Astyanax mexicanus", "species", "Blind cavefish"),
+    ("Astyanax mexicanus", "species", "Mexican tetra"),
+    ("Cyprinodon diabolis", "species", "Devils Hole pupfish"),
+    ("Cyprinodon diabolis", "species", "Devil's Hole pupfish"),
+    ("Squalus acanthias", "species", "Dogfish shark"),
+    ("Gasterosteus aculeatus", "species", "Stickleback"),
+    ("Gasterosteus aculeatus", "species", "Three-spined stickleback"),
+    ("Perciformes", "order", "Scorpaeniformes"),
+    ("Syngnathiformes", "order", "Gasterosteiformes"),
+]
+
+# Everyday hobbyist & killifish vernaculars for French (fr), German (de),
+# Spanish (es), and Portuguese (pt) users. Stored with [tid, label, 2, lang]
+# so Quick Lookup searches all languages while Matches subtitles match UI lang.
+MULTILINGUAL_ALIASES = [
+    # French (KCF + aquarium hobby)
+    ("Aphyosemion australe", "species", "Cap Lopez", "fr"),
+    ("Aphyosemion australe", "species", "Queue de lyre", "fr"),
+    ("Carassius auratus", "species", "Poisson rouge", "fr"),
+    ("Betta splendens", "species", "Combattant", "fr"),
+    ("Paracheirodon innesi", "species", "Néon bleu", "fr"),
+    ("Paracheirodon axelrodi", "species", "Cardinalis", "fr"),
+    ("Amphiprion ocellaris", "species", "Poisson-clown", "fr"),
+    ("Amphiprion", "genus", "Poisson-clown", "fr"),
+    ("Pterophyllum scalare", "species", "Scalaire", "fr"),
+    ("Epiplatys annulatus", "species", "Epiplatys clown", "fr"),
+    ("Cyprinodontiformes", "order", "Killi", "fr"),
+    # German (aquarium hobby)
+    ("Aphyosemion australe", "species", "Kap Lopez", "de"),
+    ("Aphyosemion", "genus", "Prachtkärpfling", "de"),
+    ("Epiplatys", "genus", "Hechtling", "de"),
+    ("Aplocheilus", "genus", "Hechtling", "de"),
+    ("Epiplatys annulatus", "species", "Ringelhechtling", "de"),
+    ("Cyprinodontiformes", "order", "Killifisch", "de"),
+    ("Carassius auratus", "species", "Goldfisch", "de"),
+    ("Betta splendens", "species", "Kampffisch", "de"),
+    ("Paracheirodon innesi", "species", "Neonsalmler", "de"),
+    ("Amphiprion ocellaris", "species", "Clownfisch", "de"),
+    ("Amphiprion", "genus", "Clownfisch", "de"),
+    ("Pterophyllum scalare", "species", "Skalar", "de"),
+    ("Symphysodon", "genus", "Diskus", "de"),
+    ("Xiphophorus hellerii", "species", "Schwertträger", "de"),
+    ("Ancistrus", "genus", "Antennenwels", "de"),
+    ("Corydoras", "genus", "Panzerwels", "de"),
+    # German (DATZ + European freshwater)
+    ("Esox lucius", "species", "Hecht", "de"),
+    ("Hypancistrus zebra", "species", "Zebraharnischwels", "de"),
+    ("Paracheirodon axelrodi", "species", "Roter Neon", "de"),
+    ("Mikrogeophagus ramirezi", "species", "Schmetterlingsbuntbarsch", "de"),
+    ("Corydoras aeneus", "species", "Metallpanzerwels", "de"),
+    ("Hoplisoma paleatum", "species", "Marmorierter Panzerwels", "de"),
+    ("Corydoras panda", "species", "Pandapanzerwels", "de"),
+    ("Corydoras sterbai", "species", "Sterbas Panzerwels", "de"),
+    ("Corydoras pygmaeus", "species", "Zwergpanzerwels", "de"),
+    ("Chromobotia macracanthus", "species", "Prachtschmerle", "de"),
+    ("Tanichthys albonubes", "species", "Kardinalfisch", "de"),
+    ("Perca fluviatilis", "species", "Flussbarsch", "de"),
+    ("Cyprinus carpio", "species", "Karpfen", "de"),
+    ("Oncorhynchus mykiss", "species", "Regenbogenforelle", "de"),
+    ("Salmo trutta", "species", "Bachforelle", "de"),
+    ("Pterophyllum altum", "species", "Altum-Skalar", "de"),
+    ("Symphysodon aequifasciatus", "species", "Diskus", "de"),
+    ("Ancistrus cirrhosus", "species", "Antennenwels", "de"),
+    ("Trigonostigma heteromorpha", "species", "Keilfleckbärbling", "de"),
+    ("Puntigrus tetrazona", "species", "Sumatrabarbe", "de"),
+    ("Trichogaster lalius", "species", "Zwergfadenfisch", "de"),
+    ("Carinotetraodon travancoricus", "species", "Zwergkugelfisch", "de"),
+    ("Sewellia lineolata", "species", "Prachtflossensauger", "de"),
+    ("Sewellia lineolata", "species", "Flossensauger", "de"),
+    ("Tinca tinca", "species", "Schleie", "de"),
+    ("Silurus glanis", "species", "Wels", "de"),
+    # DATZ L-numbers (Quick Lookup only; skipped in passive page scans)
+    ("Hypancistrus zebra", "species", "L046", "code"),
+    ("Hypancistrus zebra", "species", "L098", "code"),
+    ("Baryancistrus xanthellus", "species", "L018", "code"),
+    ("Baryancistrus xanthellus", "species", "L081", "code"),
+    ("Baryancistrus xanthellus", "species", "L177", "code"),
+    ("Scobinancistrus aureatus", "species", "L014", "code"),
+    ("Peckoltia vittata", "species", "L015", "code"),
+    ("Pseudacanthicus pitanga", "species", "L024", "code"),
+    ("Pseudacanthicus pirarara", "species", "L025", "code"),
+    ("Hemiancistrus subviridis", "species", "L128", "code"),
+    ("Hemiancistrus subviridis", "species", "L200", "code"),
+    ("Baryancistrus demantoides", "species", "L200", "code"),
+    ("Peckoltia compta", "species", "L134", "code"),
+    ("Dekeyseria brachyura", "species", "L168", "code"),
+    ("Ancistrus dolichopterus", "species", "L183", "code"),
+    ("Panaque nigrolineatus", "species", "L190", "code"),
+    ("Panaque armbrusteri", "species", "L191", "code"),
+    ("Hypancistrus inspector", "species", "L201", "code"),
+    ("Panaqolus albivermis", "species", "L204", "code"),
+    ("Baryancistrus beggini", "species", "L239", "code"),
+    ("Hypancistrus debilittera", "species", "L260", "code"),
+    ("Leporacanthicus joselimai", "species", "L264", "code"),
+    # Spanish (SEK + aquarium hobby)
+    ("Apricaphanius iberus", "species", "Fartet", "es"),
+    ("Valencia hispanica", "species", "Samaruc", "es"),
+    ("Aphyosemion australe", "species", "Pez lira", "es"),
+    ("Carassius auratus", "species", "Pez dorado", "es"),
+    ("Amphiprion ocellaris", "species", "Pez payaso", "es"),
+    ("Amphiprion", "genus", "Pez payaso", "es"),
+    ("Betta splendens", "species", "Pez luchador", "es"),
+    ("Paracheirodon innesi", "species", "Tetra neón", "es"),
+    ("Pterophyllum scalare", "species", "Pez ángel", "es"),
+    ("Symphysodon", "genus", "Pez disco", "es"),
+    ("Xiphophorus hellerii", "species", "Pez espada", "es"),
+    ("Cyprinodontiformes", "order", "Killi", "es"),
+    # Portuguese (APK + Brazilian/Portuguese hobby)
+    ("Carassius auratus", "species", "Kinguio", "pt"),
+    ("Carassius auratus", "species", "Peixinho dourado", "pt"),
+    ("Poecilia reticulata", "species", "Lebiste", "pt"),
+    ("Amphiprion ocellaris", "species", "Peixe-palhaço", "pt"),
+    ("Amphiprion", "genus", "Peixe-palhaço", "pt"),
+    ("Rivulidae", "family", "Peixe anual", "pt"),
+    ("Symphysodon", "genus", "Acará-disco", "pt"),
+    ("Pterophyllum scalare", "species", "Acará-bandeira", "pt"),
+    ("Paracheirodon innesi", "species", "Tetra neon", "pt"),
+    ("Xiphophorus hellerii", "species", "Espadinha", "pt"),
+    ("Xiphophorus maculatus", "species", "Plati", "pt"),
+    # Brazilian Amazon / Pantanal / Cerrado regional & ICMBio conservation names
+    ("Cichla ocellaris", "species", "Tucunaré", "pt"),
+    ("Cichla temensis", "species", "Tucunaré", "pt"),
+    ("Cichla temensis", "species", "Tucunaré-açu", "pt"),
+    ("Cichla piquiti", "species", "Tucunaré-azul", "pt"),
+    ("Cichla kelberi", "species", "Tucunaré-amarelo", "pt"),
+    ("Arapaima gigas", "species", "Pirarucu", "pt"),
+    ("Hypancistrus zebra", "species", "Cascudo-zebra", "pt"),
+    ("Hypancistrus zebra", "species", "Cascudo zebra", "pt"),
+    ("Loricariidae", "family", "Cascudo", "pt"),
+    ("Brycon amazonicus", "species", "Matrinxã", "pt"),
+    ("Colossoma macropomum", "species", "Tambaqui", "pt"),
+    ("Piaractus mesopotamicus", "species", "Pacu", "pt"),
+    ("Piaractus brachypomus", "species", "Pirapitinga", "pt"),
+    ("Salminus brasiliensis", "species", "Dourado", "pt"),
+    ("Pseudoplatystoma corruscans", "species", "Pintado", "pt"),
+    ("Pseudoplatystoma corruscans", "species", "Surubim", "pt"),
+    ("Pseudoplatystoma reticulatum", "species", "Cachara", "pt"),
+    ("Zungaro jahu", "species", "Jaú", "pt"),
+    ("Brachyplatystoma vaillantii", "species", "Piramutaba", "pt"),
+    ("Brachyplatystoma filamentosum", "species", "Piraíba", "pt"),
+    ("Brachyplatystoma rousseauxii", "species", "Dourada", "pt"),
+    ("Pygocentrus nattereri", "species", "Piranha vermelha", "pt"),
+    ("Hoplias malabaricus", "species", "Traíra", "pt"),
+    ("Prochilodus lineatus", "species", "Curimbatá", "pt"),
+    ("Prochilodus argenteus", "species", "Curimatã-pacu", "pt"),
+    ("Osteoglossum bicirrhosum", "species", "Aruanã", "pt"),
+    ("Paracheirodon axelrodi", "species", "Néon cardinal", "pt"),
+    ("Potamotrygonidae", "family", "Arraia de água doce", "pt"),
+    ("Potamotrygon", "genus", "Arraia", "pt"),
+    ("Potamotrygon motoro", "species", "Arraia motoro", "pt"),
+    ("Potamotrygon leopoldi", "species", "Arraia de fogo", "pt"),
+    ("Electrophorus electricus", "species", "Poraquê", "pt"),
+    ("Electrophorus electricus", "species", "Peixe-elétrico", "pt"),
+    ("Brycon orbignyanus", "species", "Piracanjuba", "pt"),
+    ("Brycon hilarii", "species", "Piraputanga", "pt"),
+    ("Lophiosilurus alexandri", "species", "Pacamã", "pt"),
+    ("Conorhynchos conirostris", "species", "Pirá", "pt"),
+    ("Astronotus ocellatus", "species", "Acará-açu", "pt"),
+    ("Astronotus ocellatus", "species", "Apaiari", "pt"),
+    ("Symphysodon discus", "species", "Acará-disco", "pt"),
+    ("Astyanax", "genus", "Lambari", "pt"),
+    ("Psalidodon fasciatus", "species", "Lambari", "pt"),
+    ("Vandellia cirrhosa", "species", "Candiru", "pt"),
+    # Vietnamese (Mekong Delta & SE Asian fisheries)
+    ("Pangasianodon hypophthalmus", "species", "Cá tra", "vi"),
+    ("Pangasius bocourti", "species", "Cá basa", "vi"),
+    ("Pangasianodon gigas", "species", "Cá tra dầu", "vi"),
+    ("Pangasius krempfi", "species", "Cá bông lau", "vi"),
+    ("Catlocarpio siamensis", "species", "Cá hô", "vi"),
+    ("Probarbus jullieni", "species", "Cá trà sóc", "vi"),
+    ("Henicorhynchus siamensis", "species", "Cá linh", "vi"),
+    ("Channa striata", "species", "Cá lóc", "vi"),
+    ("Anabas testudineus", "species", "Cá rô đồng", "vi"),
+    ("Urogymnus polylepis", "species", "Cá đuối nước ngọt khổng lồ", "vi"),
+    ("Chitala blanci", "species", "Cá còm", "vi"),
+    ("Wallago attu", "species", "Cá leo", "vi"),
+]
+
+# Well-known English freshwater & marine game fish missing from FishBase 1010.
+GAME_FISH_ALIASES = [
+    ("Salmo trutta", "species", "Brown trout"),
+    ("Salminus brasiliensis", "species", "Golden dorado"),
+    ("Pangasianodon gigas", "species", "Mekong giant catfish"),
+    ("Clarias gariepinus", "species", "African sharptooth catfish"),
+    ("Tor putitora", "species", "Golden mahseer"),
+    ("Squalius cephalus", "species", "Common chub"),
+    ("Macquaria ambigua", "species", "Golden perch"),
+    ("Pomoxis annularis", "species", "White crappie"),
+    ("Lepomis microlophus", "species", "Redear sunfish"),
+    ("Lepomis gulosus", "species", "Warmouth"),
+    ("Salvelinus malma", "species", "Dolly Varden trout"),
+    ("Catlocarpio siamensis", "species", "Giant barb"),
+    ("Arapaima gigas", "species", "Arapaima"),
+    ("Channa striata", "species", "Common snakehead"),
+    ("Channa marulius", "species", "Bullseye snakehead"),
+    ("Hucho taimen", "species", "Siberian taimen"),
+    ("Oncorhynchus clarkii", "species", "Cutthroat trout"),
+    ("Esox reicherti", "species", "Amur pike"),
+    ("Silurus asotus", "species", "Amur catfish"),
+    ("Hepsetus odoe", "species", "African pike"),
+    ("Bagarius yarrelli", "species", "Goonch catfish"),
+    ("Siniperca chuatsi", "species", "Mandarin fish"),
+    ("Megalops atlanticus", "species", "Atlantic tarpon"),
+    ("Epinephelus itajara", "species", "Atlantic goliath grouper"),
+    ("Istiophorus platypterus", "species", "Pacific sailfish"),
+    ("Istiophorus albicans", "species", "Atlantic sailfish"),
+    ("Kajikia albida", "species", "White marlin"),
+    ("Lutjanus griseus", "species", "Mangrove snapper"),
+    ("Seriola lalandi", "species", "California yellowtail"),
+    ("Platycephalus fuscus", "species", "Dusky flathead"),
+    ("Pollachius pollachius", "species", "European pollock"),
+    ("Centropomus parallelus", "species", "Fat snook"),
+    ("Centropomus viridis", "species", "Pacific snook"),
+    ("Sphyraena afra", "species", "Guinean barracuda"),
+    # Florida & US angler common names
+    ("Micropterus floridanus", "species", "Florida bass"),
+    ("Micropterus floridanus", "species", "Florida largemouth bass"),
+    ("Lepomis microlophus", "species", "Shellcracker"),
+    ("Cynoscion nebulosus", "species", "Speckled trout"),
+    ("Cynoscion nebulosus", "species", "Speck"),
+    ("Pomoxis nigromaculatus", "species", "Speck"),
+    ("Esox masquinongy", "species", "Muskie"),
+    ("Sciaenops ocellatus", "species", "Redfish"),
+    ("Centropomus undecimalis", "species", "Snook"),
+    ("Cichla ocellaris", "species", "Peacock bass"),
+    ("Amia calva", "species", "Mudfish"),
+    ("Lepomis", "genus", "Bream"),
+    # Mekong & SE Asian fisheries common names
+    ("Catlocarpio siamensis", "species", "Siamese giant carp"),
+    ("Pangasianodon hypophthalmus", "species", "Tra catfish"),
+    ("Pangasianodon hypophthalmus", "species", "Iridescent shark catfish"),
+    ("Pangasius bocourti", "species", "Basa"),
+    ("Pangasius bocourti", "species", "Basa catfish"),
+    ("Urogymnus polylepis", "species", "Giant freshwater stingray"),
+    ("Aaptosyax grypus", "species", "Giant salmon carp"),
+    ("Henicorhynchus siamensis", "species", "Siamese mud carp"),
+    ("Datnioides undecimradiatus", "species", "Mekong tiger perch"),
+    ("Osphronemus exodon", "species", "Elephant ear gourami"),
+    ("Tor tambroides", "species", "Thai mahseer"),
+    ("Tor tambroides", "species", "Malayan mahseer"),
+    ("Neolissochilus stracheyi", "species", "Copper mahseer"),
+    ("Yasuhikotakia modesta", "species", "Blue botia"),
+    ("Channa striata", "species", "Striped snakehead"),
+    ("Anabas testudineus", "species", "Climbing perch"),
 ]
 
 
@@ -250,6 +566,25 @@ class WikiTableParser(HTMLParser):
             self._italic_buf.append(data)
 
 
+GENERIC_SINGLE_WORD_BLOCKLIST = {"regal", "aurora", "corydoras", "ocellaris"}
+
+
+def sanitize_scraped_label(label):
+    """Drop broken Wikipedia fragments/typos and normalize common misspellings."""
+    text = " ".join(str(label or "").split()).strip()
+    if not text or "(" in text or ")" in text:
+        return None
+    low = text.casefold()
+    if low == "dogfish prientalis" or low in GENERIC_SINGLE_WORD_BLOCKLIST:
+        return None
+    text = re.sub(r"\bCichild\b", "Cichlid", text)
+    text = re.sub(r"\bcichild\b", "cichlid", text, flags=re.I)
+    text = re.sub(r"\bichlid\b", "cichlid", text, flags=re.I)
+    if low == "marine beta":
+        text = "Marine betta"
+    return text
+
+
 def split_common_names(raw_text):
     out = []
     # Split lines first, then commas/semicolons/slashes when clearly listing alternatives.
@@ -274,7 +609,9 @@ def split_common_names(raw_text):
                 continue
             if re.search(r"\b(cm|mm|inch|gallon|litre|liter|pH|°[CF])\b", item, re.I):
                 continue
-            out.append(item)
+            cleaned = sanitize_scraped_label(item)
+            if cleaned:
+                out.append(cleaned)
     return out
 
 
@@ -307,7 +644,7 @@ def extract_sci_candidates(italics, raw_text):
 def fetch_wikipedia_html(title):
     req = urllib.request.Request(
         wiki_api_url(title),
-        headers={"User-Agent": "FishTaxonomyHighlighter/1.2.0 (https://github.com/kmur/fish-taxonomy-highlighter)"},
+        headers={"User-Agent": "FishTaxonomyHighlighter/1.3.0 (https://github.com/kmur/fish-taxonomy-highlighter)"},
     )
     payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
     return payload["parse"]["text"]["*"]
@@ -320,7 +657,7 @@ def find_columns(header_row):
     return common_idx, sci_idx
 
 
-def build_aquarium_aliases(html_list, out_path):
+def build_aquarium_aliases(html_list, out_path, offline_merge=False):
     if isinstance(html_list, str):
         html_list = [html_list]
     fish = json.loads((ROOT / "data/fish.json").read_text(encoding="utf-8"))
@@ -328,19 +665,22 @@ def build_aquarium_aliases(html_list, out_path):
 
     by_rank_name = defaultdict(list)
     by_alias_name = defaultdict(list)
+    by_provisional_rank_name = defaultdict(list)
     for i, row in enumerate(taxa):
-        if row.get("flags", 0) & 1:
-            continue
         r = row.get("rank")
         n = norm(row.get("accepted_name"))
-        if n:
-            by_rank_name[(r, n)].append(i)
+        if not n:
+            continue
+        if row.get("flags", 0) & 1:
+            by_provisional_rank_name[(r, n)].append(i)
+            continue
+        by_rank_name[(r, n)].append(i)
     for alias, tid, *_ in fish.get("aliases", []):
         if tid < len(taxa) and not (taxa[tid].get("flags", 0) & 1):
             r = taxa[tid].get("rank")
             by_alias_name[(r, norm(alias))].append(tid)
 
-    def resolve(name, expected_rank=None):
+    def resolve(name, expected_rank=None, allow_provisional=False):
         key = norm(name)
         ranks_to_try = [expected_rank] if expected_rank else ["species", "genus", "family", "order"]
         for r in ranks_to_try:
@@ -351,11 +691,27 @@ def build_aquarium_aliases(html_list, out_path):
             hits = by_alias_name.get((r, key), [])
             if len(hits) >= 1:
                 return hits[0]
+        if allow_provisional:
+            for r in ranks_to_try:
+                hits = by_provisional_rank_name.get((r, key), [])
+                if len(hits) >= 1:
+                    return hits[0]
         return None
 
-    merged = {}  # (tid, lower_label) -> [tid, label, priority]
+    merged = {}  # (tid, lower_label, lang) -> [tid, label, priority] or [tid, label, priority, lang]
     wiki_rows = 0
     wiki_resolved = 0
+
+    if offline_merge and Path(out_path).exists():
+        existing = json.loads(Path(out_path).read_text(encoding="utf-8"))
+        for row in existing.get("names", []):
+            if not isinstance(row, list) or len(row) < 3:
+                continue
+            tid, label, prio = int(row[0]), str(row[1]), int(row[2])
+            if prio == 1 and len(row) == 3 and 0 <= tid < len(taxa):
+                cleaned = sanitize_scraped_label(label)
+                if cleaned:
+                    merged[(tid, norm(cleaned), "")] = [tid, cleaned, 1]
 
     for html in html_list:
         parser = WikiTableParser()
@@ -385,23 +741,31 @@ def build_aquarium_aliases(html_list, out_path):
                 wiki_resolved += 1
                 for tid in resolved_ids:
                     for label in commons:
-                        k = (tid, norm(label))
+                        k = (tid, norm(label), "")
                         if k not in merged or merged[k][2] < 1:
                             merged[k] = [tid, label, 1]
 
     missing_curated = []
-    for sci_name, expected_rank, label in CURATED_ALIASES:
-        tid = resolve(sci_name, expected_rank)
+    for sci_name, expected_rank, label in CURATED_ALIASES + GAME_FISH_ALIASES:
+        tid = resolve(sci_name, expected_rank, allow_provisional=True)
         if tid is None:
             missing_curated.append((sci_name, expected_rank, label))
             continue
-        k = (tid, norm(label))
+        k = (tid, norm(label), "")
         merged[k] = [tid, label, 2]
+
+    for sci_name, expected_rank, label, lang in MULTILINGUAL_ALIASES:
+        tid = resolve(sci_name, expected_rank, allow_provisional=True)
+        if tid is None:
+            missing_curated.append((sci_name, expected_rank, label, lang))
+            continue
+        k = (tid, norm(label), lang)
+        merged[k] = [tid, label, 2, lang]
 
     if missing_curated:
         raise RuntimeError(f"Curated aliases failed to resolve: {missing_curated}")
 
-    names = sorted(merged.values(), key=lambda x: (-x[2], x[0], x[1].casefold(), x[1]))
+    names = sorted(merged.values(), key=lambda x: (-x[2], len(x), x[0], x[1].casefold(), x[1]))
     taxa_covered = len({row[0] for row in names})
     payload = {
         "schema": 1,
@@ -429,9 +793,10 @@ def build_aquarium_aliases(html_list, out_path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "data/aquarium-aliases.json"))
+    parser.add_argument("--offline-merge", action="store_true", help="Reuse cached Wikipedia entries from existing --out file instead of fetching Wikipedia.")
     args = parser.parse_args()
-    html_list = [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
-    stats = build_aquarium_aliases(html_list, args.out)
+    html_list = [] if args.offline_merge else [fetch_wikipedia_html(title) for title, _ in WIKI_PAGES]
+    stats = build_aquarium_aliases(html_list, args.out, offline_merge=args.offline_merge)
     print(json.dumps(stats, indent=2))
 
 

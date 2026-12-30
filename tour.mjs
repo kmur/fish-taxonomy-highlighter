@@ -1,37 +1,50 @@
+import { isBasinMapFeatureAvailable } from "./basinmap-bridge.mjs";
 export const TOUR_SEEN_KEY = "fthTourSeen";
 
-export const TOUR_STEPS = [
-  {
-    id: "scan",
-    target: "#panel-actions",
-    title: "Scan webpages and PDFs",
-    body: "Click Scan this page to highlight fish names, or Open local PDF… to read a PDF offline. Use Auto-scan or Always scan this site for hands-free scanning.",
-  },
-  {
-    id: "matches",
-    target: "#panel-matches",
-    title: "Matches, badges and citations",
-    body: "Inspect accepted names, synonym arrows, habitat and IUCN pills, and hover cards. Use Copy checklist or Copy citation inside any card.",
-  },
-  {
-    id: "lookup",
-    target: "#panel-lookup",
-    title: "Quick Lookup and saved species",
-    body: "Search scientific or English common names offline, filter by habitat or Red List status, and save species with ★ and personal notes.",
-  },
-  {
-    id: "basinmap",
-    target: ".panel-header-nav",
-    title: "BasinMap, previews and Quick Actions",
-    body: "Click the on BasinMap summary pill or use Preview map inside cards for inline maps. Press Ctrl+K (or ⌕) anytime for Quick Actions, or ? to replay this tour.",
-  },
-  {
-    id: "controls",
-    target: "#panel-controls",
-    title: "Controls, theme and exports",
-    body: "Adjust display options, light/dark theme, language, and optional packs in Controls, or open Export… in Matches for CSV, linked HTML, and PDFs.",
-  },
-];
+export function getTourSteps() {
+  const bmAvailable = isBasinMapFeatureAvailable();
+  return [
+    {
+      id: "scan",
+      target: "#panel-actions",
+      title: "Scan webpages and PDFs",
+      body: "Click Scan this page to highlight fish names, or Open local PDF… to read a PDF offline. Use Auto-scan or Always scan this site for hands-free scanning.",
+    },
+    {
+      id: "matches",
+      target: "#panel-matches",
+      title: "Matches, badges and citations",
+      body: "Inspect current official names, older synonyms, habitat and conservation (IUCN) pills, and hover cards. Use Copy checklist or Copy citation (including APA/MLA) inside any card.",
+    },
+    {
+      id: "lookup",
+      target: "#panel-lookup",
+      title: "Quick Lookup and saved species",
+      body: "Search scientific or common fish names offline, filter by habitat or conservation status, and save species with ★ and personal notes.",
+    },
+    bmAvailable
+      ? {
+          id: "basinmap",
+          target: ".panel-header-nav",
+          title: "BasinMap, previews and Quick Actions",
+          body: "Click the on BasinMap summary pill or use Preview map inside cards for inline maps. Press Ctrl+K (or ⌕) anytime for Quick Actions, or ? to replay this tour.",
+        }
+      : {
+          id: "shortcuts",
+          target: ".panel-header-nav",
+          title: "Quick Actions, citations and exports",
+          body: "Press Ctrl+K (or ⌕) anytime to jump to any tool, filter, or citation format, or click ? to replay this tour.",
+        },
+    {
+      id: "controls",
+      target: "#panel-controls",
+      title: "Controls, theme and exports",
+      body: "Adjust display options, light/dark theme, language, and optional packs in Controls, or open Export… in Matches for CSV, linked HTML, and PDFs.",
+    },
+  ];
+}
+
+export const TOUR_STEPS = getTourSteps();
 
 function tr(key, vars) {
   let out = globalThis.fthI18n?.t?.(key) ?? key;
@@ -90,7 +103,8 @@ export function createPanelTour({
 
   function renderStep() {
     if (!card || !active) return;
-    const step = TOUR_STEPS[index];
+    const steps = getTourSteps();
+    const step = steps[index];
     clearHighlight();
 
     const target = step?.target ? doc.querySelector(step.target) : null;
@@ -111,7 +125,7 @@ export function createPanelTour({
     counter.dataset.noI18n = "";
     counter.textContent = tr("Step {current} of {total}", {
       current: index + 1,
-      total: TOUR_STEPS.length,
+      total: steps.length,
     });
 
     const closeBtn = doc.createElement("button");
@@ -149,7 +163,7 @@ export function createPanelTour({
     const nextBtn = doc.createElement("button");
     nextBtn.type = "button";
     nextBtn.className = "primary";
-    const isLast = index >= TOUR_STEPS.length - 1;
+    const isLast = index >= steps.length - 1;
     nextBtn.textContent = tr(isLast ? "Done" : "Next");
     nextBtn.addEventListener("click", () => {
       if (isLast) {

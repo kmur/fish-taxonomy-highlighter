@@ -1,6 +1,18 @@
 (() => {
-  if (globalThis.fthPreviewVersion === 15) return;
-  globalThis.fthPreviewVersion = 15;
+  if (globalThis.fthPreviewVersion === 19) return;
+  globalThis.fthPreviewVersion = 19;
+  const sourceTooltips = {
+    col: "Catalogue of Life — official accepted name & synonyms",
+    gbif: "GBIF — global wild occurrence records",
+    fishbase: "FishBase — biology, size, and habitat profile",
+    inat: "iNaturalist — community observations & photos",
+    iucn: "IUCN Red List — global conservation assessment",
+    basinmap: "BasinMap — river-basin distribution map",
+    bhl: "Biodiversity Heritage Library — historical scientific papers",
+    "bhl-synonym": "Biodiversity Heritage Library — historical scientific papers",
+    wikipedia: "Wikipedia — encyclopedia overview",
+  };
+  const tipFor = (key) => sourceTooltips[key] ? (globalThis.fthI18n?.t?.(sourceTooltips[key]) || sourceTooltips[key]) : "";
   void globalThis.fthI18n?.start();
   const styles = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important;
@@ -17,7 +29,8 @@
       --bm-on-bg: #fefce8; --bm-on-border: #eab308; --bm-on-text: #b45309;
       --bmap-narrow-bg: #eff6ff; --bmap-narrow-border: #bfdbfe; --bmap-narrow-text: #1d4ed8;
       --bmap-inv-bg: #fff7ed; --bmap-inv-border: #fdba74; --bmap-inv-text: #9a3412;
-      --bmap-sens-bg: #fef2f2; --bmap-sens-border: #fecaca; --bmap-sens-text: #991b1b; }
+      --bmap-sens-bg: #fef2f2; --bmap-sens-border: #fecaca; --bmap-sens-text: #991b1b;
+      --prov-bg: #fff3d6; --prov-border: #e0be70; --prov-text: #734c0d; }
     :host([data-theme="dark"]) {
       --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
       --rank: #a6cbff; --syn: #dbeafe; --syn-old: #fde68a; --syn-arrow: #93c5fd; --syn-cur: #f4f8ff;
@@ -31,7 +44,8 @@
       --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047;
       --bmap-narrow-bg: #1e3a5f; --bmap-narrow-border: #3b82f6; --bmap-narrow-text: #bfdbfe;
       --bmap-inv-bg: #43220d; --bmap-inv-border: #c2410c; --bmap-inv-text: #fed7aa;
-      --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3; }
+      --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3;
+      --prov-bg: #3b2d12; --prov-border: #a37a2c; --prov-text: #fde68a; }
     @media (prefers-color-scheme: dark) {
       :host(:not([data-theme="light"])) {
         --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
@@ -46,7 +60,8 @@
         --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047;
         --bmap-narrow-bg: #1e3a5f; --bmap-narrow-border: #3b82f6; --bmap-narrow-text: #bfdbfe;
         --bmap-inv-bg: #43220d; --bmap-inv-border: #c2410c; --bmap-inv-text: #fed7aa;
-        --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3; }
+        --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3;
+        --prov-bg: #3b2d12; --prov-border: #a37a2c; --prov-text: #fde68a; }
     }
     :host([hidden]) { display: none !important; }
     .card { box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 20px));
@@ -59,6 +74,7 @@
       border-radius: 5px; font: inherit; font-size: 12px; line-height: 1.1; padding: 2px 6px; cursor: pointer; flex: 0 0 auto; }
     .bookmark-btn[aria-pressed="true"] { background: var(--bm-on-bg); border-color: var(--bm-on-border); color: var(--bm-on-text); }
     .name { font-size: 14px; font-weight: 650; margin: 3px 0 4px; overflow-wrap: anywhere; }
+    .group-desc { font-size: 11.5px; color: var(--syn); margin: 0 0 4px; font-weight: 500; overflow-wrap: anywhere; }
     .synonym-map { margin: 2px 0 4px; font-size: 12px; color: var(--syn); overflow-wrap: anywhere; }
     .synonym-map .synonym-old { color: var(--syn-old); }
     .synonym-map .synonym-arrow { color: var(--syn-arrow); font-weight: 700; }
@@ -73,8 +89,10 @@
       border-radius: 6px; color: var(--ref-text); font: 600 12px/1.4 system-ui,sans-serif; cursor: pointer; }
     .trait-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .trait { border: 1px solid var(--trait-border); border-radius: 5px; font-size: 11px; padding: 2px 5px;
-      background: var(--trait-bg); color: var(--trait-text); }
+      background: var(--trait-bg); color: var(--trait-text); white-space: normal; line-height: 1.3; }
     .trait.threatened { background: var(--threat-bg); border-color: var(--threat-border); color: var(--threat-text); }
+    .trait.provisional { background: var(--prov-bg); border-color: var(--prov-border); color: var(--prov-text); font-weight: 600; }
+    .provisional-note { color: var(--prov-text); background: var(--prov-bg); border: 1px solid var(--prov-border); border-radius: 6px; padding: 4px 7px; margin-top: 5px; font-size: 11px; line-height: 1.35; }
     .basinmap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 11px; color: var(--muted); }
     .basinmap-summary { font-variant-numeric: tabular-nums; }
     .bm-pill { display: inline-block; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--trait-border); font-size: 10.5px; font-weight: 600; text-decoration: none; }
@@ -87,6 +105,7 @@
     .reference.aka-reference {background:var(--aka-bg);border-color:var(--aka-border);color:var(--aka-text);}
     .reference.aka-reference.primary {background:#187647;border-color:#187647;color:#fff;}
     .reference.copy-link {background:transparent;border-style:dashed;color:var(--copy-text);border-color:var(--copy-border);}
+    .reference.literature-reference {background:var(--trait-bg);border-color:var(--trait-border);color:var(--muted);font-weight:550;font-size:11px;padding:3px 7px;}
     .card.split-card {max-height:min(360px,calc(100vh - 20px));}
     .split-links {gap:3px;margin-top:5px;padding-top:5px;}
     .split-candidate {display:grid;gap:2px;padding:3px 0;border-bottom:1px solid var(--split-line);}
@@ -110,17 +129,22 @@
 
   globalThis.updateFishTaxonomyPrimary = function(node,record,mentions){
     const primary=globalThis.fthReferencePresentation?.(record,"preferred",mentions).primary;
-    if(node.tagName!=="A"||!record?.col)return;
-    node.href=primary?.url||record.col;
+    const url=primary?.url||record?.col;
+    if(node.tagName!=="A"||!url)return;
+    node.href=url;
     node.target="_blank";node.rel="noopener noreferrer";
     node.classList.toggle("fth-pack-primary",Boolean(primary?.isPack));
     node.classList.toggle("fth-aka-primary",Boolean(primary?.isAKA));
-    node.setAttribute("aria-label","View "+record.name+" on "+(primary?.isPack?primary.label:"Catalogue of Life"));
+    node.classList.toggle("fth-basinmap-primary",primary?.sourceKey==="basinmap");
+    node.setAttribute("aria-label","View "+record.name+" on "+((primary?.isPack||primary?.sourceKey==="basinmap")?primary.label:"Catalogue of Life"));
   };
   globalThis.wireFishTaxonomyPrimary = function(node, record, onResolved, mentions) {
-    node.setAttribute("aria-label", (record.col ? "View " : "Resolve the CoL ID for ") +
-      record.name + (record.col ? " on Catalogue of Life" : ""));
-    if (node.tagName === "A" && record.col) {
+    const primary=globalThis.fthReferencePresentation?.(record,"preferred",mentions).primary;
+    const url=primary?.url||record?.col;
+    const destLabel=(primary?.isPack||primary?.sourceKey==="basinmap")?primary.label:"Catalogue of Life";
+    node.setAttribute("aria-label", (url ? "View " : "Resolve the CoL ID for ") +
+      record.name + (url ? " on " + destLabel : ""));
+    if (node.tagName === "A" && url) {
       globalThis.updateFishTaxonomyPrimary(node,record,mentions);
     } else {
       node.type = "button";
@@ -169,11 +193,12 @@
 
   function referenceLinks(record,mentions,split=false) {
     const group = element("div", "reference-pills");
+    const pres = globalThis.fthReferencePresentation?.(record,"preferred",mentions) || {primary: null, links: []};
     if (!record.col) {
-      group.append(globalThis.wireFishTaxonomyPrimary(element("button", "reference primary", "Resolve CoL ID"), record, () => group.replaceWith(referenceLinks(record,mentions,split))));
+      group.append(globalThis.wireFishTaxonomyPrimary(element("button", "reference" + (pres.primary ? "" : " primary"), "Resolve CoL ID"), record, () => group.replaceWith(referenceLinks(record,mentions,split))));
     }
     const allUrls = [];
-    for (const {label, url, sourceKey,primary,ref,isAKA} of (globalThis.fthReferencePresentation?.(record,"preferred",mentions).links || [])) {
+    for (const {label, url, sourceKey,primary,ref,isAKA} of pres.links) {
       if(split&&!["col","gbif","inat"].includes(sourceKey))continue;
       const anchor = element("a", "reference" + (primary ? " primary" : "")+(isAKA?" aka-reference":""), label + (ref?.shared_col?" · "+ref.name:"") + " ↗");
       anchor.setAttribute("data-source-key",sourceKey);
@@ -183,12 +208,26 @@
       anchor.setAttribute("aria-label", "View " + record.name + " on " +
         (sourceKey === "col" ? "Catalogue of Life" : label));
       if(ref)anchor.dataset.noI18n="";
+      else{const tip=tipFor(sourceKey);if(tip)anchor.title=tip;}
       group.append(anchor);
       if(ref&&ref.name!==ref.col_name&&!ref.shared_col){
         const note=element("span","written",ref.name+" ("+label+")");note.dataset.noI18n="";group.append(note);
       }
     }
     if(split)return group;
+    if(typeof globalThis.fthBuildLiteratureLinks==="function"){
+      for(const {label,url,sourceKey,synonym} of globalThis.fthBuildLiteratureLinks(record,mentions)){
+        const anchor=element("a","reference literature-reference",label+" ↗");
+        anchor.setAttribute("data-source-key",sourceKey);
+        anchor.dataset.noI18n="";
+        anchor.href=url;
+        anchor.target="_blank";
+        anchor.rel="noopener noreferrer";
+        anchor.setAttribute("aria-label","Search "+(synonym||record.accepted_name||record.name)+" on "+(sourceKey==="wikipedia"?"Wikipedia":"Biodiversity Heritage Library"));
+        const tip=tipFor(sourceKey);if(tip)anchor.title=tip;
+        group.append(anchor);
+      }
+    }
     // Copy the main link (as in the AKA Species Linker card).
     const main=(globalThis.fthReferencePresentation?.(record,"preferred",mentions).primary)||null;
     if(main?.url){
@@ -267,17 +306,25 @@
     bmApi?.installBasinMapExternalProvider?.(() => basinMapState);
     const refreshBasinMapState = () => {
       try {
+        if (!bmApi?.isBasinMapFeatureAvailable?.()) {
+          basinMapState = { enabled: false, doc: null, syncedAt: null, source: "disabled" };
+          return;
+        }
         if (!globalThis.chrome?.runtime?.sendMessage) return;
         const res = globalThis.chrome.runtime.sendMessage({ type: "fth-basinmap-state" });
         if (res?.then) {
           void res.then((ans) => {
             if (ans && typeof ans === "object" && !ans.error) {
+              if (ans.target) bmApi?.setActiveBasinMapTarget?.(ans.target);
               basinMapState = {
-                enabled: ans.enabled === true,
+                enabled: ans.enabled === true && ans.available !== false,
+                target: ans.target,
+                siteOrigin: ans.siteOrigin,
                 doc: ans.doc || null,
                 syncedAt: ans.syncedAt || null,
                 source: ans.source || "disabled",
               };
+              document.dispatchEvent(new CustomEvent("fth-basinmap-updated"));
             }
           }).catch(() => {});
         }
@@ -295,11 +342,13 @@
       if (v === "light" || v === "dark") host.dataset.theme = v;
       else delete host.dataset.theme;
     };
+    const applyTempUnit = v => { globalThis.fthTempUnit = v === "f" ? "f" : "c"; };
     try {
       const storage = globalThis.chrome?.storage;
       if (storage?.local) {
-        void storage.local.get(["uiTheme", "fthBookmarks"]).then(res => {
+        void storage.local.get(["uiTheme", "tempUnit", "fthBookmarks"]).then(res => {
           applyTheme(res?.uiTheme);
+          applyTempUnit(res?.tempUnit);
           if (res?.fthBookmarks && typeof res.fthBookmarks === "object" && !Array.isArray(res.fthBookmarks)) {
             bookmarksMap = {...res.fthBookmarks};
           }
@@ -307,11 +356,12 @@
         storage.onChanged?.addListener((changes, area) => {
           if (area !== "local") return;
           if (changes.uiTheme) applyTheme(changes.uiTheme.newValue);
+          if (changes.tempUnit) applyTempUnit(changes.tempUnit.newValue);
           if (changes.fthBookmarks) {
             const nv = changes.fthBookmarks.newValue;
             bookmarksMap = nv && typeof nv === "object" && !Array.isArray(nv) ? {...nv} : {};
           }
-          if (changes.fthBasinMapEnabled || changes.fthBasinMapCache) refreshBasinMapState();
+          if (changes.fthBasinMapEnabled || changes.fthBasinMapTarget || changes.fthBasinMapCache) refreshBasinMapState();
         });
       }
     } catch {}
@@ -356,7 +406,7 @@
         if (hit.code) fragment.append(element("div", "written", "Code " + hit.code + " matches more than one species. Choose one below."));
       } else {
         const head = element("div", "card-head");
-        head.append(element("div", "rank", first.provider_only ? "AKA record" : "Accepted " + first.rank));
+        head.append(element("div", "rank", first.provider_only ? "AKA record" : hit.form === "common-name" ? "Common name" : (first.provisional ? "Provisional " : "Accepted ") + first.rank));
         if (first.rank === "species" && globalThis.chrome?.storage?.local) {
           const bmKey = bookmarkKey(first);
           if (bmKey) {
@@ -403,22 +453,38 @@
         }
         fragment.append(head,
           element(first.rank === "species" || first.rank === "genus" ? "i" : "div", "name", first.name + (first.extinct ? " †" : "")));
+        if (!hit.uncertain && typeof globalThis.fthDescribeTaxonGroup === "function") {
+          const groupDesc = globalThis.fthDescribeTaxonGroup(first, { style: "sentence" });
+          if (groupDesc) {
+            const gd = element("div", "group-desc", groupDesc);
+            gd.dataset.noI18n = "";
+            fragment.append(gd);
+          }
+        }
         const writtenClean = hit.written.replace(/\s+/g, " ").trim();
         if (!first.provider_only && writtenClean && writtenClean !== first.name) {
           const map = element("div", "synonym-map");
           map.dataset.noI18n = "";
-          const tag = first.rank === "species" || first.rank === "genus" ? "i" : "span";
-          map.append(element(tag, "synonym-old", writtenClean), element("span", "synonym-arrow", " → "), element(tag, "synonym-current", first.name));
+          const curTag = first.rank === "species" || first.rank === "genus" ? "i" : "span";
+          const oldTag = hit.form === "common-name" ? "span" : curTag;
+          map.append(element(oldTag, "synonym-old", writtenClean), element("span", "synonym-arrow", " → "), element(curTag, "synonym-current", first.name));
           fragment.append(map);
         }
         if (first.provider_only) fragment.append(element("div", "written", "AKA record, not in this Catalogue of Life edition"));
         if (hit.form !== "accepted" || hit.written.replace(/\s+/g, " ") !== first.name) {
-          fragment.append(element("div", "written", (hit.alias_status === "historical_superseded" ? "Historical synonym: " : "Matched as ") + hit.written.replace(/\s+/g, " ")));
+          const cleanWritten = hit.written.replace(/\s+/g, " ");
+          if (hit.form === "common-name") {
+            const cnLine = element("div", "written", (globalThis.fthI18n?.t?.("Common name: {name}", { name: cleanWritten })) ?? ("Common name: " + cleanWritten));
+            cnLine.dataset.noI18n = "";
+            fragment.append(cnLine);
+          } else {
+            fragment.append(element("div", "written", (hit.alias_status === "historical_superseded" ? "Historical synonym: " : "Matched as ") + cleanWritten));
+          }
         }
         if (hit.context_genus) fragment.append(element("div", "written",
           (hit.form === "abbreviation" ? "Abbreviation" : "Genus context") + ": " + hit.context_genus +
           (hit.inferred_name ? " → " + hit.inferred_name : "")));
-        if(hit.match_method)fragment.append(element("div","written",({"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","parenthesized-subgenus":"Parenthesized subgenus","species-code":"Three-letter species code","abbreviated-subgenus":"Abbreviated subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate"})[hit.match_method]||hit.match_method));
+        if(hit.match_method)fragment.append(element("div","written",({"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","parenthesized-subgenus":"Parenthesized subgenus","species-code":"Three-letter species code","abbreviated-subgenus":"Abbreviated subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate","common-name":"Matched by common name"})[hit.match_method]||hit.match_method));
         if(hit.author_tentative)fragment.append(element("div","written","Author’s placement is tentative"));
         if(hit.alias_status==="reader_verified_combination")fragment.append(element("div","written","Reader-verified historical combination"));
         if(hit.spelling_variant)fragment.append(element("div","written","Spelling variant of "+hit.spelling_variant));
@@ -432,18 +498,40 @@
       }
       if (!hit.uncertain && first.rank === "species") {
         const traits = element("div", "trait-row");
+        if (first.provisional) {
+          const prov = element("span", "trait provisional", "Provisional");
+          prov.title = globalThis.fthI18n?.t?.("Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.") || "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.";
+          prov.setAttribute("aria-label", prov.title);
+          traits.append(prov);
+        }
         if (first.environment_text) traits.append(element("span", "trait", first.environment_text));
-        if (first.iucn_category) {
+        if (first.water_range && typeof globalThis.fthFormatWaterRange === "function") {
+          const wrText = globalThis.fthFormatWaterRange(first.water_range);
+          if (wrText) {
+            const wr = element("span", "trait", wrText);
+            wr.dataset.noI18n = "";
+            wr.title = (typeof globalThis.fthFormatWaterRangeTitle === "function" && globalThis.fthFormatWaterRangeTitle(first.water_range)) || globalThis.fthI18n?.t?.("Reported aquarium range (Wikipedia, CC BY-SA 4.0)") || "Reported aquarium range (Wikipedia, CC BY-SA 4.0)";
+            traits.append(wr);
+          }
+        }
+        const bmInfo = (!hit.uncertain && basinMapState.enabled && basinMapState.doc && bmApi && first.rank === "species" && bmApi.lookupBasinMapSpecies)
+          ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first)
+          : null;
+        const iucnCode = first.iucn_category || bmInfo?.iucn || "";
+        if (iucnCode) {
           const labels = {LC:"Least Concern",NT:"Near Threatened",VU:"Vulnerable",EN:"Endangered",CR:"Critically Endangered",DD:"Data Deficient",EX:"Extinct",EW:"Extinct in the Wild",NE:"Not Evaluated"};
-          const category = element("span", "trait" + (["VU","EN","CR"].includes(first.iucn_category) ? " threatened" : ""),
-            "IUCN " + first.iucn_category + " · " + (labels[first.iucn_category] || first.iucn_category));
-          category.title = "Red List " + (first.iucn_version || "") + (first.iucn_match === "synonym" ? " · matched via synonym" : "");
+          const category = element("span", "trait" + (["VU","EN","CR"].includes(iucnCode) ? " threatened" : ""),
+            "IUCN " + iucnCode + " · " + (labels[iucnCode] || iucnCode));
+          category.title = first.iucn_category
+            ? ("Red List " + (first.iucn_version || "") + (first.iucn_match === "synonym" ? " · matched via synonym" : ""))
+            : (globalThis.fthI18n?.t?.("IUCN Red List (via BasinMap)") || "IUCN Red List (via BasinMap)");
           traits.append(category);
         }
         if (traits.childElementCount) fragment.append(traits);
+        if (first.provisional) fragment.append(element("div", "provisional-note", "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled."));
       }
       if (!hit.uncertain && basinMapState.enabled && basinMapState.doc && bmApi) {
-        const bmInfo = first.rank === "species" && bmApi.lookupBasinMapSpecies ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first.col_id) : null;
+        const bmInfo = first.rank === "species" && bmApi.lookupBasinMapSpecies ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first) : null;
         const bmTaxon = !bmInfo && bmApi.lookupBasinMapTaxon ? bmApi.lookupBasinMapTaxon(basinMapState.doc, first) : null;
         if (bmInfo || bmTaxon) {
           const bmRow = element("div", "basinmap-row");
@@ -460,6 +548,7 @@
               inv.href = bmInfo.invasiveUrl;
               inv.target = "_blank";
               inv.rel = "noopener noreferrer";
+              inv.title = globalThis.fthI18n?.t?.("Tracked on BasinMap invasive watch (introduced outside its native range)") || "Tracked on BasinMap invasive watch (introduced outside its native range)";
               bmRow.append(inv);
             }
             if (bmInfo.sensitive) bmRow.append(element("span", "bm-pill bm-pill-sensitive", "Sensitive"));
