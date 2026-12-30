@@ -108,6 +108,7 @@ $("settings-temp-unit")?.addEventListener("change",()=>chrome.storage.local.set(
 $("settings-lookup").addEventListener("change",()=>chrome.storage.local.set({[LOOKUP_SETTING]:$("settings-lookup").checked}));
 const help=await fetchLocal("src/i18n/help-sections.json").then(r=>r.json());
 for(const s of help){
+ if(!isBasinMapFeatureAvailable()&&/basinmap/i.test(String(s.heading||"")))continue;
  const el=make("article");el.className="help-section";el.dataset.guideKey=s.heading;el.append(make("h3",s.heading),...s.paragraphs.map(t=>make("p",t)));$("help-content").append(el);
 }
 function filterHelp(){

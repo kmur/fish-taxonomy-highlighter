@@ -879,3 +879,33 @@ button.secondary:hover:not(:disabled) { background: var(--ui-hover-bg, #f1f6fc);
 .lookup-copy-menu { position: relative; display: inline-block; }
 .lookup-copy-menu > summary { font-size: 11px; padding: 3px 7px; border-radius: 6px; font-weight: 600; }
 .lookup-copy-menu .copy-items { left: 0; right: auto; min-width: 170px; }
+
+@media (max-width: 355px) {
+  body.panel > .brand { flex-wrap: wrap; padding: 5px 8px; gap: 4px 6px; }
+  body.panel > .brand > div { flex: 1 1 140px; min-width: 0; }
+  body.panel > .brand .panel-header-nav { margin-left: auto; }
+  body.panel > .brand .fth-language-picker select { max-width: 112px; }
+  .panel .summary-view-controls .segments button { flex: 1 1 auto; padding: 5px 3px; font-size: 10.5px; }
+  .filter-row { gap: 4px; }
+  .filter-row select { font-size: 11.5px; padding: 6px 22px 6px 6px; }
+}
+
+@media (max-height: 760px) {
+  body.panel > .brand { padding: 5px 8px; }
+  body.panel > .panel-toolbar { padding: 3px 10px; gap: 3px; }
+  body.panel .panel-auto-scan[data-compact="true"] { display: none; }
+  body.panel .panel-views button { padding: 4px; font-size: 11.5px; }
+  body.panel .panel-actions button { padding: 3px 7px; font-size: 11.5px; }
+  body.panel .summary-workspace > .summary-scroll { padding-top: 5px; }
+  body.panel .source-title { margin-bottom: 3px; -webkit-line-clamp: 1; }
+  body.panel .metrics-strip { margin: 2px 0 3px; font-size: 11.5px; }
+  body.panel .summary-view-controls { margin: 3px 0; gap: 3px; }
+  body.panel .summary-view-controls .segments button { padding: 4px 3px; font-size: 10.5px; }
+  body.panel .filter-row { margin: 2px 0; padding: 2px 0; }
+  body.panel .match-search, body.panel .filter-row select { padding: 5px 7px; font-size: 12px; }
+  body.panel .summary-filter-options { margin: 2px 0 3px; }
+  body.panel .summary-filter-options > .filter-card > summary { padding: 4px 7px; font-size: 11px; }
+  body.panel .match-results > .section:first-child { margin-top: 4px; }
+  body.panel .summary-export-dock { margin: 3px 0 2px; }
+  body.panel .summary-export-dock > summary { padding: 6px 10px; }
+}

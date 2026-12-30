@@ -722,6 +722,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     if(!append){clearResults();say(index?"Searching…":"Loading local taxonomy…");}
     more.disabled=true;
     try{
+      if(!index)await new Promise(r=>setTimeout(r,0));
       const lookup=await ensureIndex();if(token!==revision||!enabled)return;
       const bmMode=bmFilter&&!bmFilterWrap?.hidden?bmFilter.value:"all";
       const response=lookup.search(query,{filters:readFilters(),group:group?.id,mentions,offset:bmMode!=="all"?0:(append?results.length:0),limit:bmMode!=="all"?Math.max(LOOKUP_LIMIT*10,400):LOOKUP_LIMIT});
@@ -780,6 +781,7 @@ export function createQuickLookup(root,{context,storage=chrome.storage,packClien
     catch(e){await enable(!value);say(e.message,true);}
   });
   input.addEventListener("input",()=>schedule());
+  input.addEventListener("focus",()=>{if(enabled&&!index&&!indexPromise)void ensureIndex().catch(()=>{});},{once:true});
   filterToggle.addEventListener("click",()=>{filters.hidden=!filters.hidden;filterToggle.setAttribute("aria-expanded",String(!filters.hidden));});
   for(const control of [habitat,rank,threatened,bmFilter].filter(Boolean))control.addEventListener("change",()=>{syncFilterLabel();schedule(true);});
   more.addEventListener("click",()=>run(true));

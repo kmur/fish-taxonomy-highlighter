@@ -754,6 +754,8 @@
         const sen = ownerDoc.createElement("span");
         sen.className = "bm-pill bm-pill-sensitive";
         sen.textContent = t("Sensitive");
+        sen.title = t("Threatened or collector-sensitive species — BasinMap withholds exact collecting localities");
+        sen.setAttribute("aria-label", sen.title);
         bmRow.append(sen);
       }
       for (const m of spInfo.maps) {

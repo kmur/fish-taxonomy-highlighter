@@ -974,7 +974,8 @@ export function createSummary(root, callbacks) {
     }
     if(web&&["document","visible"].includes(scope)){
       const sorted=entries=>[...entries].sort((a,b)=>webSort==="alpha"?a.record.name.localeCompare(b.record.name):webSort==="frequency"?b.hits.length-a.hits.length||a.record.name.localeCompare(b.record.name):0);
-      const spHeading=displayed.species.length===1?"Species":((globalThis.fthI18n?.t?.("summary.species.heading"))||"Species");
+      const rawSpHeading=globalThis.fthI18n?.t?.("summary.species.heading");
+      const spHeading=displayed.species.length===1?"Species":(rawSpHeading&&rawSpHeading!=="summary.species.heading"?rawSpHeading:"Species");
       for(const [name,entries,noI18n] of [[spHeading,displayed.species,displayed.species.length!==1],["Higher-rank mentions",displayed.higher,false]]){
         const list=make("div","page-match-list");for(const entry of sorted(entries))list.append(card(entry));
         if(list.children.length){

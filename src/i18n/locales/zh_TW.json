@@ -1194,5 +1194,6 @@
   "Filter historical names…": "篩選歷史學名…",
   "No matching historical names.": "無符合的歷史學名。",
   "GBIF search": "GBIF 搜尋",
-  "summary.species.heading": "物種"
+  "summary.species.heading": "物種",
+  "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities": "受威脅或易受採集影響的物種 — BasinMap 隱藏精確採集地點"
 }
