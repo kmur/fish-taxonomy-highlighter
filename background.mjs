@@ -580,6 +580,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
     task = getMatcher().then(matcher => matcher.scanBlocks(message.blocks,message.options,message.context || {},Array.isArray(message.hints)?message.hints:[],Array.isArray(message.pdfHyphens)?message.pdfHyphens:[])).then(result=>decorateMatches(result,message.blocks));
+  } else if (message.type === "collect-genera") {
+    if (!Array.isArray(message.words) || !message.words.every(word => typeof word === "string")) {
+      sendResponse({genera: []});
+      return;
+    }
+    task = getMatcher().then(matcher => ({genera: matcher.collectGenera(message.words.slice(0, 4000))}));
   } else if (message.type === "open-col") {
     task = getMatcher().then(async matcher => {
       if (!Number.isInteger(message.id) || message.id < 0) throw new Error("Invalid taxon");

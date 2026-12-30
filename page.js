@@ -620,6 +620,24 @@
     // Page-level genus context for abbreviations ("N. rachovii" under a
     // Nothobranchius heading), carried across batches.
     const pageContext = {pageTitle: (document.querySelector("h1")?.textContent || document.title || "").trim().slice(0, 200), pageGenera: []};
+    if (matching.context && blocks.length > 80 && blocks.some(b => /[\p{Ll}]{3,}\s+(?:[\p{Lu}\p{L}'&.-]+\s+){0,3}[\p{Lu}][\p{L}\p{M}]{0,10}\./u.test(b.text))) {
+      const words = new Set();
+      outer: for (const block of blocks) {
+        for (const m of block.text.matchAll(/\b[\p{Lu}][\p{Ll}\p{M}-]{2,}\b/gu)) {
+          words.add(m[0]);
+          if (words.size >= 4000) break outer;
+        }
+      }
+      if (words.size) {
+        try {
+          const collectedGenera = await chrome.runtime.sendMessage({type: "collect-genera", words: [...words]});
+          if (token !== serial) return;
+          if (Array.isArray(collectedGenera?.genera) && collectedGenera.genera.length) {
+            pageContext.allPageGenera = collectedGenera.genera;
+          }
+        } catch {}
+      }
+    }
     for (let offset = 0; offset < blocks.length; offset += 80) {
       const batch = [...new Map(blocks.slice(offset,offset+80).map(block=>[block.cacheKey,block])).values()]
         .filter(block=>!cache.has(block.cacheKey)&&!results.has(block.cacheKey));

@@ -1,6 +1,6 @@
 import {scanWithPdfHyphens} from "./pdf-hyphens.mjs";
 import {REVIEWED_SPELLINGS,REVIEWED_COMBINATIONS} from "./spelling-variants.mjs";
-import {createContextScanner} from "./context-matcher.mjs";
+import {createContextScanner,INVERTED_ABBR_HINT,INVERTED_ABBR_LINE} from "./context-matcher.mjs";
 import {createCommonNameMatcher} from "./common-name-matcher.mjs";
 import {normalizeMatching} from "./matching-options.mjs";
 import {EXTRA_FILTERS, referenceMatches, environmentText, effectiveEnvironment} from "./reference-filters.mjs";
@@ -142,9 +142,23 @@ export function createMatcher(source, extras = {}) {
     const cm = matchOpts.commonNames ? getCommonMatcher() : null;
     // Genera named so far on the page, most recent last (see context-matcher).
     const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-40);
+    // Whole-page genera pre-collected for inverted abbreviated-genus index entries.
+    let allPageGenera=Array.isArray(context?.allPageGenera)?context.allPageGenera.filter(g=>typeof g==="string"):[];
+    let invertedBlockCount=0;
+    const hasInvHint=matchOpts.context&&blocks.length>1&&blocks.some(b=>typeof b==="string"&&INVERTED_ABBR_HINT.test(b));
+    if(hasInvHint){
+      if(!allPageGenera.length)allPageGenera=scanner.collectGeneraFromTexts(blocks);
+      for(const b of blocks){
+        if(typeof b!=="string"||!b)continue;
+        for(const ln of b.split("\n")){
+          if(INVERTED_ABBR_LINE.test(ln)&&++invertedBlockCount>=10)break;
+        }
+        if(invertedBlockCount>=10)break;
+      }
+    }
     const results = blocks.map((text,i) => {
       const base=hints[i] || (options?.sequence ? next : options?.catalogueSequence ? {catalogue:next?.catalogue||null} : context);
-      const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice()};
+      const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice(),...(allPageGenera.length?{allPageGenera}:{}),...(invertedBlockCount>=2?{invertedBlockCount}:{})};
       const result=Array.isArray(pdfHyphens[i])?scanWithPdfHyphens(scanner,text,options,incoming,pdfHyphens[i]):scanner.scan(text,options,incoming);
       next = result.context;
       const blockHits = cm ? [...result.hits, ...cm.scan(text, result.hits)].sort((a, b) => a.start - b.start) : result.hits;
@@ -187,7 +201,7 @@ export function createMatcher(source, extras = {}) {
     return groups.sort((a, b) => a.name.localeCompare(b.name) || a.parent.localeCompare(b.parent) || a.id - b.id);
   }
 
-  return {scan, scanBlocks, groupOptions, getRecord: id => describe(index, id, extras),
+  return {scan, scanBlocks, groupOptions, collectGenera: words => scanner.filterGenera(words), getRecord: id => describe(index, id, extras),
     setResolvedColId(id, colId) {
       if (canonical[id] && typeof colId === "string" && /^[A-Z0-9]+$/.test(colId)) canonical[id].col_id ||= colId;
       return describe(index, id, extras);
