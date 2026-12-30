@@ -234,12 +234,24 @@ function parseIndexTokenSpan(rawLine, numStart) {
       isGenusHeading = true;
     }
   } else if (cleanWords.length >= 2) {
-    const first = cleanWords[0][0], second = cleanWords[1][0];
-    if (/^\p{Lu}[\p{Ll}\p{M}-]{2,}$/u.test(first) && /^\p{Ll}[\p{L}\p{M}-]{2,}$/u.test(second)) {
+    const first = cleanWords[0][0], second = cleanWords[1][0], last = cleanWords.at(-1)[0];
+    const hasGarbagePrefix = cleanWords.slice(0, -1).some(w => w[0].length >= 14 || /[a-z][A-Z]/.test(w[0]));
+    if (/^\p{Lu}[\p{Ll}\p{M}-]{2,}$/u.test(first) && /^\p{Ll}[\p{L}\p{M}-]{2,}$/u.test(second) && !hasGarbagePrefix) {
       // Binomial in index ("Haplochilus playfairii")
       epStart = chunkStart + cleanWords[0].index;
       epEnd = chunkStart + cleanWords[1].index + second.length;
       epText = taxonChunk.slice(cleanWords[0].index, cleanWords[1].index + second.length);
+    } else if (hasGarbagePrefix && /^\p{Ll}[\p{L}\p{M}-]{3,}$/u.test(last)) {
+      // Clean epithet after long/garbled OCR prefix ("TeWOWDK... . melanospilus")
+      const lw = cleanWords.at(-1);
+      epStart = chunkStart + lw.index;
+      epEnd = epStart + lw[0].length;
+      epText = lw[0];
+    } else if (sepAt < 0 && first.length >= 4 && /^\p{Lu}/u.test(second)) {
+      // Uncomma'd OCR line where second word begins author/noise ("1DOruss Or GV forte ane")
+      epStart = chunkStart + cleanWords[0].index;
+      epEnd = epStart + first.length;
+      epText = first;
     } else {
       // Space-split OCR epithet like "play tari" -> span whole taxonChunk
       const joinedAlpha = cleanAlpha(taxonChunk);
@@ -284,7 +296,7 @@ export function extractIndexCandidates(extracted, pageNumber) {
       if (trimmed.length < 6 || trimmed.length > 130) continue;
       if (NON_INDEX_PREFIX.test(trimmed) || HIGHER_RANK_RE.test(trimmed)) continue;
 
-      const tailNum = rawLine.match(/^(.*?(?:[^\d\n]|\s))(\d{1,4})\s*$/);
+      const tailNum = rawLine.match(/^(.*?(?:[^\d\n]|\s))(\d{1,4})\s*[—–\-.,:;]*$/);
       if (!tailNum) continue;
       const prefix = tailNum[1];
       const numStr = tailNum[2];
@@ -294,7 +306,7 @@ export function extractIndexCandidates(extracted, pageNumber) {
 
       const hasLeader = /[.·•…]{2,}|(?:\.\s*){3,}/.test(prefix);
       const hasNumberedPrefix = /^\s*(?:\d{1,3}|[A-Za-z0-9+]{1,3})[.,:;)-]\s+/.test(trimmed);
-      const hasClearSep = /[.·•…,;:]\s*$|(?:\s{2,}|\.{2,}|·{2,})\s*$|[,;].+\s+$/.test(prefix);
+      const hasClearSep = /[.·•…,;:]\s*$|(?:\s{2,}|\.{2,}|·{2,})\s*$|[,;].+\s+$|\s+$/.test(prefix);
       if (!hasLeader && !hasNumberedPrefix && !(explicitIndex && hasClearSep)) continue;
 
       const lowerWordCount = (prefix.match(/\b[\p{Ll}]{3,}\b/gu) || []).length;
@@ -402,7 +414,7 @@ export function extractBodyHeadings(extracted, pageNumber, pageMatches, records)
 
   // Match species headings in historical catalogues: "11. HAPLOCHILUS PLAYFAIRII."
   // or numbered bold headings with mixed OCR case ("19. HAPLOCHILUS PETERSITI.").
-  const headingRe = /^\s*(?:(\d{1,3})\s*[.,:;)-]\s*)?([A-Z][A-Za-z-]{3,})\s+([A-Z][A-Za-z-]{2,})(?:\s*[,.;:]|\s*$)/;
+  const headingRe = /^\s*(?:(\d{1,3})\s*[.,:;)-]\s*|[.,:;•·\-–—]\s+)?([A-Z][A-Za-z-]{3,})\s+([A-Z][A-Za-z-]{2,})(?:\s*[,.;:]|\s*$)/;
   for (const rawLine of lines) {
     const lineStart = pos;
     const lineEnd = lineStart + rawLine.length;

@@ -260,6 +260,53 @@ test("crossReferenceIndexAndBody rescues garbled index lines (single, sibling-di
   assert.equal((negXref.bodyHitsByPage.get(311) || []).length, 0);
 });
 
+test("p. 11 OCR edge cases: 3. iberus (oF 1DOruss ... 21), 29—, clean melanospilus span, and leading-dot body heading", async () => {
+  const idxText = [
+    "SYSTEMATIC INDEX.",
+    "1. Cyprinodon (con.), Page",
+    "2, dispar, Kipp. ve... ssh so 20",
+    "oF 1DOruss Or GV forte ane 21",
+    "3. Fundulus, Lacep. ........ 23",
+    ". gularis, Blgr............. 29—",
+    "TeWOWDKFFowoeomomonrnaoaanr. melanospilus, Pfeff. ee ee oe 34",
+  ].join("\n");
+  const idxInfo = extractIndexCandidates({ text: idxText, blocks: [{ text: idxText, offset: 0 }] }, 11);
+  assert.equal(idxInfo.isIndexPage, true);
+  assert.ok(idxInfo.candidates.some(c => c.printedPage === 21), "extracts 21 from oF 1DOruss ... 21");
+  assert.ok(idxInfo.candidates.some(c => c.printedPage === 29), "extracts 29 from trailing em-dash 29—");
+  const mel = idxInfo.candidates.find(c => c.printedPage === 34);
+  assert.equal(mel?.epText, "melanospilus", "trims garbled OCR prefix before melanospilus");
+
+  const dotHeading = extractBodyHeadings({ text: ". FUNDULUS BATESIL.\nCameroon." }, 44, [], {});
+  assert.equal(dotHeading.length, 1);
+  assert.equal(dotHeading[0].epithetText, "BATESIL");
+
+  const p37Text = "3. CYPRINODON IBERUS.\nCyprinodon iberus, Cuv. & Val.";
+  const idxScan = matcher.scanBlocks([idxText], { includeHistorical: true, includeReview: true, pdfMode: "historical" }, {});
+  const s37 = matcher.scanBlocks([p37Text], { includeHistorical: true, includeReview: true, pdfMode: "historical" }, {});
+  const map = buildPageNumberMap(Array(17).fill("").concat(["2", "3", "4", "5", "6"]), [], 100);
+  const xref = await crossReferenceIndexAndBody({
+    indexPages: [{
+      page: 11,
+      blocks: [{ text: idxText, offset: 0 }],
+      candidates: idxInfo.candidates.map(c => ({ ...c, epRects: [{ x: 10, y: 10, width: 40, height: 10 }] })),
+      matches: idxScan.results[0].map(h => ({ hit: h, rects: [] })),
+    }],
+    bodyPages: [{
+      page: 37,
+      headings: extractBodyHeadings({ text: p37Text }, 37, s37.results[0], s37.records).map(h => ({ ...h, rects: [{ x: 10, y: 10, width: 50, height: 10 }] })),
+      speciesHits: [],
+    }],
+    pageMap: map,
+    records: { ...idxScan.records, ...s37.records },
+  });
+  const rescued = xref.indexHitsByPage.get(11) || [];
+  const iberus = rescued.find(h => h.crossref_page === 37);
+  assert.ok(iberus, "rescues oF 1DOruss ... 21 via p. 37 heading");
+  assert.equal(({ ...idxScan.records, ...s37.records, ...xref.extraRecords })[iberus.ids[0]]?.name, "Apricaphanius iberus");
+  assert.match(iberus.review_reason, /Cross-referenced from p\. 21 \(PDF p\. 37\)/);
+});
+
 test("buildResearchPdf emits internal GoTo annotations for indexLinks within export range and skips out-of-range targets", async () => {
   const doc = await P.PDFDocument.create();
   doc.addPage([400, 600]);
