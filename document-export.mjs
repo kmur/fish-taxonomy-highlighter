@@ -10,7 +10,7 @@ export function documentExportFilename(title,extension="csv",{page,kind="taxonom
   return exportBasename(title)+"-"+kind+(page?"-page-"+page:"")+"."+extension;
 }
 export function matchExplanation(hit,record){
-  const methods={"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","index-crossref":"Cross-referenced with index/body page","parenthesized-subgenus":"Parenthesized subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate",
+  const methods={"ocr-punctuation":"Normalized OCR punctuation","manual-ocr":"User-confirmed document correction","index-crossref":"Cross-referenced with index/body page","inverted-index":"Alphabetical index entry","parenthesized-subgenus":"Parenthesized subgenus","genus-list":"Species epithet in genus list","repeated-epithet":"Repeated established species epithet","ocr-candidate":"OCR correction candidate","historical-candidate":"Historical combination candidate",
     "common-name":"Common name",abbreviation:"Contextual abbreviation",context:"Genus context",accepted:"Accepted name",alternative:"Historical synonym / alternative name","former-genus":"Historical genus split"};
   const label=methods[hit.match_method]||methods[hit.form]||hit.form||"Name match";
   return [label,hit.inferred_name&&hit.inferred_name!==hit.written?"Inferred: "+hit.inferred_name:"",

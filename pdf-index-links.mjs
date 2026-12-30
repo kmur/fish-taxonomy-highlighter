@@ -185,12 +185,65 @@ export function buildPageNumberMap(pageLabels, pageMarginLines, totalPages) {
 
 const NON_INDEX_PREFIX = /^\s*(?:fig(?:ure)?s?|pl(?:ate)?s?|tab(?:le)?s?|subord|ord(?:er)?|fam(?:ily)?|subfam|tribe|class|section|vol(?:ume)?|part|key\s+to)\b/i;
 const UNIT_BEFORE_NUM = /\b(?:mm|cm|dm|km|ft|in|kg|mg|ml|vol|no|nos|pl|pls|fig|figs|tab|pp|p)\s*\.?\s*$/i;
-const INDEX_TITLE_RE = /\b(?:systematic\s+index|table\s+of\s+contents|contents|index|synopsis)\b/i;
+const INDEX_TITLE_RE = /\b(?:systematic\s+index|table\s+of\s+contents|contents|index|synopsis)\b|\bI\s+N\s+D\s+E\s+X\b/i;
 const HIGHER_RANK_RE = /^\s*(?:subord|ord(?:er)?|fam(?:ily)?|subfam|tribe|class|section|division)\b/i;
+
+function extractTrailingPageRefs(rawLine, lineStart) {
+  const m = rawLine.match(/^((?:.*?[^\d.\n])??)(\d{1,4}(?:\s*,\s*\d{1,4})*)\s*(?:\.(?:\d{1,2}[)”"']?|[)”"']+)?|[,;:—–\-”"']*)\s*$/);
+  if (!m) return null;
+  const prefix = m[1], listStr = m[2];
+  if (/\d\.\s*$/.test(prefix) || UNIT_BEFORE_NUM.test(prefix)) return null;
+  const listOffset = prefix.length;
+  const pageRefs = [];
+  for (const dm of listStr.matchAll(/\d{1,4}/g)) {
+    const printedPage = Number(dm[0]);
+    if (!Number.isInteger(printedPage) || printedPage < 1) continue;
+    const numStart = lineStart + listOffset + dm.index;
+    pageRefs.push({ printedPage, numStart, numEnd: numStart + dm[0].length });
+  }
+  return pageRefs.length ? { prefix, pageRefs } : null;
+}
 
 function parseIndexTokenSpan(rawLine, numStart) {
   const beforeNum = rawLine.slice(0, numStart).replace(/[\s.·•…_–—-]+$/u, "");
   if (!beforeNum.trim()) return null;
+
+  // Inverted alphabetical entry: "abbreviata (Polycentropsis)" -> underline full phrase, resolve against Genus
+  const invMatch = beforeNum.match(/^\s*(?:["“”„‟'‘’.,;•·▪\-–—=»›\\/|]\s*)?([\p{Ll}][\p{L}\p{M}-]{2,})\s*\(\s*([\p{Lu}][\p{L}\p{M}-]{2,})\s*\)\s*[,;:.]*$/u);
+  if (invMatch) {
+    const epRaw = invMatch[1], genusRaw = invMatch[2];
+    const epOffset = beforeNum.indexOf(epRaw);
+    const closeParen = beforeNum.indexOf(")", epOffset + epRaw.length);
+    return {
+      itemNumber: 0,
+      epStart: epOffset,
+      epEnd: closeParen >= 0 ? closeParen + 1 : epOffset + epRaw.length,
+      epText: epRaw,
+      explicitGenus: genusRaw,
+      isGenusHeading: false,
+      isInvertedEntry: true,
+      isDittoGenusLine: false,
+    };
+  }
+
+  // Ditto-epithet alphabetical entry: "„ (Pelmatochromis)" -> underline "(Pelmatochromis)"
+  const dittoEpMatch = beforeNum.match(/^\s*(?:["“”„‟'‘’»›.,;:*\-–—=•·]{1,3}\s*|(?:[A-Za-z0-9]{1,3}[.,:;'"”]?)\s+)?\(\s*([\p{Lu}][\p{L}\p{M}-]{2,})\s*\)\s*[,;:.]*$/u);
+  if (dittoEpMatch) {
+    const openParen = beforeNum.indexOf("("), pre = beforeNum.slice(0, openParen).trim();
+    if (!/[\p{L}\p{M}]{4,}/u.test(pre)) {
+      const closeParen = beforeNum.indexOf(")", openParen);
+      return {
+        itemNumber: 0,
+        epStart: openParen,
+        epEnd: closeParen >= 0 ? closeParen + 1 : openParen + dittoEpMatch[1].length + 2,
+        epText: "",
+        explicitGenus: dittoEpMatch[1],
+        isGenusHeading: false,
+        isInvertedEntry: false,
+        isDittoGenusLine: true,
+      };
+    }
+  }
 
   const numPrefix = beforeNum.match(/^\s*(\d{1,3})\s*[.,:;)-](?!\+)/);
   const itemNumber = numPrefix ? Number(numPrefix[1]) : 0;
@@ -198,7 +251,7 @@ function parseIndexTokenSpan(rawLine, numStart) {
   // Strip catalog numbering or OCR prefix noise ("1+. ", "Tt; ", "175 ", "O2. ", "30).; ", "toto. ").
   const prefixMatch = beforeNum.match(
     /^\s*(?:(?:\d{1,3}(?:\+|(?![\p{L}]))|[A-Za-z]\d{1,2}|\d{1,2}[A-Za-z+]|[IlL]{1,2}|[A-Za-z]{1,2}|[a-z]{3,4})[.,:;)+-]{0,3}\s+|\d{1,3}\s+(?=[\p{L}]))[‘'“"–—-]*/u
-  ) || beforeNum.match(/^\s*[.,;•·▪\-–—=»›\\/|]+\s*/);
+  ) || beforeNum.match(/^\s*(?:["“”„‟.,;•·▪\-–—=»›\\/|]|te|sf)\s+/u) || beforeNum.match(/^\s*[.,;•·▪\-–—=»›\\/|]+\s*/);
   const afterPrefixStart = prefixMatch ? prefixMatch[0].length : 0;
   let body = beforeNum.slice(afterPrefixStart);
 
@@ -217,6 +270,7 @@ function parseIndexTokenSpan(rawLine, numStart) {
   let epEnd = chunkStart + taxonChunk.length;
   let epText = taxonChunk;
   let isGenusHeading = false;
+  let explicitGenus = "";
 
   if (/\(\s*con(?:t|tinued)?\.?\s*\)/i.test(beforeNum)) {
     isGenusHeading = true;
@@ -230,17 +284,18 @@ function parseIndexTokenSpan(rawLine, numStart) {
     epEnd = epStart + cleanWords[0][0].length;
     epText = cleanWords[0][0];
     if (/^\p{Lu}[\p{Ll}\p{M}-]{3,}$/u.test(epText)) {
-      // Single capitalized word in an index row (e.g. "1. Tilapia, A. Smith" or OCR-garbled "toto. Stappersia, Blgr.")
+      // Single capitalized word in an index row (e.g. "1. Tilapia, A. Smith" or "Anguilla, 3.")
       isGenusHeading = true;
     }
   } else if (cleanWords.length >= 2) {
     const first = cleanWords[0][0], second = cleanWords[1][0], last = cleanWords.at(-1)[0];
     const hasGarbagePrefix = cleanWords.slice(0, -1).some(w => w[0].length >= 14 || /[a-z][A-Z]/.test(w[0]));
     if (/^\p{Lu}[\p{Ll}\p{M}-]{2,}$/u.test(first) && /^\p{Ll}[\p{L}\p{M}-]{2,}$/u.test(second) && !hasGarbagePrefix) {
-      // Binomial in index ("Haplochilus playfairii")
+      // Binomial in index ("Haplochilus playfairii" or "Anguilla bengalensis, 7.")
       epStart = chunkStart + cleanWords[0].index;
       epEnd = chunkStart + cleanWords[1].index + second.length;
       epText = taxonChunk.slice(cleanWords[0].index, cleanWords[1].index + second.length);
+      explicitGenus = first;
     } else if (hasGarbagePrefix && /^\p{Ll}[\p{L}\p{M}-]{3,}$/u.test(last)) {
       // Clean epithet after long/garbled OCR prefix ("TeWOWDK... . melanospilus")
       const lw = cleanWords.at(-1);
@@ -269,7 +324,7 @@ function parseIndexTokenSpan(rawLine, numStart) {
     }
   }
 
-  return { itemNumber, epStart, epEnd, epText, isGenusHeading };
+  return { itemNumber, epStart, epEnd, epText, explicitGenus, isGenusHeading, isInvertedEntry: false, isDittoGenusLine: false };
 }
 
 export function extractIndexCandidates(extracted, pageNumber) {
@@ -293,80 +348,119 @@ export function extractIndexCandidates(extracted, pageNumber) {
       pos = lineEnd + 1;
 
       const trimmed = rawLine.trim();
+      if (!trimmed) continue;
+
+      // Wrapped numeric-only continuation lines right under an index entry ("169, 173, 190, 197, 206.")
+      if (/^\d{1,4}(?:\s*,\s*\d{1,4})+\s*[.,;]*$/.test(trimmed)) {
+        const prev = rawCandidates.at(-1);
+        if (prev && prev.blockIndex === blockIndex) {
+          const contRefs = extractTrailingPageRefs(rawLine, lineStart);
+          if (contRefs) {
+            rawCandidates.push({
+              page: pageNumber,
+              printedPage: contRefs.pageRefs[0].printedPage,
+              numStart: contRefs.pageRefs[0].numStart,
+              numEnd: contRefs.pageRefs[0].numEnd,
+              pageRefs: contRefs.pageRefs,
+              lineStart,
+              lineEnd,
+              lineText: rawLine,
+              blockIndex,
+              hasLeader: false,
+              isAlphaEntry: false,
+              isInvertedEntry: false,
+              isDittoGenusLine: false,
+              isLinkOnly: true,
+              itemNumber: 0,
+              epStart: lineStart,
+              epEnd: lineStart,
+              epText: "",
+              explicitGenus: "",
+              isGenusHeading: false,
+            });
+          }
+        }
+        continue;
+      }
+
       if (trimmed.length < 6 || trimmed.length > 130) continue;
       if (NON_INDEX_PREFIX.test(trimmed) || HIGHER_RANK_RE.test(trimmed)) continue;
 
-      const tailNum = rawLine.match(/^(.*?(?:[^\d\n]|\s))(\d{1,4})\s*[—–\-.,:;]*$/);
-      if (!tailNum) continue;
-      const prefix = tailNum[1];
-      const numStr = tailNum[2];
-      const printedPage = Number(numStr);
-      if (!Number.isInteger(printedPage) || printedPage < 1) continue;
-      if (UNIT_BEFORE_NUM.test(prefix)) continue;
+      const refsInfo = extractTrailingPageRefs(rawLine, lineStart);
+      if (!refsInfo) continue;
+      const { prefix, pageRefs } = refsInfo;
+      const firstRef = pageRefs[0];
 
       const hasLeader = /[.·•…]{2,}|(?:\.\s*){3,}/.test(prefix);
       const hasNumberedPrefix = /^\s*(?:\d{1,3}|[A-Za-z0-9+]{1,3})[.,:;)-]\s+/.test(trimmed);
+      const isAlphaEntry = /^\s*(?:(?:["“”„‟'‘’»›.,;:*\-–—=•·]{1,3}\s*|(?:[A-Za-z0-9]{1,3}[.,:;'"”]?)\s+)?(?:\([\p{Lu}][\p{L}\p{M}-]{2,}\)|[\p{L}\p{M}][\p{L}\p{M}-]{2,}(?:\s+\([\p{Lu}][\p{L}\p{M}-]{2,}\)|\s+[\p{Ll}][\p{L}\p{M}-]{2,})?))\s*,\s*$/u.test(prefix);
       const hasClearSep = /[.·•…,;:]\s*$|(?:\s{2,}|\.{2,}|·{2,})\s*$|[,;].+\s+$|\s+$/.test(prefix);
-      if (!hasLeader && !hasNumberedPrefix && !(explicitIndex && hasClearSep)) continue;
+      if (!hasLeader && !hasNumberedPrefix && !isAlphaEntry && !(explicitIndex && hasClearSep)) continue;
 
       const lowerWordCount = (prefix.match(/\b[\p{Ll}]{3,}\b/gu) || []).length;
       if (!hasLeader && lowerWordCount >= 8) continue;
 
-      const numStart = lineStart + prefix.length;
-      const numEnd = numStart + numStr.length;
       const parsed = parseIndexTokenSpan(rawLine, prefix.length);
       if (!parsed) continue;
 
       rawCandidates.push({
         page: pageNumber,
-        printedPage,
-        numStart,
-        numEnd,
+        printedPage: firstRef.printedPage,
+        numStart: firstRef.numStart,
+        numEnd: firstRef.numEnd,
+        pageRefs,
         lineStart,
         lineEnd,
         lineText: rawLine,
         blockIndex,
         hasLeader,
+        isAlphaEntry,
+        isInvertedEntry: parsed.isInvertedEntry,
+        isDittoGenusLine: parsed.isDittoGenusLine,
+        isLinkOnly: false,
         itemNumber: parsed.itemNumber,
         epStart: lineStart + parsed.epStart,
         epEnd: lineStart + parsed.epEnd,
         epText: parsed.epText,
+        explicitGenus: parsed.explicitGenus || "",
         isGenusHeading: parsed.isGenusHeading,
       });
     }
   }
 
-  if (rawCandidates.length < (explicitIndex ? 3 : 5)) {
+  const entryCandidates = rawCandidates.filter(c => !c.isLinkOnly);
+  if (entryCandidates.length < (explicitIndex ? 3 : 5)) {
     return { isIndexPage: false, explicitIndex, candidates: [] };
   }
 
-  const leaderCount = rawCandidates.filter(c => c.hasLeader).length;
-  let monotonicPairs = 0;
-  for (let i = 1; i < rawCandidates.length; i++) {
-    if (rawCandidates[i].blockIndex === rawCandidates[i - 1].blockIndex &&
-        rawCandidates[i].printedPage >= rawCandidates[i - 1].printedPage) {
-      monotonicPairs++;
+  const leaderCount = entryCandidates.filter(c => c.hasLeader).length;
+  const alphaCount = entryCandidates.filter(c => c.isAlphaEntry).length;
+  const invertedCount = entryCandidates.filter(c => c.isInvertedEntry).length;
+  let monotonicPairs = 0, blockTransitions = 0;
+  for (let i = 1; i < entryCandidates.length; i++) {
+    if (entryCandidates[i].blockIndex === entryCandidates[i - 1].blockIndex) {
+      blockTransitions++;
+      if (entryCandidates[i].printedPage >= entryCandidates[i - 1].printedPage) monotonicPairs++;
     }
   }
-  const blockTransitions = Math.max(
-    1,
-    rawCandidates.slice(1).filter((c, i) => c.blockIndex === rawCandidates[i].blockIndex).length
-  );
-  const distinctPages = new Set(rawCandidates.map(c => c.printedPage)).size;
+  const distinctPages = new Set(entryCandidates.map(c => c.printedPage)).size;
+  const isBackIndex = invertedCount >= 3 || (alphaCount >= 10 && leaderCount / entryCandidates.length < 0.2);
   const isIndexPage =
     explicitIndex ||
-    leaderCount / rawCandidates.length >= 0.5 ||
-    (monotonicPairs / blockTransitions >= 0.6 && distinctPages >= 3);
+    leaderCount / entryCandidates.length >= 0.5 ||
+    (monotonicPairs / Math.max(1, blockTransitions) >= 0.6 && distinctPages >= 3) ||
+    (alphaCount >= 10 && distinctPages >= 4 && (invertedCount >= 3 || alphaCount / entryCandidates.length >= 0.7));
 
   if (!isIndexPage) {
     return { isIndexPage: false, explicitIndex, candidates: [] };
   }
 
-  // Drop obvious truncated OCR numbers inside an ascending block (e.g. "24" between "323" and "325").
-  const filtered = rawCandidates.filter((cur, i) => {
+  // Drop obvious truncated OCR numbers inside an ascending systematic index block
+  // (e.g. "24" between "323" and "325"). Alphabetical back indexes naturally jump across pages.
+  const filtered = isBackIndex ? rawCandidates : rawCandidates.filter((cur, i) => {
     const prev = rawCandidates[i - 1];
     const next = rawCandidates[i + 1];
-    if (prev && next && prev.blockIndex === cur.blockIndex && next.blockIndex === cur.blockIndex) {
+    if (!cur.isLinkOnly && prev && next && prev.blockIndex === cur.blockIndex && next.blockIndex === cur.blockIndex) {
       if (prev.printedPage >= 100 && next.printedPage >= 100 &&
           Math.abs(next.printedPage - prev.printedPage) <= 30 &&
           cur.printedPage < prev.printedPage - 30 &&
@@ -377,7 +471,7 @@ export function extractIndexCandidates(extracted, pageNumber) {
     return true;
   });
 
-  return { isIndexPage: true, explicitIndex, candidates: filtered };
+  return { isIndexPage: true, explicitIndex, isBackIndex, candidates: filtered };
 }
 
 export function resolveIndexLinks(candidates, pageMap, pageNumber, totalPages) {
@@ -385,20 +479,25 @@ export function resolveIndexLinks(candidates, pageMap, pageNumber, totalPages) {
   const total = Math.max(0, Number(totalPages) || 0);
   const links = [];
   for (const cand of candidates) {
-    if (total && cand.printedPage > total) continue;
-    const targetPage = pageMap.resolve(cand.printedPage);
-    if (!Number.isInteger(targetPage) || targetPage < 1 || (total && targetPage > total)) continue;
-    if (targetPage === pageNumber) continue;
-    links.push({
-      page: pageNumber,
-      printedPage: cand.printedPage,
-      targetPage,
-      numStart: cand.numStart,
-      numEnd: cand.numEnd,
-      lineStart: cand.lineStart,
-      lineEnd: cand.lineEnd,
-      rects: cand.rects || [],
-    });
+    const refs = Array.isArray(cand.pageRefs) && cand.pageRefs.length
+      ? cand.pageRefs
+      : [{ printedPage: cand.printedPage, numStart: cand.numStart, numEnd: cand.numEnd, rects: cand.rects }];
+    for (const ref of refs) {
+      if (total && ref.printedPage > total) continue;
+      const targetPage = pageMap.resolve(ref.printedPage);
+      if (!Number.isInteger(targetPage) || targetPage < 1 || (total && targetPage > total)) continue;
+      if (targetPage === pageNumber) continue;
+      links.push({
+        page: pageNumber,
+        printedPage: ref.printedPage,
+        targetPage,
+        numStart: ref.numStart,
+        numEnd: ref.numEnd,
+        lineStart: cand.lineStart,
+        lineEnd: cand.lineEnd,
+        rects: ref.rects || (cand.pageRefs ? [] : cand.rects) || [],
+      });
+    }
   }
   return links;
 }
@@ -487,38 +586,60 @@ function buildGenusStateForIndexCandidates(indexPage, records) {
 
   let currentBlock = -1;
   let activeGenus = "";
+  let activeEpithet = "";
   let prevOffset = 0;
 
   for (const cand of candidates) {
     if (cand.blockIndex !== currentBlock) {
       currentBlock = cand.blockIndex;
       activeGenus = "";
+      activeEpithet = "";
       prevOffset = 0;
+    }
+    if (cand.isLinkOnly) {
+      prevOffset = cand.lineEnd;
+      continue;
     }
     const resets = resetByBlock.get(currentBlock) || [];
     if (resets.some(rp => rp >= prevOffset && rp <= cand.lineStart)) {
       activeGenus = "";
+      activeEpithet = "";
     }
     const lineHits = matches.filter(h => h.start >= cand.lineStart && h.end <= cand.lineEnd);
     const genusHit = lineHits.find(h => h.ids?.some(id => records?.[id]?.rank === "genus"));
     const speciesHit = lineHits.find(h => h.ids?.some(id => records?.[id]?.rank === "species"));
 
-    if (speciesHit?.context_genus) activeGenus = speciesHit.context_genus;
-    else if (speciesHit?.inferred_name && speciesHit.inferred_name.includes(" ")) {
-      activeGenus = speciesHit.inferred_name.split(" ")[0];
-    } else if (genusHit) {
-      const nameHit = genusHit.inferred_name || genusHit.written;
-      if (nameHit && /^[A-Za-z-]+$/.test(nameHit.trim())) activeGenus = folded(nameHit.trim());
-      else if (records?.[genusHit.ids[0]]?.name) activeGenus = records[genusHit.ids[0]].name;
+    if (cand.isInvertedEntry) {
+      activeEpithet = cand.epText || "";
+      activeGenus = "";
+    } else if (!cand.isDittoGenusLine) {
+      activeEpithet = "";
     }
+
+    let lineActiveGenus = cand.explicitGenus || activeGenus;
+    if (speciesHit?.context_genus) activeGenus = lineActiveGenus = speciesHit.context_genus;
+    else if (speciesHit?.inferred_name && speciesHit.inferred_name.includes(" ")) {
+      activeGenus = lineActiveGenus = speciesHit.inferred_name.split(" ")[0];
+    } else if (genusHit && !cand.isInvertedEntry && !cand.isDittoGenusLine) {
+      const nameHit = genusHit.inferred_name || genusHit.written;
+      if (nameHit && /^[A-Za-z-]+$/.test(nameHit.trim())) activeGenus = lineActiveGenus = folded(nameHit.trim());
+      else if (records?.[genusHit.ids[0]]?.name) activeGenus = lineActiveGenus = records[genusHit.ids[0]].name;
+    }
+    if (cand.isInvertedEntry || cand.isDittoGenusLine) activeGenus = "";
 
     const lineSpeciesIds = lineHits
       .filter(h => h.ids?.some(id => records?.[id]?.rank === "species"))
       .flatMap(h => h.ids.filter(id => records?.[id]?.rank === "species"));
 
+    const allPrintedPages = Array.isArray(cand.pageRefs) && cand.pageRefs.length
+      ? cand.pageRefs.map(r => r.printedPage)
+      : [cand.printedPage];
+
     enriched.push({
       ...cand,
-      activeGenus,
+      epText: cand.epText || (cand.isDittoGenusLine ? activeEpithet : ""),
+      activeGenus: lineActiveGenus,
+      allPrintedPages,
       matchedSpeciesIds: [...new Set(lineSpeciesIds)],
       hasSpeciesMatch: lineSpeciesIds.length > 0,
     });
@@ -553,9 +674,11 @@ export async function crossReferenceIndexAndBody({
   const referencedTargets = new Set();
   for (const ip of enrichedIndexPages) {
     for (const cand of ip.candidates) {
-      if (cand.hasSpeciesMatch || cand.isGenusHeading) continue;
-      const target = pageMap.resolve(cand.printedPage);
-      if (target) referencedTargets.add(target);
+      if (cand.hasSpeciesMatch || cand.isGenusHeading || cand.isLinkOnly) continue;
+      for (const pp of cand.allPrintedPages || [cand.printedPage]) {
+        const target = pageMap.resolve(pp);
+        if (target) referencedTargets.add(target);
+      }
     }
   }
 
@@ -602,94 +725,110 @@ export async function crossReferenceIndexAndBody({
   for (const ip of enrichedIndexPages) {
     const pageHits = [];
     for (const cand of ip.candidates) {
-      if (cand.hasSpeciesMatch || cand.isGenusHeading) continue;
+      if (cand.hasSpeciesMatch || cand.isGenusHeading || cand.isLinkOnly) continue;
       if (!cand.epText || cleanAlpha(cand.epText).length < 3) continue;
-      const target = pageMap.resolve(cand.printedPage);
-      if (!target || target === ip.page) continue;
-      const bp = bodyByPageNum.get(target);
-      if (!bp) continue;
+      let chosen = null, chosenTarget = 0, chosenPrintedPage = cand.printedPage;
+      for (const pp of cand.allPrintedPages || [cand.printedPage]) {
+        const target = pageMap.resolve(pp);
+        if (!target || target === ip.page) continue;
+        const bp = bodyByPageNum.get(target);
+        if (!bp) continue;
 
-      const taken = alreadyMatchedByTarget.get(target) || new Set();
-      const headingCandidates = (bp.headings || [])
-        .map(h => ({
-          itemNumber: h.itemNumber,
-          genusText: h.genusText,
-          epithetText: h.epithetText,
-          ids: (h.hitIds || []).filter(id => !taken.has(id) && allRecords[id]?.rank === "species"),
-          fromHeading: true,
-        }))
-        .filter(c => c.ids.length);
+        const taken = alreadyMatchedByTarget.get(target) || new Set();
+        const headingCandidates = (bp.headings || [])
+          .map(h => ({
+            itemNumber: h.itemNumber,
+            genusText: h.genusText,
+            epithetText: h.epithetText,
+            ids: (h.hitIds || []).filter(id => !taken.has(id) && allRecords[id]?.rank === "species"),
+            fromHeading: true,
+          }))
+          .filter(c => c.ids.length);
 
-      // Fallback to matched species hits on the target page if no explicit heading was found.
-      const fallbackCandidates = headingCandidates.length
-        ? headingCandidates
-        : (bp.speciesHits || [])
-            .map(sh => ({
-              itemNumber: 0,
-              genusText: (sh.writtenGenus || "").trim(),
-              epithetText: (sh.writtenEpithet || "").trim(),
-              ids: (sh.ids || []).filter(id => !taken.has(id) && allRecords[id]?.rank === "species"),
-              fromHeading: false,
-            }))
-            .filter(c => c.ids.length && cand.activeGenus && genusMatches(c.genusText, cand.activeGenus));
+        const fallbackCandidates = headingCandidates.length
+          ? headingCandidates
+          : (bp.speciesHits || [])
+              .map(sh => ({
+                itemNumber: 0,
+                genusText: (sh.writtenGenus || "").trim(),
+                epithetText: (sh.writtenEpithet || "").trim(),
+                ids: (sh.ids || []).filter(id => !taken.has(id) && allRecords[id]?.rank === "species"),
+                fromHeading: false,
+              }))
+              .filter(c => c.ids.length && cand.activeGenus && genusMatches(c.genusText, cand.activeGenus));
 
-      if (!fallbackCandidates.length) continue;
+        if (!fallbackCandidates.length) continue;
 
-      // Never match entries with conflicting positive species numbers (e.g. #8 vs #9 on same page).
-      const compatible = fallbackCandidates.filter(c =>
-        !(cand.itemNumber > 0 && c.itemNumber > 0 && cand.itemNumber !== c.itemNumber)
-      );
-      if (!compatible.length) continue;
-
-      const epSim = c => Math.max(
-        diceSimilarity(cand.epText, c.epithetText),
-        ...c.ids.map(id => diceSimilarity(cand.epText, (allRecords[id]?.name || "").split(" ")[1] || ""))
-      );
-
-      let chosen = null;
-      // 1. Item-number + genus or epithet similarity agreement.
-      if (cand.itemNumber > 0) {
-        const numMatches = compatible.filter(c =>
-          c.itemNumber === cand.itemNumber &&
-          ((cand.activeGenus && genusMatches(c.genusText, cand.activeGenus)) || epSim(c) >= 0.25)
+        const compatible = fallbackCandidates.filter(c =>
+          !(cand.itemNumber > 0 && c.itemNumber > 0 && cand.itemNumber !== c.itemNumber)
         );
-        if (numMatches.length === 1) chosen = numMatches[0];
-      }
-      // 2. Single remaining heading on target page compatible with active genus.
-      if (!chosen) {
-        const genusFiltered = cand.activeGenus
-          ? compatible.filter(c => genusMatches(c.genusText, cand.activeGenus))
-          : compatible.filter(c => epSim(c) >= 0.35);
-        if (genusFiltered.length === 1 && genusFiltered[0].fromHeading) {
-          chosen = genusFiltered[0];
-        } else if (genusFiltered.length > 1) {
-          const scored = genusFiltered
-            .map(c => ({ c, sim: epSim(c) }))
-            .sort((a, b) => b.sim - a.sim);
-          if (scored[0].sim >= 0.38 && scored[0].sim - scored[1].sim >= 0.12) {
-            chosen = scored[0].c;
+        if (!compatible.length) continue;
+
+        const epSim = c => Math.max(
+          diceSimilarity(cand.epText, c.epithetText),
+          ...c.ids.map(id => diceSimilarity(cand.epText, (allRecords[id]?.name || "").split(" ")[1] || ""))
+        );
+
+        let candidateChosen = null;
+        if (cand.itemNumber > 0) {
+          const numMatches = compatible.filter(c =>
+            c.itemNumber === cand.itemNumber &&
+            ((cand.activeGenus && genusMatches(c.genusText, cand.activeGenus)) || epSim(c) >= 0.25)
+          );
+          if (numMatches.length === 1) candidateChosen = numMatches[0];
+        }
+        if (!candidateChosen) {
+          const genusFiltered = cand.activeGenus
+            ? compatible.filter(c => genusMatches(c.genusText, cand.activeGenus))
+            : compatible.filter(c => epSim(c) >= 0.35);
+          if (genusFiltered.length === 1 && genusFiltered[0].fromHeading) {
+            candidateChosen = genusFiltered[0];
+          } else if (genusFiltered.length > 1) {
+            const scored = genusFiltered
+              .map(c => ({ c, sim: epSim(c) }))
+              .sort((a, b) => b.sim - a.sim);
+            if (scored[0].sim >= 0.38 && scored[0].sim - scored[1].sim >= 0.12) {
+              candidateChosen = scored[0].c;
+            }
+          } else if (!genusFiltered.length && (cand.isInvertedEntry || cand.explicitGenus)) {
+            // Back-index cross-genus historical combination ("Chromis andersonii, 171." -> p. 171 Tilapia andersonii).
+            const crossScored = compatible
+              .filter(c => c.fromHeading)
+              .map(c => ({ c, sim: epSim(c) }))
+              .sort((a, b) => b.sim - a.sim);
+            if (crossScored.length === 1 && crossScored[0].sim >= 0.45) {
+              candidateChosen = crossScored[0].c;
+            } else if (crossScored.length > 1 && crossScored[0].sim >= 0.45 && crossScored[0].sim - crossScored[1].sim >= 0.15) {
+              candidateChosen = crossScored[0].c;
+            }
           }
+        }
+        if (candidateChosen && candidateChosen.ids.length) {
+          chosen = candidateChosen;
+          chosenTarget = target;
+          chosenPrintedPage = pp;
+          break;
         }
       }
 
       if (!chosen || !chosen.ids.length) continue;
-      if (!alreadyMatchedByTarget.has(target)) alreadyMatchedByTarget.set(target, new Set());
-      for (const id of chosen.ids) alreadyMatchedByTarget.get(target).add(id);
+      if (!alreadyMatchedByTarget.has(chosenTarget)) alreadyMatchedByTarget.set(chosenTarget, new Set());
+      for (const id of chosen.ids) alreadyMatchedByTarget.get(chosenTarget).add(id);
 
       const recName = allRecords[chosen.ids[0]]?.name || "";
       pageHits.push({
         start: cand.epStart,
         end: cand.epEnd,
-        written: cand.epText,
+        written: cand.lineText ? cand.lineText.slice(cand.epStart - cand.lineStart, cand.epEnd - cand.lineStart) || cand.epText : cand.epText,
         ids: chosen.ids,
         form: "context",
         match_method: "index-crossref",
         inferred_name: (cand.activeGenus ? cand.activeGenus + " " + cleanAlpha(cand.epText) : recName),
         ...(cand.activeGenus ? { context_genus: cand.activeGenus } : {}),
         uncertain: true,
-        review_reason: `Cross-referenced from p. ${cand.printedPage} (PDF p. ${target})`,
-        crossref_page: target,
-        crossref_printed_page: cand.printedPage,
+        review_reason: `Cross-referenced from p. ${chosenPrintedPage} (PDF p. ${chosenTarget})`,
+        crossref_page: chosenTarget,
+        crossref_printed_page: chosenPrintedPage,
         page: ip.page,
         key: `${ip.page}-${cand.epStart}-xref`,
         rects: cand.epRects || null,

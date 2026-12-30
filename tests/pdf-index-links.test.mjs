@@ -307,6 +307,79 @@ test("p. 11 OCR edge cases: 3. iberus (oF 1DOruss ... 21), 29—, clean melanosp
   assert.match(iberus.review_reason, /Cross-referenced from p\. 21 \(PDF p\. 37\)/);
 });
 
+test("alphabetical back index: inverted epithet (Genus), ditto lines, binomial starters, ligature OCR, multi-page & wrapped links", async () => {
+  const backText = [
+    "abbreviata (Polycentropsis), 100.",
+    "Anguilla bengalensis, 7.",
+    "„ bicolor, 9.",
+    "ansorgii (Haplochilus), 53.",
+    "„ (Pelmatochromis), 406.",
+    "„ (Syngnathus), 87.",
+    "elegans (Haplochilus), 58, 59.",
+    "Chromis niloticus, 154, 157, 162, 167,",
+    "169, 173, 190, 197, 206.",
+    "carlotte (Paratilapia), 353.",
+    "Cichlide, 138.",
+    "Cyprinodontidee, 17.",
+    "Astatotilapia, 284.",
+    "te desfontainesi, 303.",
+    "livingstonii, 286.",
+    "Ectodus, 446, 447.",
+    "descampsii, 446.9",
+  ].join("\n");
+
+  const scan = matcher.scanBlocks([backText], { includeHistorical: true, includeReview: true, pdfMode: "historical" }, {});
+  const names = scan.results[0].map(h => scan.records[h.ids[0]]?.name);
+  assert.ok(names.includes("Polycentropsis abbreviata"), "inverted abbreviata (Polycentropsis)");
+  assert.ok(names.includes("Anguilla bengalensis"), "binomial starter");
+  assert.ok(names.includes("Anguilla bicolor"), "ditto genus line under binomial");
+  assert.ok(names.includes("Epiplatys ansorgii"), "inverted ansorgii (Haplochilus)");
+  assert.ok(names.includes("Thysochromis ansorgii"), "ditto epithet (Pelmatochromis)");
+  assert.ok(names.includes("Enneacampus ansorgii"), "ditto epithet (Syngnathus)");
+  assert.ok(names.includes("Aphyosemion elegans"), "inverted multi-page line");
+  assert.ok(names.includes("Sargochromis carlottae"), "ligature OCR carlotte");
+  assert.ok(names.includes("Cichlidae"), "family -ide OCR ligature");
+  assert.ok(names.includes("Cyprinodontidae"), "family -idee OCR ligature");
+  assert.ok(names.includes("Astatotilapia desfontainii"), "OCR ditto prefix 'te '");
+  assert.ok(names.includes("Maylandia livingstonii") || scan.results[0].some(h => /livingstonii/.test(h.inferred_name || "")), "bare ditto line under Astatotilapia");
+
+  // Unheaded page detection + multi-page + wrapped line + .9 suppression
+  const idx = extractIndexCandidates({ text: backText, blocks: [{ text: backText, offset: 0 }] }, 525);
+  assert.equal(idx.isIndexPage, true, "detects unheaded alphabetical back index");
+  const map = buildPageNumberMap(Array(17).fill("").concat(Array.from({ length: 500 }, (_, i) => String(i + 2))), [], 548);
+  const links = resolveIndexLinks(idx.candidates, map, 525, 548);
+  const linkedPages = links.map(l => l.printedPage);
+  assert.ok(linkedPages.includes(58) && linkedPages.includes(59), "links both 58 and 59");
+  assert.ok(linkedPages.includes(169) && linkedPages.includes(206), "links wrapped continuation 169..206");
+  const descLinks = links.filter(l => /descampsii/.test(backText.slice(l.lineStart, l.lineEnd)));
+  assert.deepEqual(descLinks.map(l => l.printedPage), [446], "ignores .9 ditto garbage after 446.");
+
+  // Cross-genus back-index cross-reference ("Chromis andersonii, 171." -> p. 171 Tilapia andersonii)
+  const body187 = "14. TILAPIA ANDERSONII.\nOreochromis andersonii.";
+  const s187 = matcher.scanBlocks([body187], { includeHistorical: true, includeReview: true }, {});
+  const ciText = "INDEX.\nabbreviata (Polycentropsis), 100.\nacuticeps (Tilapia), 218.\nandersonii (Chromis), 171.\n";
+  const ciIdx = extractIndexCandidates({ text: ciText, blocks: [{ text: ciText, offset: 0 }] }, 525);
+  const ciScan = matcher.scanBlocks([ciText], { includeHistorical: true, includeReview: true }, {});
+  const xref = await crossReferenceIndexAndBody({
+    indexPages: [{
+      page: 525,
+      blocks: [{ text: ciText, offset: 0 }],
+      candidates: ciIdx.candidates.map(c => ({ ...c, epRects: [{ x: 10, y: 10, width: 40, height: 10 }] })),
+      matches: ciScan.results[0].map(h => ({ hit: h, rects: [] })),
+    }],
+    bodyPages: [{
+      page: 187,
+      headings: extractBodyHeadings({ text: body187 }, 187, s187.results[0], s187.records).map(h => ({ ...h, rects: [{ x: 10, y: 10, width: 50, height: 10 }] })),
+      speciesHits: [],
+    }],
+    pageMap: map,
+    records: { ...ciScan.records, ...s187.records },
+  });
+  const anderson = (xref.indexHitsByPage.get(525) || []).find(h => h.crossref_page === 187);
+  assert.ok(anderson, "rescues cross-genus Chromis andersonii from p. 171");
+  assert.equal(({ ...ciScan.records, ...s187.records, ...xref.extraRecords })[anderson.ids[0]]?.name, "Oreochromis andersonii");
+});
+
 test("buildResearchPdf emits internal GoTo annotations for indexLinks within export range and skips out-of-range targets", async () => {
   const doc = await P.PDFDocument.create();
   doc.addPage([400, 600]);

@@ -696,8 +696,11 @@ async function openPdf(sourceBytes, filename) {
           entry.indexBlocks=extracted.blocks.map(b=>({text:b.text,offset:b.offset,kind:b.kind}));
           entry.indexCandidates=idxInfo.candidates.map(c=>({
             ...c,
-            rects:rectangles(spans,{start:c.numStart,end:c.numEnd},entry.viewport,content.styles,pdfjs.Util.transform,measure),
-            epRects:rectangles(spans,{start:c.epStart,end:c.epEnd},entry.viewport,content.styles,pdfjs.Util.transform,measure),
+            pageRefs:(c.pageRefs||[{printedPage:c.printedPage,numStart:c.numStart,numEnd:c.numEnd}]).map(r=>({
+              ...r,
+              rects:rectangles(spans,{start:r.numStart,end:r.numEnd},entry.viewport,content.styles,pdfjs.Util.transform,measure),
+            })),
+            epRects:c.isLinkOnly?[]:rectangles(spans,{start:c.epStart,end:c.epEnd},entry.viewport,content.styles,pdfjs.Util.transform,measure),
           }));
           if(pageMap?.confident)entry.indexLinks=resolveIndexLinks(entry.indexCandidates,pageMap,number,totalPages);
         }
