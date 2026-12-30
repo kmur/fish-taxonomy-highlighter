@@ -108,10 +108,27 @@ function updateSummary() {
   if(lookupTabId!=null)chrome.runtime.sendMessage({type:"lookup-pdf-updated",tabId:lookupTabId}).catch(()=>{});
 }
 
+function resolvePdfPrimary(hit, record) {
+  if (!record) return {effectiveUncertain: Boolean(hit.uncertain), primary: null, primaryUrl: ""};
+  const decorated = pdfPackIndex.decorate(record);
+  if (!hit.uncertain) {
+    const primary = referencePresentation(decorated, "preferred", [hit]).primary || null;
+    return {effectiveUncertain: false, primary, primaryUrl: primary?.url || record.col || ""};
+  }
+  if (hit.ids.length === 1 && record.provisional && !hit.review_reason && hit.form !== "former-genus") {
+    const primary = referencePresentation(decorated, "preferred", [hit]).primary || null;
+    if (primary?.sourceKey === "basinmap" && primary.url) {
+      return {effectiveUncertain: false, primary, primaryUrl: primary.url};
+    }
+  }
+  return {effectiveUncertain: true, primary: null, primaryUrl: ""};
+}
+
 function colorFor(hit) {
   if (isEmphasized(hit, filter, focus, data.records)) return "focus";
-  if (hit.uncertain) return "review";
-  return data.records[hit.ids[0]].rank !== "species" ? "higher" :
+  const record = data.records[hit.ids[0]];
+  if (resolvePdfPrimary(hit, record).effectiveUncertain) return "review";
+  return record.rank !== "species" ? "higher" :
     hit.form === "accepted" ? "species" : "alternative";
 }
 
@@ -134,9 +151,10 @@ function updateOverlays(entry) {
     const {hit} = m;
     if (hit.form === "former-genus") return "Split";
     if (hit.ambiguous_code) return "Needs review";
-    if (hit.uncertain) return (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
     const rec = data.records[hit.ids[0]];
-    return rec?.col ? (referencePresentation(pdfPackIndex.decorate(rec), "preferred", [hit]).primary?.shortLabel || "CoL") + " ↗" : "CoL ?";
+    const {effectiveUncertain, primary, primaryUrl} = resolvePdfPrimary(hit, rec);
+    if (effectiveUncertain) return (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
+    return primaryUrl ? (primary?.shortLabel || "CoL") + " ↗" : "CoL ?";
   };
   const crowded = display.linkStyle === "badge" && display.autoUnderline && !badgesForced.has(entry.number) &&
     crowdedPage(candidates.map(m => ({rect: m.rects.at(-1), label: labelFor(m), index:entry.textRects?.length?-1:matches.indexOf(m)})),
@@ -182,17 +200,18 @@ function updateOverlays(entry) {
     }
     if (!badgeKeys.has(hit.key) || !rects.length) continue;
     const rect = rects.at(-1);
-    const badge = make(hit.uncertain ? "span" : record.col ? "a" : "button", "pdf-badge " + color +
+    const {effectiveUncertain, primary, primaryUrl} = resolvePdfPrimary(hit, record);
+    const badge = make(effectiveUncertain ? "span" : primaryUrl ? "a" : "button", "pdf-badge " + color +
       (display.linkStyle === "subtle" && !hit.ambiguous_code ? " subtle" : ""));
     // Species codes: "BER · AKA ↗" beside a name, "RAC? · CoL ↗" for a mismatch,
     // "ELO ?" for several species; a standalone code (CHR) shows its link only.
     const codeText = display.linkStyle === "subtle" || hit.code_only ? "" : hit.code ? hit.code + " · " : hit.code_conflict ? hit.code_conflict + "? · " : "";
     const review = hit.ambiguous_code ? "Needs review" : display.linkStyle === "subtle" ? "?" : (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
-    const label = hit.form === "former-genus" ? "Split" : hit.uncertain ? review :
-      record.col ? (display.linkStyle === "subtle" ? "↗" : codeText+(referencePresentation(record,"preferred",[hit]).primary?.shortLabel||"CoL")+" ↗") : codeText+"CoL ?";
+    const label = hit.form === "former-genus" ? "Split" : effectiveUncertain ? review :
+      primaryUrl ? (display.linkStyle === "subtle" ? "↗" : codeText+(primary?.shortLabel||"CoL")+" ↗") : codeText+"CoL ?";
     badge.textContent = label;
     badge.dataset.key = hit.key;
-    if (!hit.uncertain) {
+    if (!effectiveUncertain) {
       wireColLink(badge, record,undefined,[hit]);
     } else badge.setAttribute("aria-label", "Review " + hit.written);
     const width = label.length > 1 ? Math.max(37, Math.round(label.length * 6.2 + 6)) : 16;
@@ -316,7 +335,7 @@ async function copyOcr(linked){
    for(const h of entry.matches.map(m=>m.hit).filter(h=>!h.uncertain&&h.start>=range.start&&h.end<=range.end&&isVisibleHit(h,filter,data.records)).sort((a,b)=>a.start-b.start)){
     if(h.start<cursor)continue;wrapper.append(document.createTextNode(ex.text.slice(cursor,h.start)));
     const record=data.records[h.ids[0]],a=document.createElement("a");a.textContent=ex.text.slice(h.start,h.end);
-    if(record?.col)a.href=referencePresentation(pdfPackIndex.decorate(record),"preferred",[h]).primary?.url||record.col;wrapper.append(a);cursor=h.end;
+    const primaryUrl=resolvePdfPrimary(h,record).primaryUrl;if(primaryUrl)a.href=primaryUrl;wrapper.append(a);cursor=h.end;
    }
    wrapper.append(document.createTextNode(ex.text.slice(cursor,range.end)));wrapper.style.whiteSpace="pre-wrap";
    await navigator.clipboard.write([new ClipboardItem({"text/plain":new Blob([value],{type:"text/plain"}),"text/html":new Blob([wrapper.outerHTML],{type:"text/html"})})]);

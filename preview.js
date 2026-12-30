@@ -129,8 +129,9 @@
 
   globalThis.updateFishTaxonomyPrimary = function(node,record,mentions){
     const primary=globalThis.fthReferencePresentation?.(record,"preferred",mentions).primary;
-    if(node.tagName!=="A"||!record?.col)return;
-    node.href=primary?.url||record.col;
+    const url=primary?.url||record?.col;
+    if(node.tagName!=="A"||!url)return;
+    node.href=url;
     node.target="_blank";node.rel="noopener noreferrer";
     node.classList.toggle("fth-pack-primary",Boolean(primary?.isPack));
     node.classList.toggle("fth-aka-primary",Boolean(primary?.isAKA));
@@ -138,9 +139,12 @@
     node.setAttribute("aria-label","View "+record.name+" on "+((primary?.isPack||primary?.sourceKey==="basinmap")?primary.label:"Catalogue of Life"));
   };
   globalThis.wireFishTaxonomyPrimary = function(node, record, onResolved, mentions) {
-    node.setAttribute("aria-label", (record.col ? "View " : "Resolve the CoL ID for ") +
-      record.name + (record.col ? " on Catalogue of Life" : ""));
-    if (node.tagName === "A" && record.col) {
+    const primary=globalThis.fthReferencePresentation?.(record,"preferred",mentions).primary;
+    const url=primary?.url||record?.col;
+    const destLabel=(primary?.isPack||primary?.sourceKey==="basinmap")?primary.label:"Catalogue of Life";
+    node.setAttribute("aria-label", (url ? "View " : "Resolve the CoL ID for ") +
+      record.name + (url ? " on " + destLabel : ""));
+    if (node.tagName === "A" && url) {
       globalThis.updateFishTaxonomyPrimary(node,record,mentions);
     } else {
       node.type = "button";
@@ -189,11 +193,12 @@
 
   function referenceLinks(record,mentions,split=false) {
     const group = element("div", "reference-pills");
+    const pres = globalThis.fthReferencePresentation?.(record,"preferred",mentions) || {primary: null, links: []};
     if (!record.col) {
-      group.append(globalThis.wireFishTaxonomyPrimary(element("button", "reference primary", "Resolve CoL ID"), record, () => group.replaceWith(referenceLinks(record,mentions,split))));
+      group.append(globalThis.wireFishTaxonomyPrimary(element("button", "reference" + (pres.primary ? "" : " primary"), "Resolve CoL ID"), record, () => group.replaceWith(referenceLinks(record,mentions,split))));
     }
     const allUrls = [];
-    for (const {label, url, sourceKey,primary,ref,isAKA} of (globalThis.fthReferencePresentation?.(record,"preferred",mentions).links || [])) {
+    for (const {label, url, sourceKey,primary,ref,isAKA} of pres.links) {
       if(split&&!["col","gbif","inat"].includes(sourceKey))continue;
       const anchor = element("a", "reference" + (primary ? " primary" : "")+(isAKA?" aka-reference":""), label + (ref?.shared_col?" · "+ref.name:"") + " ↗");
       anchor.setAttribute("data-source-key",sourceKey);

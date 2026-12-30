@@ -649,3 +649,107 @@ test("lookupBasinMapSpecies falls back by accepted binomial when col_id is null,
   assert.match(csvWithBm, /,"Freshwater","VU",/);
   assert.match(csvWithoutBm, /,"Freshwater","",/);
 });
+
+test("provisionally accepted and missing-environment covered taxa promote BasinMap in basinmap-test profile only", () => {
+  const prevProviders = globalThis.fthExternalProviders;
+  const prevConfig = globalThis.fthBuildConfig;
+  try {
+    const doc = loadJson("data/basinmap-species.json");
+    const state = { enabled: true, doc };
+    globalThis.fthBuildConfig = Object.freeze({
+      profile: "basinmap-test",
+      basinMapFeatureAvailable: true,
+      basinMapDefaultEnabled: true,
+      basinMapDefaultTarget: "staging",
+      basinMapDefaultPrimary: true,
+    });
+    setActiveBasinMapTarget("staging");
+    installBasinMapExternalProvider(() => state);
+
+    const provSpecies = {
+      id: 101,
+      rank: "species",
+      name: "Tellia apoda",
+      accepted_name: "Tellia apoda",
+      col_id: null,
+      col: "",
+      provisional: true,
+      is_fish: true,
+    };
+    const provSpeciesPres = globalThis.fthReferencePresentation(provSpecies, "preferred");
+    assert.equal(provSpeciesPres.primary.sourceKey, "basinmap");
+    assert.equal(provSpeciesPres.primary.shortLabel, "BasinMap");
+    assert.equal(provSpeciesPres.primary.url, "https://staging.basinmap.org/?species=556ZN");
+
+    const envZeroSpecies = {
+      id: 102,
+      rank: "species",
+      name: "Nothobranchius balamaensis",
+      accepted_name: "Nothobranchius balamaensis",
+      col_id: "R85QJ",
+      col: "https://www.catalogueoflife.org/data/taxon/R85QJ",
+      environment: 0,
+      environment_text: "",
+      is_fish: true,
+    };
+    const envZeroPres = globalThis.fthReferencePresentation(envZeroSpecies, "preferred");
+    assert.equal(envZeroPres.primary.sourceKey, "basinmap");
+    assert.equal(envZeroPres.primary.shortLabel, "BasinMap");
+
+    const provGenus = {
+      id: 103,
+      rank: "genus",
+      name: "Aphaniops",
+      accepted_name: "Aphaniops",
+      col_id: null,
+      col: "",
+      provisional: true,
+      is_fish: true,
+      lineage: [{ rank: "family", name: "Cyprinodontidae" }, { rank: "genus", name: "Aphaniops" }],
+    };
+    const provGenusPres = globalThis.fthReferencePresentation(provGenus, "preferred");
+    assert.equal(provGenusPres.primary.sourceKey, "basinmap");
+    assert.equal(provGenusPres.primary.url, "https://staging.basinmap.org/genus?name=Aphaniops");
+
+    const marineBrackish = {
+      id: 104,
+      rank: "species",
+      name: "Fundulus majalis",
+      accepted_name: "Fundulus majalis",
+      col_id: "6JRFQ",
+      col: "https://www.catalogueoflife.org/data/taxon/6JRFQ",
+      environment: 6,
+      environment_text: "Brackish, Marine",
+      is_fish: true,
+    };
+    assert.equal(globalThis.fthReferencePresentation(marineBrackish, "preferred").primary.sourceKey, "col");
+
+    const unmappedProv = {
+      id: 105,
+      rank: "species",
+      name: "Argolebias adrianae",
+      accepted_name: "Argolebias adrianae",
+      col_id: null,
+      col: "",
+      provisional: true,
+      is_fish: true,
+    };
+    assert.equal(globalThis.fthReferencePresentation(unmappedProv, "preferred").primary, null);
+
+    // Store profile keeps provisional and missing-col records unpromoted
+    globalThis.fthBuildConfig = Object.freeze({
+      profile: "store",
+      basinMapFeatureAvailable: false,
+      basinMapDefaultEnabled: false,
+      basinMapDefaultTarget: "production",
+      basinMapDefaultPrimary: false,
+    });
+    assert.equal(globalThis.fthReferencePresentation(provSpecies, "preferred").primary, null);
+    assert.equal(globalThis.fthReferencePresentation(envZeroSpecies, "preferred").primary.sourceKey, "col");
+    assert.equal(globalThis.fthReferencePresentation(provGenus, "preferred").primary, null);
+  } finally {
+    globalThis.fthBuildConfig = prevConfig;
+    globalThis.fthExternalProviders = prevProviders;
+    setActiveBasinMapTarget("staging");
+  }
+});

@@ -69,8 +69,8 @@
     for (const kind of underlineKinds) CSS.highlights.delete("fth-u-" + kind);
   }
   function underlineKind(hit) {
-    if (hit.uncertain) return "review";
     const record = snapshot.records[hit.ids[0]];
+    if (resolvePrimaryForBadge(hit, record).effectiveUncertain) return "review";
     if (record?.rank !== "species") return "higher";
     if (globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary?.isAKA) return "aka";
     return hit.form === "common-name" ? "common" : "species";
@@ -228,16 +228,34 @@
     });
   }
 
+  function resolvePrimaryForBadge(hit, record) {
+    if (!record) return {effectiveUncertain: Boolean(hit.uncertain), primary: null, primaryUrl: ""};
+    if (!hit.uncertain) {
+      const primary = globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary || null;
+      return {effectiveUncertain: false, primary, primaryUrl: primary?.url || record.col || ""};
+    }
+    // On the BasinMap profile, provisionally accepted single-taxon genera with
+    // BasinMap coverage link directly to BasinMap (hover card still shows Provisional).
+    if (hit.ids.length === 1 && record.provisional && !hit.review_reason && hit.form !== "former-genus") {
+      const primary = globalThis.fthReferencePresentation?.(record, "preferred", [hit]).primary || null;
+      if (primary?.sourceKey === "basinmap" && primary.url) {
+        return {effectiveUncertain: false, primary, primaryUrl: primary.url};
+      }
+    }
+    return {effectiveUncertain: true, primary: null, primaryUrl: ""};
+  }
+
   function makeBadge(hit) {
     const record = snapshot.records[hit.ids[0]];
-    const badge = document.createElement(hit.uncertain ? "span" : record.col ? "a" : "button");
+    const {effectiveUncertain, primaryUrl} = resolvePrimaryForBadge(hit, record);
+    const badge = document.createElement(effectiveUncertain ? "span" : primaryUrl ? "a" : "button");
     badge.setAttribute("data-fth-managed-badge", "1");
-    badge.className = "fth-badge " + (hit.uncertain ? "fth-review" :
+    badge.className = "fth-badge " + (effectiveUncertain ? "fth-review" :
       record.rank !== "species" ? "fth-higher" :
       hit.form === "accepted" ? "fth-species" :
       hit.form === "common-name" ? "fth-common" : "fth-alternative");
-    badge.textContent = hit.form === "former-genus" ? "Split" : hit.uncertain ? "?" : "CoL ↗";
-    if (hit.uncertain) {
+    badge.textContent = hit.form === "former-genus" ? "Split" : effectiveUncertain ? "?" : "CoL ↗";
+    if (effectiveUncertain) {
       badge.title = hit.form === "former-genus"
         ? "Former genus " + hit.written + " · possible current genera: " + hit.ids.map(id => snapshot.records[id].name).join(", ")
         : "Needs review: " + hit.written;
@@ -386,32 +404,43 @@
     const group = new Highlight();
     const seen = new Set();
     for (const hit of snapshot.hits) {
-      const badge = badges.get(hit.key);
+      let badge = badges.get(hit.key);
       const shown = visible(hit);
       const special = shown && emphasized(hit);
       if (badge) {
+        const record=snapshot.records[hit.ids[0]];
+        const {effectiveUncertain, primary, primaryUrl}=resolvePrimaryForBadge(hit,record);
+        const desiredTag=effectiveUncertain?"SPAN":primaryUrl?"A":"BUTTON";
+        if(badge.tagName!==desiredTag&&badge.isConnected){
+          const replacement=makeBadge(hit);
+          editPage(()=>badge.replaceWith(replacement));
+          badges.set(hit.key,replacement);
+          for(const block of blocksByKey.values()){
+            const entry=block.entries.find(e=>e.hit.key===hit.key);
+            if(entry){entry.badge=replacement;break;}
+          }
+          badge=replacement;
+        }
         const higher = hit.ids.every(id => snapshot.records[id]?.rank !== "species");
         const first = higher ? display.higher === "first" : display.density === "first";
-        const key = hit.ids.join(",") + (hit.uncertain ? "|review" : "");
+        const key = hit.ids.join(",") + (effectiveUncertain ? "|review" : "");
         const badgeShown = shown && !(higher && display.higher === "none") && !(first && seen.has(key));
         if (badgeShown) seen.add(key);
         badge.hidden = !badgeShown || (!hit.ambiguous_code && (display.linkStyle === "underline" || crowdedKeys.has(hit.key)));
         badge.classList.toggle("fth-emphasized", special);
         badge.classList.toggle("fth-subtle", display.linkStyle === "subtle" && !hit.ambiguous_code);
-        const record=snapshot.records[hit.ids[0]];
-        const primary=!hit.uncertain?globalThis.fthReferencePresentation?.(record,"preferred",[hit]).primary:null;
-        if(!hit.uncertain)globalThis.updateFishTaxonomyPrimary?.(badge,record,[hit]);
+        if(!effectiveUncertain)globalThis.updateFishTaxonomyPrimary?.(badge,record,[hit]);
         // Confirmed species code: "BER · AKA ↗"; mismatched code: "BER? · CoL ↗".
-        const code = hit.uncertain || hit.code_only || display.linkStyle === "subtle" ? "" :
+        const code = effectiveUncertain || hit.code_only || display.linkStyle === "subtle" ? "" :
           hit.code ? hit.code + " · " : hit.code_conflict ? hit.code_conflict + "? · " : "";
         // Needs review: an orange badge the size of CoL/AKA ("Review ?", "ELO · Review ?").
         const review = hit.ambiguous_code ? "Needs review" : display.linkStyle === "subtle" ? "?" : (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
-        const label = hit.form === "former-genus" ? "Split" : hit.uncertain ? review :
-          snapshot.records[hit.ids[0]]?.col
+        const label = hit.form === "former-genus" ? "Split" : effectiveUncertain ? review :
+          primaryUrl
             ? display.linkStyle === "subtle" ? "↗" : code+(primary?.shortLabel||"CoL")+" ↗"
             : display.linkStyle === "subtle" ? "?" : code+"CoL ?";
-        badge.classList.toggle("fth-code-conflict", Boolean(hit.code_conflict) && !hit.uncertain);
-        if (hit.code_conflict && !hit.uncertain) badge.setAttribute("aria-description", "Code " + hit.code_conflict + " belongs to a different species; check the listing.");
+        badge.classList.toggle("fth-code-conflict", Boolean(hit.code_conflict) && !effectiveUncertain);
+        if (hit.code_conflict && !effectiveUncertain) badge.setAttribute("aria-description", "Code " + hit.code_conflict + " belongs to a different species; check the listing.");
         if (!badge.dataset.fthColStatus && (globalThis.fthI18n?.originalText(badge)??badge.textContent) !== label) badge.textContent = label;
         globalThis.fthI18n?.apply(badge);
       }

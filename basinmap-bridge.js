@@ -1116,11 +1116,19 @@
         if (String(accepted?.rank || "").toLowerCase() === "genus") {
           return Boolean(accepted?.is_fish !== false && lookupBasinMapTaxon(state.doc, accepted));
         }
-        if (!isFreshwaterFishRecord(accepted)) return false;
         const target = (accepted && typeof accepted === "object")
           ? (colId && colId !== accepted.col_id ? { ...accepted, col_id: colId } : accepted)
           : colId;
-        return Boolean(lookupBasinMapSpecies(state.doc, target));
+        if (!lookupBasinMapSpecies(state.doc, target)) return false;
+        if (isFreshwaterFishRecord(accepted)) return true;
+        // Provisionally accepted or newly indexed species often lack a FishBase
+        // environment tag (environment === 0 / undefined). Since BasinMap is a
+        // freshwater river-basin atlas, promote them when covered by BasinMap as
+        // long as they are not explicitly tagged brackish/marine-only.
+        const hasExplicitEnv =
+          (typeof accepted?.environment === "number" && accepted.environment > 0) ||
+          (typeof accepted?.environment_text === "string" && accepted.environment_text.trim().length > 0);
+        return accepted?.is_fish !== false && String(accepted?.rank || "").toLowerCase() === "species" && !hasExplicitEnv;
       },
       buildLink(accepted, colId) {
         if (!isBasinMapFeatureAvailable()) return null;
