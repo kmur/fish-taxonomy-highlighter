@@ -488,18 +488,63 @@
       block.text += value;
     }
     const nonempty=blocks.filter(block=>block.text.trim());
-    let headingText="", previous=null, listParent=null, listText="";
+    let headingText="", previous=null, listParent=null, listHeading="", listText="";
+    const tableColContext=new WeakMap(), blockHeadingByParent=new WeakMap();
+    const numEntryStart=/^\s*(?:\d{1,3}\s*[.),:]|[-•·▪◦*])\s+[\p{Ll}]/u;
+    const purePageCell=/^\s*(?:\d+(?:[–-]\d+)?|p\.?\s*\d+|page|\.+|[ivxlcdm]+)\s*$/i;
     for(const item of nonempty) {
       const tag=item.container.tagName||"";
-      if(/^H[1-6]$/.test(tag)) headingText=item.text.trim().slice(0,300);
-      const list=tag==="LI"||tag==="DD"||tag==="TD";
       const parent=item.container.parentElement;
-      if(list){
-        if(parent!==listParent){
-          listParent=parent;listText=previous&&previous.text.length<=300?previous.text:"";
-        } else if(previous)listText=(listText+"\n"+previous.text).slice(-1200);
-      } else {listParent=null;listText="";}
-      item.hint=matching.context?{headingText,previousText:list?listText:"",listStart:Boolean(list)}:{};
+      if(/^H[1-6]$/.test(tag)) headingText=item.text.trim().slice(0,300);
+      if(tag==="TD"||tag==="TH"){
+        listParent=null;listHeading="";listText="";
+        const table=item.container.closest("table");
+        const colIdx=Number.isInteger(item.container.cellIndex)?item.container.cellIndex:0;
+        let colMap=table?tableColContext.get(table):null;
+        if(table&&!colMap){colMap=new Map();tableColContext.set(table,colMap);}
+        const colHeading=colMap?.get(colIdx)||"";
+        item.hint=matching.context?{headingText,previousText:colHeading,listStart:true}:{};
+        const trimmedCell=item.text.trim();
+        if(colMap&&trimmedCell&&!numEntryStart.test(trimmedCell)&&!(trimmedCell.length<=16&&purePageCell.test(trimmedCell))){
+          colMap.set(colIdx,trimmedCell.slice(0,300));
+        }
+      } else {
+        const list=tag==="LI"||tag==="DD";
+        let prevHint="";
+        let isListStart=false;
+        if(list){
+          isListStart=true;
+          if(parent!==listParent){
+            listParent=parent;
+            const parentLi=parent?.closest("li");
+            if(parentLi){
+              const head=Array.from(parentLi.childNodes).filter(n=>!["UL","OL","DL"].includes(n.nodeName)).map(n=>n.textContent).join("").trim();
+              listHeading=head.slice(0,300);
+            } else {
+              listHeading=previous&&previous.text.length<=300?previous.text.trim():"";
+            }
+            listText="";
+          } else if(previous){
+            listText=(listText+"\n"+previous.text).slice(-1200);
+          }
+          prevHint=[listHeading,listText].filter(Boolean).join("\n");
+        } else {
+          listParent=null;listHeading="";listText="";
+          const trimmed=item.text.trim();
+          const parentHeading=parent?blockHeadingByParent.get(parent)||"":"";
+          if((tag==="P"||tag==="DIV")&&numEntryStart.test(trimmed)&&parentHeading){
+            isListStart=true;
+            prevHint=parentHeading;
+          } else if(parent){
+            if(/^H[1-6]$/.test(tag)||tag==="DT"||(trimmed.length<=120&&!numEntryStart.test(trimmed))){
+              blockHeadingByParent.set(parent,trimmed);
+            } else if(trimmed.length>160){
+              blockHeadingByParent.delete(parent);
+            }
+          }
+        }
+        item.hint=matching.context?{headingText,previousText:prevHint,listStart:isListStart}:{};
+      }
       item.cacheKey=JSON.stringify([item.text,item.hint,matching]);
       previous=item;
     }

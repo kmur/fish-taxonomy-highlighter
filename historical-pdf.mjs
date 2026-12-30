@@ -4,7 +4,7 @@ import {spellingDistance} from "./quick-lookup.mjs";
 const WORD=/[\p{L}\p{M}][\p{L}\p{M}-]*/gu;
 const connector=/^(?:\s|[,;]|\b(?:and|or|possibly|perhaps|others|such|as|also|including)\b)*$/iu;
 const tentative=/\b(?:possibly|perhaps)\b/i;
-const normal=s=>s.normalize("NFC").toLowerCase();
+const normal=s=>s.normalize("NFC").replace(/æ/gi,"ae").replace(/œ/gi,"oe").toLowerCase();
 const title=s=>s[0].toUpperCase()+s.slice(1).toLowerCase();
 const STOP=new Set("and or possibly perhaps others such as also including the this these that of in on with from by genus species fishes fish types".split(" "));
 const MAX_SCOPE=850;
@@ -177,7 +177,7 @@ export function createHistoricalPdfMatcher({index,names,find,known}) {
         inferred_name:established.genus+" "+t[0],method:"repeated-epithet"});
     }
   }
-  return {extend};
+  return {extend,resolve};
 }
 
 export function pdfHeadingToken(word,known) {

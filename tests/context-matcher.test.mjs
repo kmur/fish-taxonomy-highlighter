@@ -97,3 +97,54 @@ test("abbreviation falls back to earlier compatible pageGenera when later same-i
  ]);
  assert.equal(winner.records[winner.results[2][0]?.ids[0]]?.name,"Austrofundulus limnaeus");
 });
+test("structured Boulenger-style catalogue lists: authorities, dot leaders, 1-species genera, ligatures, and prose safety",()=>{
+ const cat=[
+  "3. Isichthys, Gill ............ 59",
+  "    1. henryi, Gill ............. 59",
+  "4. Marcusenius, Gill .......... 60",
+  "    1. nigripinnis, Blgr. ....... 63",
+  "    2. pulverulentus, Blgr. ..... 63",
+  "    4. kingsleyæ, Gthr. ......... 65",
+  "    15. isidori, C. & V. ........ 75",
+  "    25. wilverthi, Blgr. ........ 86",
+  "5. Stomatorhinus, Blgr. ....... 87",
+  "    1. puncticulatus, Blgr. ..... 88",
+ ].join("\n");
+ const r=scan(cat);
+ const sp=r.results[0].filter(h=>!h.uncertain&&r.records[h.ids[0]]?.rank==="species");
+ assert.deepEqual(sp.map(h=>r.records[h.ids[0]].name),[
+  "Isichthys henryi",
+  "Pollimyrus nigripinnis",
+  "Pollimyrus pulverulentus",
+  "Paramormyrops kingsleyae",
+  "Pollimyrus isidori",
+  "Cyphomyrus wilverthi",
+  "Stomatorhinus puncticulatus",
+ ]);
+ for(const h of sp){
+  assert.equal(h.form,"context");
+  assert.equal(cat.slice(h.start,h.end),h.written);
+ }
+ assert.equal(sp[3].written,"kingsleyæ");
+ assert.equal(sp[3].context_genus,"Marcusenius");
+
+ // Prose anti-false-positive guard: ordinary prose numbered lists must not invent species.
+ const prose=[
+  "Marcusenius is a genus of elephantfish.",
+  "1. rivers in Africa are long.",
+  "Alestes lives in lakes.",
+  "1. lateralis is mentioned here as a word in a sentence.",
+ ].join("\n");
+ assert.deepEqual(confirmed(scan(prose)),[]);
+
+ // Webpage single-item blocks (lists/tables) with 25-item pinned heading and ligatures.
+ const web=matcher.scanBlocks([
+  "1. unitæniatus, Gthr.",
+  "4. kingsleyæ, Gthr.",
+ ],{context:true},{},[
+  {headingText:"",previousText:"14. Nannæthiops, Gthr. ...... 254",listStart:true},
+  {headingText:"4. Marcusenius, Gill",previousText:"4. Marcusenius, Gill\n1. nigripinnis, Blgr.\n2. pulverulentus, Blgr.",listStart:true},
+ ]);
+ assert.equal(web.records[web.results[0][0].ids[0]].name,"Nannaethiops unitaeniatus");
+ assert.equal(web.records[web.results[1][0].ids[0]].name,"Paramormyrops kingsleyae");
+});

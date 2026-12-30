@@ -143,7 +143,7 @@ export function createMatcher(source, extras = {}) {
     // Genera named so far on the page, most recent last (see context-matcher).
     const pageGenera=(Array.isArray(context?.pageGenera)?context.pageGenera:[]).filter(g=>typeof g==="string").slice(-40);
     const results = blocks.map((text,i) => {
-      const base=hints[i] || (options?.sequence ? next : context);
+      const base=hints[i] || (options?.sequence ? next : options?.catalogueSequence ? {catalogue:next?.catalogue||null} : context);
       const incoming={...base,pageTitle:context?.pageTitle,pageGenera:pageGenera.slice()};
       const result=Array.isArray(pdfHyphens[i])?scanWithPdfHyphens(scanner,text,options,incoming,pdfHyphens[i]):scanner.scan(text,options,incoming);
       next = result.context;

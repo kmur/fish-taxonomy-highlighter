@@ -100,3 +100,67 @@ test("line-break repair is taxonomy-confirmed and offsets point to the printed t
  assert.equal(species[1].written,"Starksia y-lineata");
  assert.equal(species[1].rejoined_line_break,undefined);
 });
+test("two-column PDF systematic index keeps column contexts isolated and continues numbered lists cleanly",async()=>{
+ const doc=await PDFDocument.create(),page=doc.addPage([660,800]),font=await doc.embedFont(StandardFonts.Helvetica);
+ const draw=(text,x,y,size=10)=>page.drawText(text,{x,y,size,font});
+ draw("SYSTEMATIC INDEX.",250,740,13);
+ const left=[
+  "4. Alestes (con.).         Page",
+  "   11. lateralis, Blgr. ... 204",
+  "5. Micralestes, Blgr. ..... 223",
+  "   5. urotænia, Blgr. ..... 228",
+  "10. Phago, Gthr. .......... 246",
+  "   1. loricatus, Gthr. .... 247",
+ ];
+ const right=[
+  "10. Phago (con.).          Page",
+  "   2. intermedius, Blgr. .. 247",
+  "   3. boulengeri, Schilth.  248",
+  "11. Neoborus, Blgr. ....... 249",
+  "   1. ornatus, Blgr. ...... 250",
+  "14. Nannæthiops, Gthr. .... 254",
+  "   1. unitæniatus, Gthr. .. 254",
+  "16. Distichodus, M. & T. .. 258",
+  "   1. affinis, Gthr. ...... 260",
+ ];
+ for(let i=0;i<left.length;i++)draw(left[i],55,700-i*16);
+ for(let i=0;i<right.length;i++)draw(right[i],350,700-i*16);
+ const pdf=await pdfjs.getDocument(nodePdfOptions(new Uint8Array(await doc.save()))).promise;
+ try{
+  const p=await pdf.getPage(1),vp=p.getViewport({scale:1}),content=await p.getTextContent();
+  const ex=extractText(content,vp);
+  assert.equal(ex.layout,"columns");
+  const result=match(ex);
+  const confirmed=names(result);
+  for(const expected of [
+   "Brycinus lateralis",
+   "Phenacogrammus urotaenia",
+   "Phago loricatus",
+   "Phago intermedius",
+   "Phago boulengeri",
+   "Ichthyborus ornatus",
+   "Nannaethiops unitaeniatus",
+   "Distichodus affinis",
+  ])assert.ok(confirmed.includes(expected),"Missing expected two-column catalogue species: "+expected+" (got: "+confirmed.join(", ")+")");
+ }finally{await pdf.loadingTask.destroy();}
+
+ // Cross-column numbered continuation WITHOUT repeating "(con.)" on the right column.
+ const doc3=await PDFDocument.create(),p3=doc3.addPage([660,800]),f3=await doc3.embedFont(StandardFonts.Helvetica);
+ const d3=(text,x,y)=>p3.drawText(text,{x,y,size:10,font:f3});
+ const left3=["4. Alestes, Gill ......... 200","   1. macrolepidotus ..... 201","   2. nurse, Rüpp. ....... 202","   3. brevis, Blgr. ...... 203","10. Phago, Gthr. ......... 246","   1. loricatus, Gthr. ... 247"];
+ const right3=["   2. intermedius, Blgr. . 247","   3. boulengeri, Schilth 248","16. Distichodus, M. & T. . 258","   1. affinis, Gthr. ..... 260","   2. altus, Blgr. ....... 261","   3. notospilus, Gthr. .. 262"];
+ for(let i=0;i<left3.length;i++)d3(left3[i],55,700-i*16);
+ for(let i=0;i<right3.length;i++)d3(right3[i],350,700-i*16);
+ const pdf3=await pdfjs.getDocument(nodePdfOptions(new Uint8Array(await doc3.save()))).promise;
+ try{
+  const p=await pdf3.getPage(1),vp=p.getViewport({scale:1}),content=await p.getTextContent();
+  const ex=extractText(content,vp);
+  assert.equal(ex.layout,"columns");
+  const result=match(ex);
+  const confirmed=names(result);
+  assert.ok(confirmed.includes("Phago loricatus"));
+  assert.ok(confirmed.includes("Phago intermedius"),"Right column 2. intermedius should inherit Phago from left column ending in 1. loricatus");
+  assert.ok(confirmed.includes("Phago boulengeri"));
+  assert.ok(confirmed.includes("Distichodus affinis"));
+ }finally{await pdf3.loadingTask.destroy();}
+});
