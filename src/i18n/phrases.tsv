@@ -169,7 +169,7 @@ Export webpage	Exportar página web	Exporter la page web	Webseite exportieren	Ex
 Choose what to capture from the source tab. Review the local preview, then use Print / Save as PDF.	Elija qué capturar de la pestaña original. Revise la vista previa local y use Imprimir / Guardar como PDF.	Choisissez le contenu à capturer dans l’onglet source. Vérifiez l’aperçu local puis imprimez / enregistrez en PDF.	Wählen Sie den Inhalt des Quelltabs. Prüfen Sie die lokale Vorschau und drucken oder speichern Sie als PDF.	Escolha o conteúdo da aba de origem. Revise a prévia local e use Imprimir / Salvar como PDF.	选择要捕获的源标签页内容。检查本地预览后打印或另存为 PDF。	Выберите содержимое исходной вкладки. Проверьте локальный предпросмотр и сохраните как PDF.
 Content	Contenido	Contenu	Inhalt	Conteúdo	内容	Содержимое
 Entire loaded webpage	Página web cargada completa	Toute la page web chargée	Gesamte geladene Webseite	Página web carregada inteira	整个已加载网页	Вся загруженная веб-страница
-Visible section	Sección visible	Section visible	Sichtbar	Seção visível	可见区域	Видимая область
+Visible section	Sección visible	Section visible	Sichtbar	Seção visível	可见区域	Видимое
 Selected text	Texto seleccionado	Texte sélectionné	Ausgewählter Text	Texto selecionado	选中文本	Выбранный текст
 Layout	Diseño	Mise en page	Layout	Layout	布局	Макет
 Full-color webpage	Página web a todo color	Page web en couleurs	Webseite in Vollfarbe	Página web colorida	全彩网页	Полноцветная веб-страница
@@ -189,7 +189,7 @@ CSV rows	Filas CSV	Lignes CSV	CSV-Zeilen	Linhas CSV	CSV 行	Строки CSV
 Unique taxa	Taxones únicos	Taxons uniques	Eindeutige Taxa	Táxons únicos	唯一分类单元	Уникальные таксоны
 Individual mentions	Menciones individuales	Mentions individuelles	Einzelne Nennungen	Menções individuais	逐条出现记录	Отдельные упоминания
 Include review in CSV	Incluir revisión en CSV	Inclure les vérifications dans le CSV	Prüffälle in CSV aufnehmen	Incluir revisão no CSV	CSV 包含待核查项	Включить проверки в CSV
-This webpage	Esta página web	Cette page web	Diese Seite	Esta página web	当前网页	Эта веб-страница
+This webpage	Esta página web	Cette page web	Diese Seite	Esta página web	当前网页	Страница
 Taxonomy	Taxonomía	Taxonomie	Taxonomie	Taxonomia	分类	Таксономия
 Review	Revisión	Vérification	Prüfung	Revisão	待核查	Проверка
 Pin section	Fijar sección	Épingler la section	Abschnitt anheften	Fixar seção	固定区域	Закрепить область
@@ -1005,7 +1005,7 @@ Also in {map} ↗	También en {map} ↗	Aussi dans {map} ↗	Auch in {map} ↗	T
 {species} mapped species	{species} especies cartografiadas	{species} espèces cartographiées	{species} kartierte Arten	{species} espécies mapeadas	已映射 {species} 个物种	На карте видов: {species}
 BasinMap	BasinMap	BasinMap	BasinMap	BasinMap	BasinMap	BasinMap
 BasinMap filter	Filtro de BasinMap	Filtre BasinMap	BasinMap-Filter	Filtro do BasinMap	BasinMap 筛选	Фильтр BasinMap
-All matches	Todas las coincidencias	Toutes les correspondances	Alle Treffer	Todos os resultados	所有匹配	Все совпадения
+All matches	Todos los resultados	Tous les résultats	Alle Treffer	Todos os resultados	所有匹配	Все совпадения
 Mapped on BasinMap	Cartografiado en BasinMap	Cartographié sur BasinMap	Auf BasinMap kartiert	Mapeado no BasinMap	已在 BasinMap 映射	Есть на карте BasinMap
 Invasive watch only	Solo alerta invasora	Veille invasive uniquement	Nur Invasiv-Liste	Apenas alerta invasora	仅限入侵监测名录	Только инвазивный список
 BasinMap localities CSV	CSV de localidades BasinMap	CSV de localités BasinMap	BasinMap-Fundort-CSV	CSV de localidades BasinMap	BasinMap 采样点 CSV	CSV местонахождений BasinMap
@@ -1185,3 +1185,4 @@ Eschmeyer's Catalog of Fishes — primary taxonomic authority & literature	Eschm
 Filter historical names…	Filtrar nombres históricos…	Filtrer les noms historiques…	Historische Namen filtern…	Filtrar nomes históricos…	筛选历史学名…	Фильтр исторических названий…
 No matching historical names.	No hay nombres históricos que coincidan.	Aucun nom historique correspondant.	Keine passenden historischen Namen.	Nenhum nome histórico correspondente.	无匹配的历史学名。	Подходящие исторические названия не найдены.
 GBIF search	Buscar en GBIF	Rechercher sur GBIF	GBIF-Suche	Buscar no GBIF	GBIF 搜索	Поиск в GBIF
+summary.species.heading	Especies	Espèces	Arten	Espécies	物种	Виды

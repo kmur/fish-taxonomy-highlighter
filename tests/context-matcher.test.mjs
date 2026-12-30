@@ -82,3 +82,18 @@ test("PDF URL detection handles query and fragment but does not intercept arbitr
  assert.equal(new URL(pdfViewerUrl("chrome-extension://id/pdf.html",url)).searchParams.get("url"),url);
  for(const bad of ["file:///tmp/a.pdf","https://example.org/file?name=article.pdf","https://user:pass@example.org/a.pdf","javascript:alert(1)"])assert.equal(webPdfUrl(bad),"");
 });
+test("abbreviation falls back to earlier compatible pageGenera when later same-initial genus lacks epithet",()=>{
+ const cross=matcher.scanBlocks([
+  "Earlier genus: Aphyosemion australe and Benitochromis batesii.",
+  "Later same-initial genera without australe: Apistogramma borellii, Arapaima gigas.",
+  "Caption: A. australe."
+ ]);
+ assert.equal(cross.results[2][0]?.written,"A. australe");
+ assert.equal(cross.records[cross.results[2][0]?.ids[0]]?.name,"Aphyosemion australe");
+ const winner=matcher.scanBlocks([
+  "Aphyosemion australe and Amphiprion ocellaris.",
+  "Later genus sharing initial: Austrofundulus limnaeus.",
+  "Note: A. limnaeus."
+ ]);
+ assert.equal(winner.records[winner.results[2][0]?.ids[0]]?.name,"Austrofundulus limnaeus");
+});

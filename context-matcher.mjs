@@ -209,7 +209,14 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     // newly accepted genera introduced by earlier synonym resolutions.
     if(preferred.length) {
       const genus=preferred[0], ids=find(genus+" "+epithet,3);
-      return {genus,ids};
+      if(ids.length) return {genus,ids};
+      const fallbacks=preferred.slice(1).map(g=>({genus:g,ids:find(g+" "+epithet,3)})).filter(x=>x.ids.length);
+      if(fallbacks.length===1) return fallbacks[0];
+      if(fallbacks.length>1){
+        const union=[...new Set(fallbacks.flatMap(x=>x.ids))];
+        return union.length===1?{genus:fallbacks[0].genus,ids:union}:{genus:"",ids:union,ambiguous:true};
+      }
+      return {genus,ids:[]};
     }
     if(abbrev.length<3 && abbrev.toLowerCase()!=="fp") {
       // No genus on the page fits: an initial whose species name belongs to
