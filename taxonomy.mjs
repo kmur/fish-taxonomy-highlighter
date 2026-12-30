@@ -297,7 +297,8 @@ export function badgeBoxes(items, scale) {
 // A crowded page: enough badges, and many of them would sit on top of other
 // matched names or of each other (dense checklists, show results).
 export function crowdedPage(badges, textRects, scale) {
-  if (badges.length < 6) return false;
+  const hasBodyText = badges.some(b => b.index === -1);
+  if (!badges.length || (!hasBodyText && badges.length < 6)) return false;
   const boxes = badgeBoxes(badges, scale);
   const texts = textRects.map(r => ({x: r.x * scale, y: r.y * scale, width: r.width * scale, height: r.height * scale}));
   const overlap = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;

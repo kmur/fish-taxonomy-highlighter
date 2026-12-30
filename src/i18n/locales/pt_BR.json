@@ -1188,6 +1188,8 @@
   "GBIF search": "Buscar no GBIF",
   "summary.species.heading": "Espécies",
   "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities": "Espécie ameaçada ou sensível à coleta — o BasinMap oculta as localidades exatas",
+  "{species} species ({mentions} mentions) · {higher} higher-rank": "{species} espécies ({mentions} menções) · {higher} níveis superiores",
+  "{species} species · {mentions} mentions": "{species} espécies · {mentions} menções",
   "species": "Espécie",
   "SPECIES": "Espécie",
   "genus": "Gênero",

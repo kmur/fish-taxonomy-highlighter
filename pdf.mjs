@@ -129,8 +129,16 @@ function updateOverlays(entry) {
   // Underline style, chosen or automatic for a crowded page (badges would
   // cover neighbouring names), unless "Show badges" was chosen this session.
   const candidates = matches.filter(m => badgeKeys.has(m.hit.key) && m.rects.length);
+  const labelFor = m => {
+    const {hit} = m;
+    if (hit.form === "former-genus") return "Split";
+    if (hit.ambiguous_code) return "Needs review";
+    if (hit.uncertain) return (hit.code && !hit.code_only ? hit.code + " · " : "") + "Review ?";
+    const rec = data.records[hit.ids[0]];
+    return rec?.col ? (referencePresentation(pdfPackIndex.decorate(rec), "preferred", [hit]).primary?.shortLabel || "CoL") + " ↗" : "CoL ?";
+  };
   const crowded = display.linkStyle === "badge" && display.autoUnderline && !badgesForced.has(entry.number) &&
-    crowdedPage(candidates.map(m => ({rect: m.rects.at(-1), label: m.hit.ambiguous_code?"Needs review":m.hit.uncertain?"Review ?":"AKA ↗", index:entry.textRects?.length?-1:matches.indexOf(m)})),
+    crowdedPage(candidates.map(m => ({rect: m.rects.at(-1), label: labelFor(m), index:entry.textRects?.length?-1:matches.indexOf(m)})),
       entry.textRects?.length?entry.textRects:matches.map(m => m.rects.at(-1) || {x:0,y:0,width:0,height:0}), scale);
   const underline = display.linkStyle === "underline" || crowded;
   entry.element.classList.toggle("pdf-underlined", underline);
@@ -646,7 +654,7 @@ async function openPdf(sourceBytes, filename) {
           data.hits.push(hit);
           entry.matches.push({hit, rects});
         }
-        if(entry.matches.length>=6)entry.textRects=rectangles(spans.slice(0,1200),{start:0,end:text.length},entry.viewport,content.styles,pdfjs.Util.transform,measure);
+        if(entry.matches.length)entry.textRects=rectangles(spans.slice(0,1200),{start:0,end:text.length},entry.viewport,content.styles,pdfjs.Util.transform,measure);
         updateOverlays(entry);
       }
       if(!entry.rendering&&!entry.canvas.width)page.cleanup?.();
@@ -714,7 +722,7 @@ async function rescanPdf() {
       if(!entry.rendering&&!entry.canvas.width)entry.page.cleanup?.();
       list=applyDocumentCorrections(list,corrections.get(entry.number),h=>ocrRects(extracted,h,entry.viewport,measure));
       next.hits.push(...list.map(m=>m.hit));
-      if(list.length>=6&&!entry.textRects)entry.textRects=rectangles(extracted.spans.slice(0,1200),{start:0,end:extracted.text.length},entry.viewport,extracted.styles,pdfjs.Util.transform,measure);
+      if(list.length&&!entry.textRects)entry.textRects=rectangles(extracted.spans.slice(0,1200),{start:0,end:extracted.text.length},entry.viewport,extracted.styles,pdfjs.Util.transform,measure);
       matches.push(list);
       showStatus("Updating matches · "+entry.number+" / "+totalPages);
       await new Promise(resolve=>setTimeout(resolve,0));
@@ -1013,7 +1021,7 @@ async function exportPdf(event) {
   if(opts.csv){
     const records=Object.fromEntries(Object.entries(data.records).map(([id,r])=>[id,pdfPackIndex.decorate(r)]));
     const hits=pdfExportHits(data.hits,records,opts);
-    const csv=documentCsv(hits,records,{title:filename,mentions:opts.mentions,includeReview:opts.review,packIndex:pdfPackIndex});
+    const csv=documentCsv(hits,records,{title:filename,mentions:opts.mentions,includeReview:opts.review,packIndex:pdfPackIndex,basinMapDoc:summary.getBasinMapDoc?.()||null});
     const url=URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"})),anchor=make("a");
     anchor.href=url;anchor.download=documentExportFilename(filename,"csv",{page:opts.start===opts.end?opts.start:undefined});
     anchor.click();setTimeout(()=>URL.revokeObjectURL(url),15000);

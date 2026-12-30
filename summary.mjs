@@ -1177,6 +1177,9 @@ export function createSummary(root, callbacks) {
       );
       return true;
     },
+    getBasinMapDoc(){
+      return basinMapState.enabled && basinMapState.doc ? basinMapState.doc : null;
+    },
     getBasinMapInfo(){
       return {
         enabled: Boolean(basinMapState.enabled && basinMapState.doc),

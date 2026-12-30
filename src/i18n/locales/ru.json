@@ -1188,6 +1188,8 @@
   "GBIF search": "Поиск в GBIF",
   "summary.species.heading": "Виды",
   "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities": "Угрожаемый или уязвимый к вылову вид — BasinMap скрывает точные места находок",
+  "{species} species ({mentions} mentions) · {higher} higher-rank": "{species} видов ({mentions} упоминаний) · {higher} высших таксонов",
+  "{species} species · {mentions} mentions": "{species} видов · {mentions} упоминаний",
   "species": "Вид",
   "SPECIES": "Вид",
   "genus": "Род",

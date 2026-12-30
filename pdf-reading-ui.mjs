@@ -58,7 +58,9 @@ export function createPdfExportControls(doc,getSnapshot){
     $("export-preview-overflow").hidden=!opts.sidebar;
     const stats=pdfCounts(pdfExportHits(source.hits,source.records,opts),source.records);
     $("export-preview-pages").textContent=opts.start===opts.end?t("Source page {page}",{page:opts.start}):t("Source pages {start}–{end}",opts);
-    $("export-preview-counts").textContent=t("{taxa} confirmed taxa · {mentions} species mentions",stats);
+    $("export-preview-counts").textContent=stats.higher>0
+      ?t("{species} species ({mentions} mentions) · {higher} higher-rank",stats)
+      :t("{species} species · {mentions} mentions",stats);
     $("export-preview-review").textContent=opts.review?t("{review} review mentions included",stats):"Review candidates excluded";
     $("export-preview-provider").hidden=opts.csv;
     $("export-preview-provider").textContent=t("Primary reference: {provider}",{provider:$("export-primary-provider").selectedOptions[0]?.textContent??""});

@@ -1188,6 +1188,8 @@
   "GBIF search": "GBIF search",
   "summary.species.heading": "summary.species.heading",
   "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities": "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities",
+  "{species} species ({mentions} mentions) · {higher} higher-rank": "{species} species ({mentions} mentions) · {higher} higher-rank",
+  "{species} species · {mentions} mentions": "{species} species · {mentions} mentions",
   "species": "species",
   "SPECIES": "SPECIES",
   "genus": "genus",

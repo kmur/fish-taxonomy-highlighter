@@ -271,8 +271,25 @@ export async function buildResearchPdf(P,bytes,entries,records,options={},onProg
     primaryProvider:"preferred",providers:["col","gbif","fishbase","inat","iucn","packs"],filter:null,start:1,end:entries.length,...options};
   const translator=globalThis.fthI18n?.snapshot?.();
   opts.localize=translator?.localize||((v)=>v);
-  const output=await P.PDFDocument.load(bytes);
-  const original=output.getPages().slice();
+  const sourceDoc=await P.PDFDocument.load(bytes);
+  const totalSourcePages=sourceDoc.getPageCount();
+  const isSubset=opts.start>1||opts.end<totalSourcePages;
+  let output,pageFor;
+  if(isSubset){
+    output=await P.PDFDocument.create();
+    const indices=[];
+    for(let n=opts.start;n<=opts.end;n++)if(n>=1&&n<=totalSourcePages)indices.push(n-1);
+    const copied=indices.length?await output.copyPages(sourceDoc,indices):[];
+    for(const pg of copied)output.addPage(pg);
+    const title=sourceDoc.getTitle();if(title)output.setTitle(title);
+    const author=sourceDoc.getAuthor();if(author)output.setAuthor(author);
+    const creator=sourceDoc.getCreator();if(creator)output.setCreator(creator);
+    pageFor=n=>copied[n-opts.start];
+  }else{
+    output=sourceDoc;
+    const original=output.getPages().slice();
+    pageFor=n=>original[n-1];
+  }
   const raster=opts.sidebar&&["zh_CN","zh_TW","ru"].includes(translator?.locale)&&typeof document!=="undefined";
   const fonts=opts.sidebar?(raster?{normal:unicodePanelFont(output),bold:unicodePanelFont(output,true)}:{normal:await output.embedFont(P.StandardFonts.Helvetica),bold:await output.embedFont(P.StandardFonts.HelveticaBold)}):null;
   const tr=opts.localize;
@@ -281,7 +298,8 @@ export async function buildResearchPdf(P,bytes,entries,records,options={},onProg
   for(const entry of entries){
     if(isCancelled())throw new Error("Export cancelled");
     if(entry.number<opts.start||entry.number>opts.end)continue;
-    const page=original[entry.number-1],seen=existingLinks(page,P);
+    const page=pageFor(entry.number);if(!page)continue;
+    const seen=existingLinks(page,P);
     const alreadyPanel=page.node.has(P.PDFName.of(marker));
     const matches=entry.matches.filter(({hit})=>isVisibleHit(hit,opts.filter,records));
     if(opts.highlights&&!alreadyPanel)for(const {hit,rects} of matches){
@@ -305,9 +323,7 @@ export async function buildResearchPdf(P,bytes,entries,records,options={},onProg
     }
     if(entry.number%10===0){onProgress(entry.number,opts.end);await new Promise(r=>setTimeout(r,0));}
   }
-  // Omitted source pages are removed only from the export copy. Continuation
-  // sheets are appended, so full-document page order/numbering is preserved.
-  for(let i=original.length-1;i>=0;i--)if(i+1<opts.start||i+1>opts.end)output.removePage(i);
+  // Continuation sheets are appended so full-document numbering stays intact.
   for(const item of continuations){
     let previous=item.source,prevViewport=item.viewport,prevLeft=-width;
     for(let i=0;i<item.sheets.length;i++){
@@ -327,7 +343,7 @@ export async function buildResearchPdf(P,bytes,entries,records,options={},onProg
     }
   }
   for(const page of expanded)normalizePanelOrigin(page,P);
-  const subject=output.getSubject()||"",credit="Fish Taxonomy Highlighter annotations.";
+  const subject=(isSubset?sourceDoc.getSubject():output.getSubject())||"",credit="Fish Taxonomy Highlighter annotations.";
   if(!subject.includes(credit))output.setSubject([subject,credit,CITATION].filter(Boolean).join(" "));
   return {bytes:await output.save(),added,skipped,panels,outputPages:output.getPageCount()};
 }
