@@ -714,15 +714,46 @@ test("provisionally accepted and missing-environment covered taxa promote BasinM
     const marineBrackish = {
       id: 104,
       rank: "species",
-      name: "Fundulus majalis",
-      accepted_name: "Fundulus majalis",
-      col_id: "6JRFQ",
-      col: "https://www.catalogueoflife.org/data/taxon/6JRFQ",
+      name: "Atherinops affinis",
+      accepted_name: "Atherinops affinis",
+      col_id: "6899P",
+      col: "https://www.catalogueoflife.org/data/taxon/6899P",
       environment: 6,
       environment_text: "Brackish, Marine",
       is_fish: true,
     };
     assert.equal(globalThis.fthReferencePresentation(marineBrackish, "preferred").primary.sourceKey, "col");
+
+    // Coastal and missing-environment Fundulus species are categorized as freshwater
+    for (const fundulus of [
+      { id: 20901, name: "Fundulus jenkinsi", col_id: "6JRGG", environment: 7, environment_text: "Freshwater / Brackish / Marine" },
+      { id: 20906, name: "Fundulus luciae", col_id: "6JRFR", environment: 7, environment_text: "Freshwater / Brackish / Marine" },
+      { id: 20907, name: "Fundulus majalis", col_id: "6JRFQ", environment: 7, environment_text: "Freshwater / Brackish / Marine" },
+      { id: 20922, name: "Fundulus similis", col_id: "6K3GS", environment: 5, environment_text: "Freshwater / Marine" },
+    ]) {
+      const rec = {
+        id: fundulus.id,
+        rank: "species",
+        name: fundulus.name,
+        accepted_name: fundulus.name,
+        col_id: fundulus.col_id,
+        col: `https://www.catalogueoflife.org/data/taxon/${fundulus.col_id}`,
+        environment: fundulus.environment,
+        environment_text: fundulus.environment_text,
+        is_fish: true,
+      };
+      assert.equal(isFreshwaterFishRecord(rec), true, `Expected ${fundulus.name} to be freshwater`);
+      assert.equal(
+        globalThis.fthReferencePresentation(rec, "preferred").primary.sourceKey,
+        "basinmap",
+        `Expected ${fundulus.name} to promote BasinMap`
+      );
+      // Even a standalone Fundulus record with raw non-freshwater environment is treated as freshwater
+      assert.equal(
+        isFreshwaterFishRecord({ ...rec, environment: 6, environment_text: "Brackish / Marine" }),
+        true
+      );
+    }
 
     const unmappedProv = {
       id: 105,

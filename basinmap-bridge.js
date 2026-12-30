@@ -36,6 +36,11 @@
   function isFreshwaterFishRecord(record) {
     if (!record || typeof record !== "object" || record.is_fish === false) return false;
     if (String(record.rank || "").toLowerCase() !== "species") return false;
+    const genusFromLineage = Array.isArray(record.lineage)
+      ? record.lineage.find((n) => n?.rank === "genus")?.name || ""
+      : "";
+    const genusFromName = String(record.accepted_name || record.name || "").trim().split(/\s+/)[0];
+    if (genusFromLineage === "Fundulus" || genusFromName === "Fundulus") return true;
     if (typeof record.environment === "number") return (record.environment & 1) !== 0;
     if (typeof record.environment_text === "string") return /\bfreshwater\b/i.test(record.environment_text);
     return false;

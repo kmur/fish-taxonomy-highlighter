@@ -177,7 +177,13 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     if(group!=null&&(rank!=="species"||!within(id,group)))return false;
     if(filters.rank&&filters.rank!=="all"&&rank!==filters.rank)return false;
     if(filters.habitat&&filters.habitat!=="all"){
-      if(rank!=="species"||!(ref(id,"environment")&ENV_BITS[filters.habitat]))return false;
+      const env=effectiveEnvironment({
+        accepted_name:rowName(id),
+        rank,
+        flags:rowFlags(id),
+        environment:ref(id,"environment"),
+      });
+      if(rank!=="species"||!(env&ENV_BITS[filters.habitat]))return false;
     }
     if(filters.threatened&&(rank!=="species"||!["VU","EN","CR"].includes(ref(id,"iucn_category"))))return false;
     return true;
@@ -190,8 +196,9 @@ export function createLookupIndex(source, vernaculars = null, aquariumAliases = 
     if(source.sources?.fishbase)record.fishbase_checked=true;
     const lineage=[];for(let cursor=id;cursor>=0;cursor=rowParent(cursor))lineage.unshift({id:cursor,name:rowName(cursor),rank:rowRank(cursor)});
     const water_range=waterRanges?.ranges?.[String(id)]||null;
-    return {...record,id,name:record.accepted_name,lineage,provisional:Boolean(rowFlags(id)&1),extinct:Boolean(rowFlags(id)&2),
-      environment_text:environmentText(effectiveEnvironment(record,lineage)),iucn_version:source.sources?.iucn?.version||"",external_links:buildTaxonExternalLinks(record),
+    const effEnv=effectiveEnvironment(record,lineage);
+    return {...record,...(effEnv!=null?{environment:effEnv}:{}),id,name:record.accepted_name,lineage,provisional:Boolean(rowFlags(id)&1),extinct:Boolean(rowFlags(id)&2),
+      environment_text:environmentText(effEnv),iucn_version:source.sources?.iucn?.version||"",external_links:buildTaxonExternalLinks(record),
       ...(water_range?{water_range}:{})};
   }
   function candidates(queryKeys) {

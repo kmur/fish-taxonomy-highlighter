@@ -36,18 +36,34 @@ const STRICTLY_FRESHWATER_FAMILIES = new Set([
   "Schilbeidae",
   "Valenciidae",
 ]);
+const FRESHWATER_INCLUSIVE_GENERA = new Set([
+  "Fundulus",
+]);
 export function effectiveEnvironment(record, lineage = []) {
   const raw = record?.environment;
   const isExtinct = Boolean(Number(record?.flags || 0) & 2) || Boolean(record?.extinct);
+  const rank = String(record?.rank || "").toLowerCase();
   if (
     typeof raw === "number" &&
     (raw & ENV_BITS.marine) !== 0 &&
     !isExtinct &&
-    String(record?.rank || "").toLowerCase() === "genus" &&
+    rank === "genus" &&
     Array.isArray(lineage) &&
     lineage.some((n) => n?.rank === "family" && STRICTLY_FRESHWATER_FAMILIES.has(n.name))
   ) {
     return ENV_BITS.freshwater;
+  }
+  if (rank === "species") {
+    const genusFromLineage = Array.isArray(lineage)
+      ? lineage.find((n) => n?.rank === "genus")?.name || ""
+      : "";
+    const genusFromName = String(record?.accepted_name || record?.name || "").trim().split(/\s+/)[0];
+    if (
+      (genusFromLineage && FRESHWATER_INCLUSIVE_GENERA.has(genusFromLineage)) ||
+      (genusFromName && FRESHWATER_INCLUSIVE_GENERA.has(genusFromName))
+    ) {
+      return (typeof raw === "number" ? raw : 0) | ENV_BITS.freshwater;
+    }
   }
   return raw;
 }

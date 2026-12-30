@@ -19,12 +19,15 @@ export function describe(index, id, extras = null) {
   const external_links = buildTaxonExternalLinks(canonical);
   const url = key => external_links.find(link => link.sourceKey === key)?.url || "";
   const water_range = extras?.waterRanges?.ranges?.[String(id)] || null;
+  const effEnv = effectiveEnvironment(canonical, lineage);
   return {
-    ...canonical, id, name: canonical.accepted_name, lineage, external_links,
+    ...canonical,
+    ...(effEnv != null ? { environment: effEnv } : {}),
+    id, name: canonical.accepted_name, lineage, external_links,
     provisional: Boolean(row[3] & 1), extinct: Boolean(row[3] & 2),
     col: url("col"), direct: Boolean(url("col")), gbif: url("gbif"),
     fishbase: url("fishbase"), inat: url("inat"), iucn: url("iucn"),
-    environment_text: environmentText(effectiveEnvironment(canonical, lineage)), iucn_version: index.sources?.iucn?.version || "",
+    environment_text: environmentText(effEnv), iucn_version: index.sources?.iucn?.version || "",
     ...(water_range ? { water_range } : {})
   };
 }
