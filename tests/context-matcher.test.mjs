@@ -218,3 +218,86 @@ test("provisional CoL species like Tellia apoda match directly with provisional 
  assert.match(csv,/"Provisional"/);
  assert.match(csv,/species=556ZN/);
 });
+test("checklist refinements: spec. qualifier, post-taxon locality quote suppression, synonym/family combinations, and trinomial resolution",()=>{
+ // 1. spec. qualifier + Genus spec. "Location"
+ const qual=scan('Aphyosemion spec. aff. cameronense "PT1 13/532"\nAphyosemion spec. "Fwa"');
+ const specAff=qual.results[0].find(h=>h.written==="Aphyosemion spec. aff. cameronense");
+ assert.ok(specAff,"Expected spec. aff. match");
+ assert.equal(specAff.uncertain,true);
+ assert.equal(specAff.review_reason,"Qualified name");
+ assert.equal(qual.records[specAff.ids[0]].name,"Aphyosemion cameronense");
+ const specOnly=qual.results[0].filter(h=>h.start>specAff.end);
+ assert.equal(specOnly.length,1);
+ assert.equal(specOnly[0].written,"Aphyosemion");
+ assert.equal(qual.records[specOnly[0].ids[0]].rank,"genus");
+
+ // 2. Suppress spurious higher-rank matches inside quoted locality strings right after a taxon
+ const loc=scan('Aphyosemion edeanum "Pama 2010/323"\nStandalone Pama in prose.');
+ assert.equal(loc.results[0].filter(h=>h.written==="Pama").length,1,"Expected Pama suppressed in post-taxon locality quote only");
+ assert.equal(loc.results[0][0].written,"Aphyosemion edeanum");
+
+ // 3. Tier A: single-target synonym genus resolves to accepted genus binomial without review when unambiguous
+ const meso=scan("Mesoaphyosemion amoenum\nMesoaphyosemion maculatum");
+ const mesoA=meso.results[0][0];
+ assert.equal(mesoA.written,"Mesoaphyosemion amoenum");
+ assert.equal(mesoA.uncertain,false);
+ assert.equal(mesoA.form,"alternative");
+ assert.equal(meso.records[mesoA.ids[0]].name,"Aphyosemion amoenum");
+ const mesoM=meso.results[0][1];
+ assert.equal(mesoM.written,"Mesoaphyosemion maculatum");
+ assert.equal(mesoM.uncertain,false);
+ assert.equal(meso.records[mesoM.ids[0]].name,"Aphyosemion maculatum");
+
+ // 4. Tier B: unique same-family genus combinations route to review; prose/unindexed species stay safe
+ for(const [written,expected] of [
+  ["Chromaphyosemion aurantiacum","Aphyosemion aurantiacum"],
+  ["Anablepsoides collieri","Rivulus collieri"],
+  ["Aphyosemion krystallinoron","Episemion krystallinoron"],
+  ["Nimbapanchax maeseni","Epiplatys maeseni"]
+ ]){
+  const res=scan(written);
+  assert.equal(res.results[0].length,1,`Expected single hit for ${written}`);
+  const hit=res.results[0][0];
+  assert.equal(hit.written,written);
+  assert.equal(hit.uncertain,true);
+  assert.match(hit.review_reason||"",/^Possible genus combination/);
+  assert.equal(res.records[hit.ids[0]].name,expected);
+ }
+ for(const [proseOrNew,expectedGenus] of [
+  ["Poecilia types","Poecilia"],
+  ["Betta hybrid","Betta"],
+  ["Acantholebias bertae","Acantholebias"]
+ ]){
+  const res=scan(proseOrNew);
+  assert.equal(res.results[0].length,1,`Expected genus-only hit for ${proseOrNew}`);
+  assert.equal(res.records[res.results[0][0].ids[0]].rank,"genus");
+  assert.equal(res.records[res.results[0][0].ids[0]].name,expectedGenus);
+ }
+
+ // 5. Trinomial resolution: divergent epithets go to review with both species; identical species confirms cleanly
+ const callAus=scan("Aphyosemion calliurus australis");
+ assert.equal(callAus.results[0].length,1);
+ assert.equal(callAus.results[0][0].written,"Aphyosemion calliurus australis");
+ assert.equal(callAus.results[0][0].uncertain,true);
+ assert.equal(callAus.results[0][0].review_reason,"Historical three-part name; check taxon");
+ const callAusNames=callAus.results[0][0].ids.map(id=>callAus.records[id].name).sort();
+ assert.deepEqual(callAusNames,["Aphyosemion australe","Aphyosemion calliurum"]);
+
+ const gardClaus=scan("Aphyosemion gardneri clauseni");
+ assert.equal(gardClaus.results[0].length,1);
+ assert.equal(gardClaus.results[0][0].written,"Aphyosemion gardneri clauseni");
+ assert.equal(gardClaus.results[0][0].uncertain,true);
+ const gardClausNames=gardClaus.results[0][0].ids.map(id=>gardClaus.records[id].name).sort();
+ assert.deepEqual(gardClausNames,["Fundulopanchax clauseni","Fundulopanchax gardneri"]);
+
+ for(const [tri,expectedName] of [
+  ["Aphyosemion gardneri nigerianum","Fundulopanchax gardneri"],
+  ["Aphyosemion australe hjerresensii","Aphyosemion australe"],
+  ['Aphyosemion gabunense "boehmi"',"Aphyosemion gabunense"]
+ ]){
+  const res=scan(tri);
+  assert.equal(res.results[0].length,1,`Expected single trinomial hit for ${tri}`);
+  assert.equal(res.results[0][0].uncertain,false,`Expected unambiguous confirmation for ${tri}`);
+  assert.equal(res.records[res.results[0][0].ids[0]].name,expectedName);
+ }
+});
