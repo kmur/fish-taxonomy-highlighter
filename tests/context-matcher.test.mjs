@@ -148,3 +148,54 @@ test("structured Boulenger-style catalogue lists: authorities, dot leaders, 1-sp
  assert.equal(web.records[web.results[0][0].ids[0]].name,"Nannaethiops unitaeniatus");
  assert.equal(web.records[web.results[1][0].ids[0]].name,"Paramormyrops kingsleyae");
 });
+test("historical OCR catalogue recovery: multi-prefix headings, OCR item punctuation, numbering-reset isolation, heading repair, and consensus recovery",()=>{
+ // 1. Multi-prefix heading "| 10. Haplochromis (con.)" + numbering reset before garbled "11, ParatilapiasBuery" + OCR punctuation ("10,. afra", "21.-chilotes", "25.. granti").
+ const p14Right=[
+  "| 10. Haplochromis (con.). Page",
+  "5. jeanneli, Pellegr. ........ 291",
+  "6. angustifrons, Blgr. ...... 292",
+  "16. moeruensis, Blgr. ........ 307",
+  "11, ParatilapiasBuery 4:08 Soe 308",
+  "1. polleni, Blkr. .......... 315",
+  "2. cerasogaster, Blgr. ..... 316",
+  "10,. afra, Gthr. ........... 325",
+  "21.-chilotes, Blgr. ........ 338",
+  "25.. granti, Blgr. ......... 342",
+ ].join("\n");
+ const r14=matcher.scanBlocks([p14Right],{context:true,pdfMode:"historical"});
+ const haplo=r14.results[0].filter(h=>h.context_genus==="Haplochromis").map(h=>r14.records[h.ids[0]].name);
+ assert.ok(haplo.includes("Haplochromis angustifrons"));
+ assert.ok(haplo.includes("Thoracochromis moeruensis"));
+ assert.ok(!haplo.some(n=>n.includes("polleni")),"Haplochromis must not swallow 1. polleni after numbering reset");
+ const para=r14.results[0].filter(h=>h.context_genus==="Paratilapia");
+ assert.ok(para.length>=4,"Expected Paratilapia heading repair across polleni, cerasogaster, afra, chilotes, granti");
+ assert.ok(para.every(h=>h.uncertain),"Recovered species under garbled heading must be Review candidates");
+ assert.ok(para.some(h=>r14.records[h.ids[0]].name==="Paratilapia polleni"));
+ assert.ok(para.some(h=>h.written==="chilotes"));
+ assert.ok(para.some(h=>h.written==="granti"));
+
+ // 2. Page 13 consensus recovery under completely garbled "Melilapian cA. Smith" heading + OCR prefix "D0. brevis".
+ const p13Left=[
+  "Fam. 8. CIcHLIDs.",
+  "Melilapian cA. Smith por wcuterive...% 138",
+  "4. kafuensis, Blgr. .......... 153",
+  "5. mossambica, Peters ........ 154",
+  "7. natalensis, M. Web. ....... 157",
+  "14. andersonii, Casteln. ..... 171",
+  "15. heudeloti, A. Dum. ....... 173",
+  "D0. brevis, Blgr. ............ 262",
+ ].join("\n");
+ const r13=matcher.scanBlocks([p13Left],{context:true,pdfMode:"historical"});
+ const tila=r13.results[0].filter(h=>h.context_genus==="Tilapia");
+ assert.ok(tila.length>=5);
+ assert.ok(tila.every(h=>h.uncertain));
+ assert.ok(tila.some(h=>r13.records[h.ids[0]].name==="Tramitichromis brevis"));
+ assert.ok(tila.some(h=>r13.records[h.ids[0]].name==="Oreochromis mossambicus"));
+
+ // 3. Single-species OCR heading repair: "9. Steatucranus, Blgr." -> Steatocranus gibbiceps.
+ const p14Steat=matcher.scanBlocks(["9. Steatucranus, Blgr. ..... 283\n1. gibbiceps, Blgr. ........ 283"],{context:true,pdfMode:"historical"});
+ const steat=p14Steat.results[0].find(h=>h.written==="gibbiceps");
+ assert.ok(steat);
+ assert.equal(steat.uncertain,true);
+ assert.equal(p14Steat.records[steat.ids[0]].name,"Steatocranus gibbiceps");
+});

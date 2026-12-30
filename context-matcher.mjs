@@ -187,7 +187,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     if (typeof line!=="string") return "";
     const trimmed=line.trim();
     if (!trimmed || trimmed.length>120) return "";
-    const m=trimmed.match(/^(?:(?:[|•·▪◦–—\-*.;,]|\d{1,3}\s*[.),:;]?|[A-Za-z][.)])\s*)?(?:(?:the\s+)?genus\s+)?([\p{Lu}][\p{L}\p{M}-]+)(.*)$/iu);
+    const m=trimmed.match(/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:(?:\d{1,3}|[A-Za-z])\s*[.),:;]?\s*)?(?:(?:[Tt]he\s+)?[Gg]enus\s+)?([\p{Lu}][\p{L}\p{M}-]+)(.*)$/u);
     if (!m) return "";
     const rawGenus=m[1], genus=folded(rawGenus), tail=m[2]||"";
     if (!known(genus) || (geo.has(genus) && !/\bgenus\s+/i.test(trimmed))) return "";
@@ -535,13 +535,78 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
     let catalogueGenus="", catalogueLastNumber=0;
     if(options.context){
       let pending=incoming.catalogue?.genus&&known(incoming.catalogue.genus)?{...incoming.catalogue}:null;
-      let blankRun=0;
+      let blankRun=0, lastUnrecognizedHeading="", potentialHeading="", unanchoredRun=[];
       const runningHeader=/^\s*(?:systematic\s+index\.?|page|[ivxlcdm]+|\d{1,4})\s*$/i;
       const proseVerbTail=/^\s+(?:is|are|was|were|has|have|had|can|may|will|would|could|should|do|does|did|in|on|at|to|for|of|with|from|by|as|or|and|the|that|which|being|found|occurs|rivers?|streams?|lakes?|mentioned)\b/i;
       const itemRegex=historical
-        ?/^\s*(?:(\d{1,3})\s*[.),:;]|[.,;•·▪\-–—=»›\\/|]|(?:[IlL]{1,2}|[A-Za-z]{1,2})[.,:;)])\s*([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u
+        ?/^\s*(?:(\d{1,3})\s*[.,:;)+-]{1,2}|[.,;•·▪\-–—=»›\\/|]|(?:[A-Za-z]\d{1,2}|\d{1,2}[A-Za-z+]|[IlL]{1,2}|[A-Za-z]{1,2})[.,:;)+-]{1,2})\s*([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u
         :/^\s*(?:(\d{1,3})\s*[.),:;]|[-•·▪◦*–—])\s+([\p{L}\p{M}][\p{L}\p{M}-]{2,})(.*)$/u;
       const overlapsExisting=(s,e)=>hits.some(h=>h.start<e&&h.end>s);
+      const recoverGenusFromHeading=(rawHeading,run)=>{
+        if(!rawHeading||!run.length)return "";
+        const headPart=rawHeading.trim().split(/[,:;]|[.·]{2,}/)[0]||"";
+        const candWords=[...headPart.matchAll(/[\p{L}\p{M}-]{6,}/gu)].map(x=>folded(x[0]).toLowerCase()).slice(0,2);
+        if(!candWords.length)return "";
+        const cands=new Set();
+        for(const rw of candWords){
+          const cap=rw.length>=8?2:1;
+          for(const g of genera){
+            if(geo.has(g)||g.length<5)continue;
+            const gl=g.toLowerCase();
+            if((gl.length>=6&&rw.startsWith(gl))||editDistance(rw,gl,cap)<=cap)cands.add(g);
+          }
+        }
+        if(!cands.size)return "";
+        const scored=[];
+        for(const g of cands){
+          let score=0;
+          for(const it of run){
+            if(find(g+" "+it.epNorm,3).length||spellingSuggestion(g,it.epNorm).ids.length)score++;
+          }
+          if(score>0)scored.push({g,score});
+        }
+        scored.sort((a,b)=>b.score-a.score);
+        if(!scored.length)return "";
+        if(run.length===1)return scored.length===1?scored[0].g:"";
+        return scored.length===1||scored[0].score>scored[1].score?scored[0].g:"";
+      };
+      const recoverGenusFromConsensus=run=>{
+        if(run.length<3)return "";
+        const {byEpithet}=fuzzyIndex();
+        const counts=new Map();
+        for(const it of run){
+          const matchedHere=new Set();
+          for(const name of byEpithet.get(it.epNorm)||[]){
+            const g=name.split(" ")[0];
+            if(!g||geo.has(g)||matchedHere.has(g))continue;
+            if(find(g+" "+it.epNorm,3).length){matchedHere.add(g);counts.set(g,(counts.get(g)||0)+1);}
+          }
+        }
+        const ranked=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+        if(!ranked.length)return "";
+        const [bestGenus,bestCount]=ranked[0], secondCount=ranked[1]?.[1]||0;
+        return bestCount>=3&&bestCount>=secondCount*2?bestGenus:"";
+      };
+      const flushUnanchored=()=>{
+        if(!historical||!unanchoredRun.length){unanchoredRun=[];lastUnrecognizedHeading="";return;}
+        const recovered=recoverGenusFromHeading(lastUnrecognizedHeading,unanchoredRun)||recoverGenusFromConsensus(unanchoredRun);
+        if(recovered){
+          const reason="Inferred genus "+recovered+" from numbered species list; heading unreadable in OCR";
+          for(const it of unanchoredRun){
+            if(overlapsExisting(it.epStart,it.epEnd))continue;
+            let ids=find(recovered+" "+it.epNorm,3), method="genus-list";
+            if(!ids.length)ids=spellingSuggestion(recovered,it.epNorm).ids;
+            if(!ids.length){
+              const res=historicalPdf.resolve(recovered,it.epNorm,pdfMode==="ocr");
+              if(res?.ids?.length){ids=res.ids;method=res.method||"genus-list";}
+            }
+            if(ids.length){
+              push(it.epStart,it.epEnd,ids,"context",{context_genus:recovered,inferred_name:recovered+" "+it.epNorm,method,review:true,reason});
+            }
+          }
+        }
+        unanchoredRun=[];lastUnrecognizedHeading="";
+      };
       let lineStart=0;
       while(lineStart<=masked.length){
         const curStart=lineStart;
@@ -551,53 +616,82 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         lineStart=lineEnd+1;
         const trimmed=rawLine.trim();
         if(!trimmed||rawLine.includes("\u0000")){
-          if(rawLine.includes("\u0000")){catalogueGenus="";catalogueLastNumber=0;pending=null;}
-          else if(++blankRun>=2){catalogueGenus="";catalogueLastNumber=0;pending=null;}
+          if(rawLine.includes("\u0000")){flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";}
+          else if(++blankRun>=2){flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";}
           continue;
         }
         blankRun=0;
         if(/^\s*(?:subord|ord|fam|subfam|tribe|class|section|key\s+to)\b/i.test(trimmed)){
-          catalogueGenus="";catalogueLastNumber=0;pending=null;continue;
+          flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;potentialHeading="";continue;
         }
         if(pending&&runningHeader.test(trimmed))continue;
         const hg=catalogueHeadingGenus(rawLine);
         if(hg){
-          catalogueGenus=hg;catalogueLastNumber=0;pending=null;continue;
+          flushUnanchored();
+          catalogueGenus=hg;catalogueLastNumber=0;pending=null;potentialHeading="";continue;
         }
         const m=rawLine.match(itemRegex);
-        if(m&&(catalogueGenus||pending)){
+        if(m){
           const num=m[1]?Number(m[1]):0;
           const epRaw=m[2], tail=m[3]||"";
           const epNorm=folded(epRaw).toLowerCase();
           const canCapHistorical=historical&&/^\p{Lu}[\p{Ll}\p{M}-]{2,}$/u.test(epRaw)&&!known(epRaw);
-          const useGenus=catalogueGenus||((num>0&&num>pending.lastNumber&&num<=pending.lastNumber+5)?pending.genus:"");
-          if(useGenus&&(LOWER.test(epRaw)||canCapHistorical)&&!STOP.has(epNorm)&&!proseVerbTail.test(tail)){
-            const epStart=curStart+rawLine.length-epRaw.length-tail.length;
-            const epEnd=epStart+epRaw.length;
-            if(!overlapsExisting(epStart,epEnd)){
-              let ids=find(useGenus+" "+epNorm,3), review=false, reason="", method="genus-list";
-              if(!ids.length){
-                const sp=spellingSuggestion(useGenus,epNorm);
-                if(sp.ids.length){ids=sp.ids;review=true;reason="Possible spelling variant of "+sp.variants.join(" / ");}
-              }
-              if(!ids.length&&historical){
-                const res=historicalPdf.resolve(useGenus,epNorm,pdfMode==="ocr");
-                if(res?.ids?.length){ids=res.ids;review=Boolean(res.review);reason=res.reason||"";method=res.method||"genus-list";}
-              }
-              if(ids.length){
-                if(!catalogueGenus&&pending){catalogueGenus=pending.genus;pending=null;}
-                push(epStart,epEnd,ids,"context",{context_genus:catalogueGenus,inferred_name:catalogueGenus+" "+epNorm,method,review,reason});
-                catalogueLastNumber=num>0?num:(catalogueLastNumber+1);
-                continue;
+          if(catalogueGenus&&num===1&&(catalogueLastNumber>=3||potentialHeading)){
+            flushUnanchored();catalogueGenus="";catalogueLastNumber=0;pending=null;
+            if(potentialHeading){lastUnrecognizedHeading=potentialHeading;potentialHeading="";}
+          }
+          if((catalogueGenus||pending)&&(LOWER.test(epRaw)||canCapHistorical)&&!STOP.has(epNorm)&&!proseVerbTail.test(tail)){
+            const useGenus=catalogueGenus||((num>0&&num>pending.lastNumber&&num<=pending.lastNumber+5)?pending.genus:"");
+            if(useGenus){
+              const epStart=curStart+rawLine.length-epRaw.length-tail.length;
+              const epEnd=epStart+epRaw.length;
+              if(!overlapsExisting(epStart,epEnd)){
+                let ids=find(useGenus+" "+epNorm,3), review=false, reason="", method="genus-list";
+                if(!ids.length){
+                  const sp=spellingSuggestion(useGenus,epNorm);
+                  if(sp.ids.length){ids=sp.ids;review=true;reason="Possible spelling variant of "+sp.variants.join(" / ");}
+                }
+                if(!ids.length&&historical){
+                  const res=historicalPdf.resolve(useGenus,epNorm,pdfMode==="ocr");
+                  if(res?.ids?.length){ids=res.ids;review=Boolean(res.review);reason=res.reason||"";method=res.method||"genus-list";}
+                }
+                if(ids.length){
+                  if(!catalogueGenus&&pending){catalogueGenus=pending.genus;pending=null;}
+                  potentialHeading="";
+                  push(epStart,epEnd,ids,"context",{context_genus:catalogueGenus,inferred_name:catalogueGenus+" "+epNorm,method,review,reason});
+                  catalogueLastNumber=num>0?num:(catalogueLastNumber+1);
+                  continue;
+                }
               }
             }
           }
+          if(historical&&!catalogueGenus&&!pending&&(LOWER.test(epRaw)||(canCapHistorical&&unanchoredRun.length>0))&&!STOP.has(epNorm)&&!proseVerbTail.test(tail)){
+            if(num===1&&unanchoredRun.length>=2){
+              const prevHeading=potentialHeading;
+              flushUnanchored();
+              lastUnrecognizedHeading=prevHeading;
+            }
+            if(!lastUnrecognizedHeading&&potentialHeading)lastUnrecognizedHeading=potentialHeading;
+            potentialHeading="";
+            const epStart=curStart+rawLine.length-epRaw.length-tail.length;
+            const epEnd=epStart+epRaw.length;
+            unanchoredRun.push({epRaw,epNorm,epStart,epEnd,num});
+            continue;
+          }
         }
         pending=null;
-        if(trimmed.length>120&&(trimmed.match(/\b[\p{Ll}]{3,}\b/gu)||[]).length>=10){
-          catalogueGenus="";catalogueLastNumber=0;
+        if(historical&&/^(?:[|•·▪◦–—\-*.;,\\/]\s*)*(?:\d{1,3}[.,:;)]\s*|[A-Za-z]{1,3}[.,:;)]\s*)?[\p{Lu}][\p{L}\p{M}-]{4,}/u.test(trimmed)&&trimmed.length<=120){
+          if(!catalogueGenus){
+            if(unanchoredRun.length)flushUnanchored();
+            lastUnrecognizedHeading=rawLine;
+          } else {
+            potentialHeading=rawLine;
+          }
+        } else if(trimmed.length>120&&(trimmed.match(/\b[\p{Ll}]{3,}\b/gu)||[]).length>=10){
+          flushUnanchored();catalogueGenus="";catalogueLastNumber=0;potentialHeading="";
         }
       }
+      flushUnanchored();
     }
     if(historical)historicalPdf.extend(text,masked,hits,push,{pdfMode});
     return {hits:hits.sort((a,b)=>a.start-b.start),context:{headingGenus:heading,
