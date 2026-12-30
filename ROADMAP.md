@@ -1,6 +1,6 @@
 # Fish Taxonomy Highlighter — Development Roadmap
 
-Updated 2026-12-12. Current release candidate: v1.1.0 (common-name search, local bookmarks, per-document review decisions & UX polish); Chrome Web Store `v1.0.0` published (`v1.0.5` submitted).
+Updated 2026-12-30. Current release candidate: v1.2.0 (dual-profile `store` / `basinmap-test` builds, BasinMap biogeography preview, structured PDF catalogue & alphabetical back-index matching, clickable index page links, Index ↔ Body OCR cross-referencing, opt-in unambiguous common-name highlighting, freshwater temperature ranges, and provisional CoL species support); Chrome Web Store `v1.0.0` published (`v1.0.5` submitted).
 Status: **v0.11.0–v0.11.4.2 and v0.11.6–v0.11.7 implemented locally; 0.11.8–0.11.9.1 local release candidates prepared; first public standalone release remains the priority. Hosting and submission remain pending.** This document does not authorize public
 dataset redistribution, hosting changes, store submission, or publication.
 
@@ -263,9 +263,15 @@ without uninstalling the pack. Future packs use the same mechanism.
 
 ## Future common-name & lookup ideas (post-v1.2.0)
 
-- **Opt-in in-page multi-word common-name highlighting:** Add an off-by-default toggle under **Controls → Matching options** restricted strictly to unambiguous multi-word common names (e.g., *neon tetra*, *german blue ram*, *red-tailed shark*), styled with a subtle distinct common-name underline/pill so 1-word hobby names (`oscar`, `molly`, `ram`, `bass`) never create webpage false positives.
+- **Opt-in in-page multi-word common-name highlighting *(implemented locally in v1.2.0 build, off by default)*:** Toggle under **Controls → Matching options** restricted strictly to unambiguous multi-word common names (e.g., *neon tetra*, *german blue ram*, *red-tailed shark*) so 1-word hobby names (`oscar`, `molly`, `ram`, `bass`) never create webpage false positives.
 - **Multilingual vernaculars in Quick Lookup:** Index localized FishBase and Catalogue of Life common names (ES, FR, DE, PT, ZH, RU) tied to the user's selected extension UI language.
 - **Next full `fish.json` authorship & taxonomic-history rebuild:** Populate `authorship` (author and year, plus parenthetical recombination indicator where applicable) from Catalogue of Life XR `Name.authorship` during the next full `fish.json` rebuild, enabling authority disambiguation in Quick Lookup, hover cards, and academic citations; audit additional dissolved Nelson (2006) / pre-Betancur-R orders and suborders alongside future COL XR pack refreshes.
+
+## Future archival PDF & index ideas (post-v1.2.0)
+
+- **Synonym-block cross-referencing on cited body pages:** Resolve unindexed 19th-century combinations in alphabetical indexes (e.g., `Chromis affinis, 190.`) when their epithet differs from the accepted body heading by matching against the synonym block listed right below that body heading on the cited page.
+- **Card-level index-to-body jump links (`Go to p. X`):** Surface clickable target-page jump chips directly inside hover popovers and Side Panel cards for cross-referenced and index-cited entries.
+- **Multi-volume citations & split-token OCR ligatures:** Support multi-volume cross-references (`Vol. I, p. 42`) and additional split/substituted uppercase ligature tokens in archival headings (such as `WAPLOCHILUS MYAPOSZE`, `LUJ AS`).
 
 ## Scope boundaries
 
