@@ -1,5 +1,5 @@
 import {resolveSubgenus,latinEndingForms} from "./subgenus-matcher.mjs";
-import {createHistoricalPdfMatcher,pdfHeadingToken} from "./historical-pdf.mjs";
+import {createHistoricalPdfMatcher,pdfHeadingToken,isSmallCapsWord} from "./historical-pdf.mjs";
 import {maskNonTaxonText} from "./non-taxon-text.mjs";
 import {normalizeMatching} from "./matching-options.mjs";
 
@@ -86,6 +86,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
   }
   const find = (name,rank) => (names.get(folded(name))||[]).filter(id=>index.taxa[id][1]===rank);
   const known = name => genera.has(folded(name));
+  const knownHeading = name => known(name) || (names.get(folded(name))||[]).some(id=>index.taxa[id][1]<=1);
   // epithet -> genera with that species name, for an initial with no genus
   // anywhere on the page ("F. gardneri p82"). Built on first use.
   let byEpithet=null;
@@ -502,7 +503,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         ...(details.reason?{review_reason:details.reason}:{}),...(details.method?{match_method:details.method}:{}),...(details.author_tentative?{author_tentative:true}:{})});
     }
     for(let i=0;i<tokens.length;i++) {
-      const t=tokens[i], word=historical?pdfHeadingToken(t.word,known):t.word;
+      const t=tokens[i], word=historical?pdfHeadingToken(t.word,knownHeading):t.word;
       if(headingPositions.has(t.start)&&options.context) heading=headingPositions.get(t.start);
       // A lower-case initial is only meaningful with an established compatible genus.
       const contextualInitial=word.length===1&&LOWER.test(word)&&masked[t.end]==="."&&[last,heading,...seen].some(g=>g&&matchesAbbrev(word,g));
@@ -510,7 +511,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
       let used=false;
       // A name in capitals ("NOTHOBRANCHIUS RACHOVII"), as in some listing
       // titles: a review candidate only. Three-letter codes stay separate.
-      if(/^\p{Lu}{5,}$/u.test(t.word)&&tokens[i+1]&&/^\p{Lu}{4,}$/u.test(tokens[i+1].word)&&pairGap(masked.slice(t.end,tokens[i+1].start))){
+      if(!(historical&&word!==t.word)&&/^\p{Lu}{5,}$/u.test(t.word)&&tokens[i+1]&&/^\p{Lu}{4,}$/u.test(tokens[i+1].word)&&pairGap(masked.slice(t.end,tokens[i+1].start))){
         const genus=t.word[0]+t.word.slice(1).toLowerCase(),ep=tokens[i+1].word.toLowerCase();
         const ids=known(genus)&&!STOP.has(ep)?find(genus+" "+ep,3):[];
         if(ids.length&&ids.length<=3){
@@ -592,7 +593,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         }
         const originalEp=tokens[j];
         const foldedWord=folded(word);
-        const ep=historical&&word!==t.word&&originalEp&&originalEp.word===originalEp.word.toUpperCase()&&find(foldedWord+" "+folded(originalEp.word).toLowerCase(),3).length
+        const ep=historical&&word!==t.word&&originalEp&&isSmallCapsWord(originalEp.word)&&find(foldedWord+" "+folded(originalEp.word).toLowerCase(),3).length
           ?{...originalEp,word:originalEp.word.toLowerCase()}:originalEp;
         const epFolded=ep?folded(ep.word):"";
         if(ep&&LOWER.test(ep.word)&&!STOP.has(epFolded)&&(cursor===ep.start||pairGap(masked.slice(cursor,ep.start))||
@@ -600,16 +601,18 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
           let resolution=abbr?abbreviatedCandidates(word,epFolded,last,heading,seen):{genus:foldedWord,ids:find(foldedWord+" "+epFolded,3)};
           let ids=resolution.ids, genus=resolution.genus;
           let spellingReview=null, synonymGenusResolved=false;
-          if(!ids.length&&!abbr&&pdfMode!=="ocr"){
-            const gIds=find(foldedWord,2);
-            if(gIds.length===1&&index.taxa[gIds[0]][0]!==foldedWord&&!(formerGenera.get(foldedWord)?.size>1)){
+          const lookupGenus=abbr?genus:foldedWord;
+          if(!ids.length&&lookupGenus&&(abbr||pdfMode!=="ocr")){
+            const gIds=find(lookupGenus,2);
+            if(gIds.length===1&&index.taxa[gIds[0]][0]!==lookupGenus&&!(formerGenera.get(lookupGenus)?.size>1)){
               const accGenus=index.taxa[gIds[0]][0];
-              const exactIds=find(accGenus+" "+epFolded,3);
+              const epLower=epFolded.toLowerCase();
+              const exactIds=find(accGenus+" "+epLower,3);
               if(exactIds.length){
                 ids=exactIds;genus=accGenus;synonymGenusResolved=true;
               }else{
                 const formHits=new Map();
-                for(const form of latinEndingForms(epFolded)){
+                for(const form of latinEndingForms(epLower)){
                   for(const id of find(accGenus+" "+form,3))formHits.set(id,accGenus+" "+form);
                 }
                 if(formHits.size===1){
@@ -628,20 +631,32 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
             spellingReview=spellingSuggestion(genus,epFolded);
             if(spellingReview.ids.length)ids=spellingReview.ids;
           }
-          if(!ids.length&&!abbr&&known(foldedWord)){
-            const famCombo=familyCombination(foldedWord,epFolded);
+          if(!ids.length&&!resolution.ambiguous&&genus&&known(genus)){
+            const famCombo=familyCombination(genus,epFolded);
             if(famCombo.ids.length){ids=famCombo.ids;spellingReview=famCombo;}
+          }
+          if(!ids.length&&historical&&genus&&(known(genus)||abbr)){
+            const ocrEp=historicalPdf.resolveOcrEpithet(genus,ep.word,abbr?2:1);
+            if(ocrEp?.ids?.length){
+              ids=ocrEp.ids;
+              spellingReview={ids:ocrEp.ids,variants:[ocrEp.inferred],kind:"ocr",reason:ocrEp.reason,method:ocrEp.method};
+            }
           }
           if(alternate) ids=[...new Set([...ids,...find(folded(alternate)+" "+epFolded,3)])];
           if(ids.length) {
             let end=ep.end, reason=qualified?"Qualified name":resolution.ambiguous?"Ambiguous genus abbreviation":resolution.unanchored?"Genus not named on the page":"",review=qualified||resolution.ambiguous||resolution.unanchored;
             if(spellingReview?.ids.length){
               review=true;
-              reason=spellingReview.kind==="combination"
-                ?"Possible genus combination (indexed as "+spellingReview.variants.join(" / ")+")"
-                :"Possible spelling variant of "+spellingReview.variants.join(" / ");
+              reason=spellingReview.kind==="ocr"
+                ?spellingReview.reason
+                :spellingReview.kind==="combination"
+                  ?"Possible genus combination (indexed as "+spellingReview.variants.join(" / ")+")"
+                  :"Possible spelling variant of "+spellingReview.variants.join(" / ");
             }
-            const next=tokens[j+1];
+            const rawNext=tokens[j+1];
+            const next=historical&&word!==t.word&&rawNext&&isSmallCapsWord(rawNext.word)&&
+              ((genus&&find(genus+" "+folded(rawNext.word).toLowerCase(),3).length)||(ids.length===1&&find(acceptedGenus(ids[0])+" "+folded(rawNext.word).toLowerCase(),3).length))
+              ?{...rawNext,word:rawNext.word.toLowerCase()}:rawNext;
             const nextFolded=next?folded(next.word):"";
             // Three-part historical combinations must not silently reduce
             // to the middle species. Check a second indexed epithet or a
@@ -668,7 +683,8 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
             }
             const inferred=(genus||foldedWord)+" "+epFolded;
             const form=abbr?"abbreviation":!synonymGenusResolved&&ids.length===1&&index.taxa[ids[0]][0]===inferred?"accepted":"alternative";
-            push(t.start,end,ids,form,{inferred_name:inferred,context_genus:abbr?genus:undefined,review,reason});
+            push(t.start,end,ids,form,{inferred_name:inferred,context_genus:abbr?genus:undefined,review,reason,
+              ...(spellingReview?.method?{method:spellingReview.method}:{})});
             markGenus(genus||foldedWord,end);listEnd=end;previousSpecies=true;i=j;used=true;
           }
         }

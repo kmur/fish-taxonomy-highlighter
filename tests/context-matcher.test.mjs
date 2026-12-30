@@ -301,3 +301,66 @@ test("checklist refinements: spec. qualifier, post-taxon locality quote suppress
   assert.equal(res.records[res.results[0][0].ids[0]].name,expectedName);
  }
 });
+test("historical PDF OCR recovery: small caps, all-caps families, 0./missing-dot initials, OCR folding, and hyphen joins",()=>{
+ const hist=blocks=>matcher.scanBlocks(blocks,{context:true,quotes:true,pdfMode:"historical"});
+ // 1. Small-caps headings & ALL-CAPS family names (including Macrostoma not matching as standalone genus)
+ const sc=hist([
+  "CALLICHTHYIDAE.\nCoRYDORAS potaroensis, sp. nov.\nLORICARIIDAE.\nMiCROPHILYPNUS TERNETZI, sp. nov.\nMiCROPHILYPNUS AMAZONICUS, sp. nov.\nMiCROPHILYPNUS MACROSTOMA, sp. nov.\nRiVULUS BENIENSIS, sp. nov.\nRiVULUS BENIENSIS BENIENSIS, subsp. nov."
+ ]);
+ const names=sc.results[0].map(h=>sc.records[h.ids[0]].name);
+ for(const expected of [
+  "Callichthyidae","Corydoras potaroensis","Loricariidae",
+  "Microphilypnus ternetzi","Microphilypnus amazonicus","Microphilypnus macrostoma",
+  "Anablepsoides beniensis"
+ ])assert.ok(names.includes(expected),"Expected "+expected+" in "+names.join(", "));
+ assert.ok(!names.includes("Macrostoma"),"MACROSTOMA inside binomial must not emit genus Macrostoma");
+ assert.ok(sc.results[0].every(h=>!h.uncertain),"Clean small-caps/family headings confirm directly");
+
+ // 2. Abbreviated synonym genus + Latin gender ending (U. sanguineus -> Vandellia sanguinea)
+ const urin=hist(["Urinophilus diabolicus, sp. nov.\nLess elongate than U. sanguineus and U. erythrurus."]);
+ const sang=urin.results[0].find(h=>h.written==="U. sanguineus");
+ assert.ok(sang&&sang.uncertain);
+ assert.equal(urin.records[sang.ids[0]].name,"Vandellia sanguinea");
+ assert.equal(urin.records[urin.results[0].find(h=>h.written==="U. erythrurus").ids[0]].name,"Vandellia cirrhosa");
+
+ // 3. OCR 0. for O., missing-period initial (C inelanistius), and OCR-folded epithets
+ const garbled=hist([
+  "Otocinclus affinis Steindachner. Structure in 0. vestitus.",
+  "Creagrutus phasma. Figured for C. pcrvanvs. Creagrudite maxiUaris.",
+  "Corydoras punctatus. Corydoras pundatus Eigenmann. C. melanistins, C inelanistius.",
+  "Rivulus strigatus. Living R. beniejisis are different."
+ ]);
+ for(const [bi,written,expected,expectOcrMethod] of [
+  [0,"0. vestitus","Otocinclus vestitus",true],
+  [1,"C. pcrvanvs","Creagrutus peruanus",true],
+  [1,"Creagrudite maxiUaris","Creagrutus maxillaris",true],
+  [2,"Corydoras pundatus","Corydoras punctatus",true],
+  [2,"C. melanistins","Corydoras melanistius",false],
+  [2,"C inelanistius","Corydoras melanistius",true],
+  [3,"R. beniejisis","Anablepsoides beniensis",true]
+ ]){
+  const hit=garbled.results[bi].find(h=>h.written===written);
+  assert.ok(hit,`Expected match for ${written}`);
+  assert.equal(hit.uncertain,true);
+  if(expectOcrMethod)assert.equal(hit.match_method,"ocr-candidate");
+  assert.equal(garbled.records[hit.ids[0]].name,expected);
+ }
+
+ // 4. Single-ID ocr-candidate / spelling variant across discretionary line-break hyphens
+ const hypBlock1="A river catfish (Pseiidoplafys-toma).";
+ const hypIdx1=hypBlock1.indexOf("-");
+ const hypBlock2="Taken with Corydoras me-lanistins Regan.";
+ const hypIdx2=hypBlock2.indexOf("-");
+ const hyp=matcher.scanBlocks([hypBlock1,hypBlock2],{context:true,quotes:true,pdfMode:"historical"},{},[],[ [hypIdx1],[hypIdx2] ]);
+ const pHit=hyp.results[0].find(h=>h.source_written==="Pseiidoplafys-toma");
+ assert.ok(pHit&&pHit.rejoined_line_break&&pHit.written==="Pseiidoplafystoma"&&pHit.match_method==="ocr-candidate");
+ assert.equal(hyp.records[pHit.ids[0]].name,"Pseudoplatystoma");
+ const mHit=hyp.results[1].find(h=>h.source_written==="Corydoras me-lanistins");
+ assert.ok(mHit&&mHit.rejoined_line_break&&mHit.written==="Corydoras melanistins"&&mHit.uncertain);
+ assert.equal(hyp.records[mHit.ids[0]].name,"Corydoras melanistius");
+
+ // 5. Webpage scan (!historical) must never emit ocr-candidate matches
+ const web=scan("Corydoras pundatus. Otocinclus affinis and 0. vestitus. (Pseiidoplafystoma).");
+ assert.ok(web.results[0].every(h=>h.match_method!=="ocr-candidate"));
+ assert.ok(!web.results[0].some(h=>h.written==="0. vestitus"));
+});

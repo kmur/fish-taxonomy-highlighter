@@ -18,7 +18,8 @@ export function scanWithPdfHyphens(scanner,text,options,context,positions=[]) {
   const trial=remove(all),candidate=scanner.scan(trial.value,options,context);
   const supported=new Set(soft);
   for(const hit of candidate.hits){
-    if(hit.uncertain||hit.end<=hit.start)continue;
+    if(hit.end<=hit.start)continue;
+    if(hit.uncertain&&!(hit.ids.length===1&&(hit.match_method==="ocr-candidate"||hit.review_reason?.startsWith("Possible spelling variant"))))continue;
     const start=trial.map[hit.start],end=trial.map[hit.end-1]+1;
     for(const p of hard)if(start<p&&p<end)supported.add(p);
   }

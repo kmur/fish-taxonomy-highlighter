@@ -9,13 +9,48 @@ const title=s=>s[0].toUpperCase()+s.slice(1).toLowerCase();
 const STOP=new Set("and or possibly perhaps others such as also including the this these that of in on with from by genus species fishes fish types".split(" "));
 const MAX_SCOPE=850;
 
+export function isSmallCapsWord(word) {
+  if (typeof word !== "string" || word.length < 4 || !/^\p{Lu}/u.test(word)) return false;
+  const letters = word.match(/\p{L}/gu) || [];
+  if (letters.length < 4) return false;
+  const upper = letters.filter(ch => ch === ch.toUpperCase() && ch !== ch.toLowerCase()).length;
+  return upper >= 2 && (upper === letters.length || upper / letters.length >= 0.6);
+}
+export function ocrFold(s) {
+  return normal(String(s || "").replace(/U/g, "ll"))
+    .replace(/^in/, "m")
+    .replace(/rn/g, "m")
+    .replace(/ri/g, "n")
+    .replace(/ji/g, "n")
+    .replace(/ii/g, "u")
+    .replace(/li/g, "u")
+    .replace(/ct/g, "d")
+    .replace(/cl/g, "d")
+    .replace(/vv/g, "w")
+    .replace(/v/g, "u")
+    .replace(/c/g, "e")
+    .replace(/f/g, "t")
+    .replace(/j/g, "i")
+    .replace(/l/g, "i");
+}
+
 export function createHistoricalPdfMatcher({index,names,find,known}) {
-  let byGenus,byEpithet,entriesByEpithet;
+  let byGenus,byEpithet,entriesByEpithet,longGenusByFold;
   function prepare(){
     if(byGenus)return;
-    byGenus=new Map();byEpithet=new Map();entriesByEpithet=new Map();
+    byGenus=new Map();byEpithet=new Map();entriesByEpithet=new Map();longGenusByFold=new Map();
     for(const [name,ids] of names){
-      if(!name.includes(" "))continue;
+      if(!name.includes(" ")){
+        if(name.length>=10){
+          const validG=ids.filter(id=>index.taxa[id][1]===2);
+          if(validG.length){
+            const key=ocrFold(name);
+            if(!longGenusByFold.has(key))longGenusByFold.set(key,new Set());
+            for(const id of validG)longGenusByFold.get(key).add(id);
+          }
+        }
+        continue;
+      }
       const [genus,epithet,...rest]=name.split(" ");if(rest.length)continue;
       const valid=ids.filter(id=>index.taxa[id][1]===3);if(!valid.length)continue;
       if(!byGenus.has(genus))byGenus.set(genus,[]);
@@ -24,6 +59,31 @@ export function createHistoricalPdfMatcher({index,names,find,known}) {
       byEpithet.get(epithet).push(...valid);
       if(!entriesByEpithet.has(epithet))entriesByEpithet.set(epithet,[]);entriesByEpithet.get(epithet).push({genus,name,ids:valid});
     }
+  }
+  function resolveOcrEpithet(genus,rawEpithet,maxDist=1){
+    if(!genus||!known(genus)||!rawEpithet||rawEpithet.length<5||STOP.has(normal(rawEpithet)))return null;
+    prepare();
+    const entries=byGenus.get(genus)||[];
+    if(!entries.length)return null;
+    const target=ocrFold(rawEpithet);
+    if(target.length<5)return null;
+    const cap=maxDist>=2&&rawEpithet.length>=8?2:maxDist>=1&&rawEpithet.length>=7?1:0;
+    const buckets=[new Map(),new Map(),new Map()];
+    for(const entry of entries){
+      const foldedEp=ocrFold(entry.epithet);
+      if(Math.abs(foldedEp.length-target.length)>cap)continue;
+      const d=foldedEp===target?0:cap>0?spellingDistance(target,foldedEp,cap):cap+1;
+      if(d<=cap)for(const id of entry.ids)if(!buckets[d].has(id))buckets[d].set(id,index.taxa[id][0]);
+    }
+    for(let d=0;d<=cap;d++){
+      if(!buckets[d].size)continue;
+      if(buckets[d].size===1){
+        const [id,inferred]=[...buckets[d].entries()][0];
+        return {ids:[id],inferred,review:true,method:"ocr-candidate",reason:"OCR candidate: "+inferred};
+      }
+      return null;
+    }
+    return null;
   }
   const family=id=>{for(let p=id;p>=0;p=index.taxa[p][2])if(index.taxa[p][1]===1)return p;return -1;};
   function resolve(genus,epithet,ocr){
@@ -106,6 +166,51 @@ export function createHistoricalPdfMatcher({index,names,find,known}) {
       const genus=name.split(" ")[0];
       return known(genus)?genus:"";
     };
+    prepare();
+    // OCR digit "0." for "O." and missing-period "G epithet" using earlier page anchors.
+    for(const m of masked.matchAll(/\b0\.\s*([\p{Ll}]{4,})\b/gu)){
+      const ep=normal(m[1]), start=m.index, end=m.index+m[0].length;
+      if(STOP.has(ep)||overlaps(start,end))continue;
+      for(let k=base.length-1;k>=0;k--){
+        if(base[k].start>=start)continue;
+        const g=anchor(base[k]);
+        if(!g||!g.startsWith("O"))continue;
+        const direct=find(g+" "+ep,3);
+        if(direct.length===1){
+          const inferred=index.taxa[direct[0]][0];
+          push(start,end,direct,"alternative",{context_genus:g,inferred_name:inferred,review:true,method:"ocr-candidate",reason:"OCR candidate: "+inferred});
+          break;
+        }
+        const ocrRes=resolveOcrEpithet(g,m[1],0);
+        if(ocrRes){
+          push(start,end,ocrRes.ids,"alternative",{context_genus:g,inferred_name:ocrRes.inferred,review:true,method:"ocr-candidate",reason:ocrRes.reason});
+          break;
+        }
+      }
+    }
+    for(const m of masked.matchAll(/\b([B-HJ-Z])\s+([a-z]{6,})\b/g)){
+      const ep=normal(m[2]), start=m.index, end=m.index+m[0].length;
+      if(STOP.has(ep)||overlaps(start,end))continue;
+      for(let k=base.length-1;k>=0;k--){
+        if(base[k].start>=start)continue;
+        const g=anchor(base[k]);
+        if(!g||!g.startsWith(m[1]))continue;
+        const ocrRes=resolveOcrEpithet(g,m[2],0);
+        if(ocrRes){
+          push(start,end,ocrRes.ids,"alternative",{context_genus:g,inferred_name:ocrRes.inferred,review:true,method:"ocr-candidate",reason:ocrRes.reason});
+        }
+        break;
+      }
+    }
+    for(const m of masked.matchAll(/\b([\p{Lu}][\p{L}]{9,})\b/gu)){
+      const w=m[1], start=m.index, end=m.index+w.length;
+      if(known(w)||known(title(w))||overlaps(start,end))continue;
+      const idSet=longGenusByFold.get(ocrFold(w));
+      if(idSet?.size===1){
+        const gid=[...idSet][0], gName=index.taxa[gid][0];
+        push(start,end,[gid],"alternative",{inferred_name:gName,review:true,method:"ocr-candidate",reason:"OCR genus candidate: "+gName});
+      }
+    }
     // Strong explicit lists: genus (epithets...), genus: epithets, or
     // an established binomial followed immediately by a comma list.
     for(const hit of base){
@@ -177,9 +282,9 @@ export function createHistoricalPdfMatcher({index,names,find,known}) {
         inferred_name:established.genus+" "+t[0],method:"repeated-epithet"});
     }
   }
-  return {extend,resolve};
+  return {extend,resolve,resolveOcrEpithet};
 }
 
 export function pdfHeadingToken(word,known) {
-  return word.length>=4&&word===word.toUpperCase()&&known(title(word))?title(word):word;
+  return isSmallCapsWord(word)&&known(title(word))?title(word):word;
 }
