@@ -4,6 +4,20 @@
 
   const preview = globalThis.createFishTaxonomyPreview();
   const badgeSelector = "[data-fth-managed-badge]";
+  const instanceId = "fth-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  const hadRuntimeId = Boolean((() => { try { return chrome?.runtime?.id; } catch { return ""; } })());
+  function contextAlive() {
+    try { return !hadRuntimeId || Boolean(chrome?.runtime?.id); } catch { return false; }
+  }
+  function isActiveOwner() {
+    if (!contextAlive()) return false;
+    const owner = document.documentElement?.getAttribute("data-fth-scanner");
+    return !owner || owner === instanceId;
+  }
+  function claimOwnership() {
+    document.documentElement?.setAttribute("data-fth-scanner", instanceId);
+    document.dispatchEvent(new Event("fth-scanner-takeover"));
+  }
   globalThis.fthI18n?.onChange(()=>{for(const badge of document.querySelectorAll(badgeSelector))globalThis.fthI18n.apply(badge);});
   const excluded = "[data-fth-managed-badge],[data-fth-badge],[data-fth-preview],script,style,noscript,template,textarea,input,select,button,iframe,svg,canvas,nav,header,footer,[aria-hidden='true'],[hidden],[contenteditable]:not([contenteditable='false'])";
   const blockElements = "p,li,td,th,blockquote,dt,dd,figcaption,h1,h2,h3,h4,h5,h6,pre,div,section,article,main,body";
@@ -92,6 +106,7 @@
     return null;
   }
   function underlinePointer(event) {
+    if (!isActiveOwner()) return;
     if ((display.linkStyle !== "underline" && !crowdedKeys.size) || underlineFrame) return;
     const {clientX: x, clientY: y} = event;
     underlineFrame = requestAnimationFrame(() => {
@@ -105,6 +120,7 @@
   }
   document.addEventListener("pointermove", underlinePointer, {passive: true});
   document.addEventListener("click", event => {
+    if (!isActiveOwner()) return;
     if ((display.linkStyle !== "underline" && !crowdedKeys.size) || event.target.closest?.("a[href]")) return;
     const found = hitAtPoint(event.clientX, event.clientY);
     if (found) { underlineActive = found.hit.key; preview.showFor({getBoundingClientRect: () => found.range.getBoundingClientRect()}, found.hit, snapshot.records, true); }
@@ -250,6 +266,7 @@
     const {effectiveUncertain, primaryUrl} = resolvePrimaryForBadge(hit, record);
     const badge = document.createElement(effectiveUncertain ? "span" : primaryUrl ? "a" : "button");
     badge.setAttribute("data-fth-managed-badge", "1");
+    badge.setAttribute("data-fth-owner", instanceId);
     badge.className = "fth-badge " + (effectiveUncertain ? "fth-review" :
       record.rank !== "species" ? "fth-higher" :
       hit.form === "accepted" ? "fth-species" :
@@ -399,6 +416,7 @@
   }
 
   function paint() {
+    if (!isActiveOwner()) { retire(); return; }
     clearHighlights();
     crowdedKeys = crowdedBlocks();
     const group = new Highlight();
@@ -628,6 +646,7 @@
   async function perform(token) {
     await settingsReady;
     if (token !== serial) return;
+    if (!isActiveOwner()) { retire(); return; }
     if (initialCleanup) {
       // Drop old markup only once. The new marker is separate from older
       // extension versions, whose reload cleanup may still be running.
@@ -682,6 +701,7 @@
     }
 
     if (token !== serial) return;
+    if (!isActiveOwner()) { retire(); return; }
     // DOM text can change while the matcher is running. Retry without
     // disturbing the current annotations rather than applying stale offsets.
     if (blocks.some(block => block.spans.some(span => !span.node.isConnected ||
@@ -724,6 +744,9 @@
     const hits = [...nextBlocks.values()].flatMap(block => block.entries.map(entry => entry.hit));
     snapshot = {state: "ready", hits, records: collected, title: document.title};
     editPage(() => {
+      document.querySelectorAll(badgeSelector).forEach(el => {
+        if (el.getAttribute("data-fth-owner") !== instanceId) el.remove();
+      });
       for (const previous of blocksByKey.values()) {
         if (retained.has(previous)) continue;
         for (const entry of previous.entries) entry.badge?.remove();
@@ -771,20 +794,46 @@
     notify();
   }
 
+  function retire() {
+    mode = "";
+    serial++;
+    clearTimeout(timer);
+    observer?.disconnect();
+    observer = undefined;
+    pending = false;
+    repairAttempts = 0;
+    focus = null;
+    preview.hide();
+    cache.clear();
+    blocksByKey.clear();
+    relevantAncestors = new WeakSet();
+    initialized = false;
+    badges.clear();
+    ranges.clear();
+    codeRanges.clear();
+    splits.length = 0;
+  }
+
+  document.addEventListener("fth-scanner-takeover", () => {
+    if (!isActiveOwner()) retire();
+  });
+
   function watch() {
     if (observer) return;
     observer = new MutationObserver(mutations => {
+      if (!isActiveOwner()) { retire(); return; }
       if (!changedContent(mutations)) return;
       repairAttempts = 0;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (mode) scheduleScan();
+        if (mode && isActiveOwner()) scheduleScan();
       }, 450);
     });
     observer.observe(document.body, observeOptions);
   }
 
   function scheduleScan() {
+    if (!isActiveOwner()) { retire(); return; }
     if (!mode) return;
     if (running) {
       pending = true;
@@ -800,7 +849,7 @@
       notify();
     }).finally(() => {
       running = false;
-      if (pending && mode) {
+      if (pending && mode && isActiveOwner()) {
         pending = false;
         clearTimeout(timer);
         timer = setTimeout(() => scheduleScan(), 350);
@@ -809,6 +858,8 @@
   }
 
   function start(newMode) {
+    if (!contextAlive()) { retire(); return; }
+    claimOwnership();
     mode = newMode;
     repairAttempts = 0;
     if (document.body) watch();
@@ -831,11 +882,15 @@
     relevantAncestors = new WeakSet();
     initialized = false;
     ranges.clear(); codeRanges.clear();
+    if (document.documentElement?.getAttribute("data-fth-scanner") === instanceId) {
+      document.documentElement.removeAttribute("data-fth-scanner");
+    }
     snapshot = {state: "idle", hits: [], records: {}, title: document.title};
     notify();
   }
 
   document.addEventListener("fth-basinmap-updated", () => {
+    if (!isActiveOwner()) { retire(); return; }
     if (snapshot.hits.length) paint();
   });
 
@@ -901,6 +956,7 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    if (!isActiveOwner()) { retire(); return; }
     for (const key of Object.keys(changes)) changedSettings.add(key);
     for (const key of ["autoAll", "autoSites", "pausedSites"]) {
       if (changes[key]) auto[key] = changes[key].newValue ?? (key === "autoAll" ? false : []);
