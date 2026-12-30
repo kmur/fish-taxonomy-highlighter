@@ -1190,6 +1190,8 @@
   "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities": "Especie amenazada o sensible a la recolección — BasinMap oculta las localidades exactas",
   "{species} species ({mentions} mentions) · {higher} higher-rank": "{species} especies ({mentions} menciones) · {higher} de rango superior",
   "{species} species · {mentions} mentions": "{species} especies · {mentions} menciones",
+  "Provisional species": "Especie provisional",
+  "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.": "Aceptado provisionalmente en Catalogue of Life — su estatus o ubicación taxonómica aún no es definitiva.",
   "species": "Especie",
   "SPECIES": "Especie",
   "genus": "Género",

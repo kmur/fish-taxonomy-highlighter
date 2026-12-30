@@ -456,7 +456,14 @@ export function createSummary(root, callbacks) {
     const traits = make("div", "reference-traits");
     traits.append(make("span", "counts", entry.hits.length + (entry.hits.length === 1 ? " mention" : " mentions")));
     if (commonOnly) traits.append(make("span", "common-name-pill", "Common name"));
+    if (record.provisional) {
+      const provPill = make("span", "provisional-pill", "Provisional");
+      provPill.title = (globalThis.fthI18n?.t?.("Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.")) ?? "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.";
+      provPill.setAttribute("aria-label", provPill.title);
+      traits.append(provPill);
+    }
     box.append(traits);
+    if (record.provisional) box.append(make("div", "written provisional-explain", "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled."));
     if(interactive&&record.rank==="species"){
       const family=record.lineage?.find(n=>n.rank==="family");
       if(family){

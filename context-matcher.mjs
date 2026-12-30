@@ -324,7 +324,7 @@ export function createContextScanner({index,names,aliasStatuses,formerGenera,rev
         if(candidate!==index.taxa[ids[0]][0]&&find(candidate,3).includes(ids[0]))historical=candidate;
       }
       const quoted=ranges.some(r=>r.start<end&&r.end>start);
-      hits.push({start,end,written,ids,form,uncertain:Boolean(details.review||ids.length>1||ids.some(id=>index.taxa[id][3]&1)),
+      hits.push({start,end,written,ids,form,uncertain:Boolean(details.review||ids.length>1||ids.some(id=>(index.taxa[id][3]&1)&&index.taxa[id][1]!==3)),
         alias_status:alias,...(spelling?{spelling_variant:spelling}:{}),...(historical?{historical_combination:historical}:{}),...(details.context_genus?{context_genus:details.context_genus}:{}),
         ...(inferred?{inferred_name:inferred}:{}),...(quoted?{quoted:true}:{}),
         ...(details.reason?{review_reason:details.reason}:{}),...(details.method?{match_method:details.method}:{}),...(details.author_tentative?{author_tentative:true}:{})});

@@ -1190,6 +1190,8 @@
   "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities": "Угрожаемый или уязвимый к вылову вид — BasinMap скрывает точные места находок",
   "{species} species ({mentions} mentions) · {higher} higher-rank": "{species} видов ({mentions} упоминаний) · {higher} высших таксонов",
   "{species} species · {mentions} mentions": "{species} видов · {mentions} упоминаний",
+  "Provisional species": "Предварительный вид",
+  "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.": "Предварительно признано в Catalogue of Life — таксономический статус или положение ещё не определены.",
   "species": "Вид",
   "SPECIES": "Вид",
   "genus": "Род",

@@ -1197,5 +1197,7 @@
   "summary.species.heading": "物種",
   "Threatened or collector-sensitive species — BasinMap withholds exact collecting localities": "受威脅或易受採集影響的物種 — BasinMap 隱藏精確採集地點",
   "{species} species ({mentions} mentions) · {higher} higher-rank": "{species} 個物種（{mentions} 次提及）· {higher} 個高階分類群",
-  "{species} species · {mentions} mentions": "{species} 個物種 · {mentions} 次提及"
+  "{species} species · {mentions} mentions": "{species} 個物種 · {mentions} 次提及",
+  "Provisional species": "暫定物種",
+  "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.": "Catalogue of Life 暫定接受 — 分類地位或歸屬尚無定論。"
 }

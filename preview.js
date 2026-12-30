@@ -29,7 +29,8 @@
       --bm-on-bg: #fefce8; --bm-on-border: #eab308; --bm-on-text: #b45309;
       --bmap-narrow-bg: #eff6ff; --bmap-narrow-border: #bfdbfe; --bmap-narrow-text: #1d4ed8;
       --bmap-inv-bg: #fff7ed; --bmap-inv-border: #fdba74; --bmap-inv-text: #9a3412;
-      --bmap-sens-bg: #fef2f2; --bmap-sens-border: #fecaca; --bmap-sens-text: #991b1b; }
+      --bmap-sens-bg: #fef2f2; --bmap-sens-border: #fecaca; --bmap-sens-text: #991b1b;
+      --prov-bg: #fff3d6; --prov-border: #e0be70; --prov-text: #734c0d; }
     :host([data-theme="dark"]) {
       --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
       --rank: #a6cbff; --syn: #dbeafe; --syn-old: #fde68a; --syn-arrow: #93c5fd; --syn-cur: #f4f8ff;
@@ -43,7 +44,8 @@
       --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047;
       --bmap-narrow-bg: #1e3a5f; --bmap-narrow-border: #3b82f6; --bmap-narrow-text: #bfdbfe;
       --bmap-inv-bg: #43220d; --bmap-inv-border: #c2410c; --bmap-inv-text: #fed7aa;
-      --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3; }
+      --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3;
+      --prov-bg: #3b2d12; --prov-border: #a37a2c; --prov-text: #fde68a; }
     @media (prefers-color-scheme: dark) {
       :host(:not([data-theme="light"])) {
         --bg: #162741; --text: #f4f8ff; --border: #3a5578; --shadow: #00000080;
@@ -58,7 +60,8 @@
         --bm-on-bg: #33270d; --bm-on-border: #ca8a04; --bm-on-text: #fde047;
         --bmap-narrow-bg: #1e3a5f; --bmap-narrow-border: #3b82f6; --bmap-narrow-text: #bfdbfe;
         --bmap-inv-bg: #43220d; --bmap-inv-border: #c2410c; --bmap-inv-text: #fed7aa;
-        --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3; }
+        --bmap-sens-bg: #4c1722; --bmap-sens-border: #9f1239; --bmap-sens-text: #fecdd3;
+        --prov-bg: #3b2d12; --prov-border: #a37a2c; --prov-text: #fde68a; }
     }
     :host([hidden]) { display: none !important; }
     .card { box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 20px));
@@ -88,6 +91,8 @@
     .trait { border: 1px solid var(--trait-border); border-radius: 5px; font-size: 11px; padding: 2px 5px;
       background: var(--trait-bg); color: var(--trait-text); white-space: normal; line-height: 1.3; }
     .trait.threatened { background: var(--threat-bg); border-color: var(--threat-border); color: var(--threat-text); }
+    .trait.provisional { background: var(--prov-bg); border-color: var(--prov-border); color: var(--prov-text); font-weight: 600; }
+    .provisional-note { color: var(--prov-text); background: var(--prov-bg); border: 1px solid var(--prov-border); border-radius: 6px; padding: 4px 7px; margin-top: 5px; font-size: 11px; line-height: 1.35; }
     .basinmap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 11px; color: var(--muted); }
     .basinmap-summary { font-variant-numeric: tabular-nums; }
     .bm-pill { display: inline-block; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--trait-border); font-size: 10.5px; font-weight: 600; text-decoration: none; }
@@ -396,7 +401,7 @@
         if (hit.code) fragment.append(element("div", "written", "Code " + hit.code + " matches more than one species. Choose one below."));
       } else {
         const head = element("div", "card-head");
-        head.append(element("div", "rank", first.provider_only ? "AKA record" : hit.form === "common-name" ? "Common name" : "Accepted " + first.rank));
+        head.append(element("div", "rank", first.provider_only ? "AKA record" : hit.form === "common-name" ? "Common name" : (first.provisional ? "Provisional " : "Accepted ") + first.rank));
         if (first.rank === "species" && globalThis.chrome?.storage?.local) {
           const bmKey = bookmarkKey(first);
           if (bmKey) {
@@ -486,6 +491,12 @@
       }
       if (!hit.uncertain && first.rank === "species") {
         const traits = element("div", "trait-row");
+        if (first.provisional) {
+          const prov = element("span", "trait provisional", "Provisional");
+          prov.title = globalThis.fthI18n?.t?.("Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.") || "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled.";
+          prov.setAttribute("aria-label", prov.title);
+          traits.append(prov);
+        }
         if (first.environment_text) traits.append(element("span", "trait", first.environment_text));
         if (first.water_range && typeof globalThis.fthFormatWaterRange === "function") {
           const wrText = globalThis.fthFormatWaterRange(first.water_range);
@@ -510,6 +521,7 @@
           traits.append(category);
         }
         if (traits.childElementCount) fragment.append(traits);
+        if (first.provisional) fragment.append(element("div", "provisional-note", "Provisionally accepted in Catalogue of Life — taxonomic status or placement is still unsettled."));
       }
       if (!hit.uncertain && basinMapState.enabled && basinMapState.doc && bmApi) {
         const bmInfo = first.rank === "species" && bmApi.lookupBasinMapSpecies ? bmApi.lookupBasinMapSpecies(basinMapState.doc, first) : null;

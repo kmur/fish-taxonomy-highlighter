@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createMatcher,summarize,csvFor} from "../taxonomy.mjs";
+import {documentCsv} from "../document-export.mjs";
 import {buildTaxonExternalLinks,renderTaxonExternalLinks} from "../taxon-external-links.mjs";
 import {webPdfUrl,pdfOrigin,pdfViewerUrl} from "../pdf-navigation.mjs";
 const matcher=createMatcher(JSON.parse(readFileSync(new URL("../data/fish.json",import.meta.url))));
@@ -198,4 +199,22 @@ test("historical OCR catalogue recovery: multi-prefix headings, OCR item punctua
  assert.ok(steat);
  assert.equal(steat.uncertain,true);
  assert.equal(p14Steat.records[steat.ids[0]].name,"Steatocranus gibbiceps");
+});
+test("provisional CoL species like Tellia apoda match directly with provisional metadata while ambiguous genus Tellia stays review",()=>{
+ const r=matcher.scanBlocks(["111 Tellia apoda\nTellia"]);
+ const telliaSp=r.results[0].find(h=>h.written==="Tellia apoda");
+ assert.ok(telliaSp);
+ assert.equal(telliaSp.uncertain,false);
+ const rec=r.records[telliaSp.ids[0]];
+ assert.equal(rec.name,"Tellia apoda");
+ assert.equal(rec.provisional,true);
+
+ const telliaGen=r.results[0].find(h=>h.written==="Tellia");
+ assert.ok(telliaGen);
+ assert.equal(telliaGen.uncertain,true);
+
+ const bmDoc=JSON.parse(readFileSync(new URL("../data/basinmap-species.json",import.meta.url)));
+ const csv=documentCsv([telliaSp],r.records,{title:"kfn.pdf",basinMapDoc:bmDoc});
+ assert.match(csv,/"Provisional"/);
+ assert.match(csv,/species=556ZN/);
 });
