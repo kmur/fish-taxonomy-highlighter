@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fewer names under Needs review:** a species name that is accepted today (*Leporinus desmotes*, *Pimelodus maculatus*) is matched even when the Catalogue of Life also lists it as a synonym of another species (308 names). The hover card, side panel and exports say "Also listed as a synonym of …". Names with two accepted records (*Salmo trutta*), synonyms shared by several species, and provisional or extinct names still go to review.
+- **Names split across pages and columns:** the PDF reader finds *Oxydoras niger* when "Oxy-" ends one page and "doras niger" follows the running head of the next (`pdf-breaks.mjs`). Only names that match without review are joined; web pages are not affected.
+
 ## 1.3.0 — 2026-12-30 (Researcher tools, archival PDF indexes, common-name highlights & water ranges)
 
 - **Dual-profile builds (`tools/build_release.py`):** Split packaging into `store` (Chrome Web Store release without unfinished BasinMap UI or `data/basinmap-species.json`) and `basinmap-test` profiles from one codebase.

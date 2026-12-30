@@ -504,6 +504,8 @@
   "Spelling variant of {name}": "Spelling variant of {name}",
   "Possible spelling variant of {name}": "Possible spelling variant of {name}",
   "Also known as {name}": "Also known as {name}",
+  "Also listed as a synonym of {name}": "Also listed as a synonym of {name}",
+  "Name split across a page or column break": "Name split across a page or column break",
   "Line break rejoined: {name}": "Line break rejoined: {name}",
   "Accepted species": "Accepted species",
   "Accepted genus": "Accepted genus",

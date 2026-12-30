@@ -503,6 +503,8 @@ Genus context: {name}	Contexto de género: {name}	Contexte du genre : {name}	Gat
 Spelling variant of {name}	Variante ortográfica de {name}	Variante orthographique de {name}	Schreibvariante von {name}	Variante de grafia de {name}	{name} 的拼写变体	Вариант написания {name}
 Possible spelling variant of {name}	Posible variante ortográfica de {name}	Variante orthographique possible de {name}	Mögliche Schreibvariante von {name}	Possível variante de grafia de {name}	{name} 的可能拼写变体	Возможный вариант написания {name}
 Also known as {name}	También conocido como {name}	Également connu sous {name}	Auch bekannt als {name}	Também conhecido como {name}	也称为 {name}	Также известно как {name}
+Also listed as a synonym of {name}	También figura como sinónimo de {name}	Figure aussi comme synonyme de {name}	Auch als Synonym von {name} geführt	Também listado como sinônimo de {name}	也被列为 {name} 的异名	Также указано как синоним {name}
+Name split across a page or column break	Nombre dividido por un salto de página o de columna	Nom coupé par un saut de page ou de colonne	Name durch einen Seiten- oder Spaltenumbruch geteilt	Nome dividido por uma quebra de página ou de coluna	名称被分页或分栏断开	Название разделено границей страницы или колонки
 Line break rejoined: {name}	Salto de línea reunido: {name}	Saut de ligne réuni : {name}	Zusammengeführter Umbruch: {name}	Quebra de linha reunida: {name}	已合并断行：{name}	Объединённый перенос: {name}
 Accepted species	Especie aceptada	Espèce acceptée	Akzeptierte Art	Espécie aceita	接受种名	Принятый вид
 Accepted genus	Género aceptado	Genre accepté	Akzeptierte Gattung	Gênero aceito	接受属名	Принятый род

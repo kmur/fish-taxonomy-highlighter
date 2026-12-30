@@ -182,13 +182,22 @@ test("paginated alphabetical index disambiguates non-local abbreviations via dom
 
 test("ambiguous inverted entries are routed to review rather than guessing", () => {
   const blocks = [
-    "eggersi N. (O)",
+    "zebra F.",
     "elegans Cyn.",
+    "Fundulus",
     "Nothobranchius",
     "Cynolebias",
     "Cynodonichthys"
   ];
   const r = matcher.scanBlocks(blocks, { context: true });
+
+test("an inverted entry for an accepted name is matched, with a note of the species it is also a synonym of", () => {
+  const r = matcher.scanBlocks(["eggersi N. (O)", "elegans Cyn.", "Nothobranchius", "Cynolebias", "Cynodonichthys"], { context: true });
+  const hit = r.results[0][0];
+  assert.equal(hit.uncertain, false);
+  assert.equal(r.records[hit.ids[0]].name, "Nothobranchius eggersi");
+  assert.deepEqual(hit.also_synonym_of, ["Nothobranchius nikiforovi"]);
+});
   assert.equal(r.results[0][0].uncertain, true);
   assert.ok(r.results[0][0].ids.length >= 2);
   assert.equal(r.results[1][0].uncertain, true);

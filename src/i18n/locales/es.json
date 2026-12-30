@@ -504,6 +504,8 @@
   "Spelling variant of {name}": "Variante ortográfica de {name}",
   "Possible spelling variant of {name}": "Posible variante ortográfica de {name}",
   "Also known as {name}": "También conocido como {name}",
+  "Also listed as a synonym of {name}": "También figura como sinónimo de {name}",
+  "Name split across a page or column break": "Nombre dividido por un salto de página o de columna",
   "Line break rejoined: {name}": "Salto de línea reunido: {name}",
   "Accepted species": "Especie aceptada",
   "Accepted genus": "Género aceptado",

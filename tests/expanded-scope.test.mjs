@@ -22,9 +22,10 @@ test("other living fish lineages covered and tetrapods excluded",()=>{
  for(const hits of results.slice(examples.length))assert.ok(!hits.some(h=>!h.uncertain&&records[h.ids[0]].rank==="species"));
 });
 
-test("conflicting accepted names and synonym targets remain reviewable",()=>{
+test("an accepted name that is also a synonym is matched, with a note of the other species",()=>{
  const {results,records}=m.scanBlocks(["Carcharodon carcharias","Chimaera monstrosa"]);
  for(const [i,name] of ["Carcharodon carcharias","Chimaera monstrosa"].entries()){
-  assert.ok(results[i].some(h=>h.uncertain&&h.ids.some(id=>records[id].accepted_name===name&&records[id].col_id)));
+  assert.ok(results[i].some(h=>!h.uncertain&&h.ids.length===1&&records[h.ids[0]].accepted_name===name&&records[h.ids[0]].col_id));
  }
+ assert.deepEqual(results[1][0].also_synonym_of,["Chimaera notafricana"]);
 });

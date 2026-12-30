@@ -15,6 +15,7 @@ export function matchExplanation(hit,record){
   const label=methods[hit.match_method]||methods[hit.form]||hit.form||"Name match";
   return [label,hit.inferred_name&&hit.inferred_name!==hit.written?"Inferred: "+hit.inferred_name:"",
     hit.spelling_variant?"Indexed spelling: "+hit.spelling_variant:"",hit.historical_combination?"Historical: "+hit.historical_combination:"",
+    hit.also_synonym_of?.length?"Also listed as a synonym of "+hit.also_synonym_of.join(", "):"",hit.across_break?"Name split across a page or column break":"",
     hit.rejoined_line_break?"Rejoined line break":"",hit.alias_status==="reader_verified_combination"?"Reader-verified historical combination":"",hit.review_reason||"",hit.author_tentative?"Author's placement is tentative":"",
     hit.uncertain?"Review required":""].filter(Boolean).join("; ");
 }

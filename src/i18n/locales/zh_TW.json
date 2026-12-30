@@ -1,4 +1,6 @@
 {
+  "Also listed as a synonym of {name}": "也被列為 {name} 的異名",
+  "Name split across a page or column break": "名稱被分頁或分欄斷開",
   "{n} in summary only": "{n} 個僅在匯總中",
   "Mentions": "出現次數",
   "Invalid selection text": "無效選取文本",
