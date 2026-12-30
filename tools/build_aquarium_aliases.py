@@ -227,7 +227,7 @@ MULTILINGUAL_ALIASES = [
     ("Pterophyllum scalare", "species", "Scalaire", "fr"),
     ("Epiplatys annulatus", "species", "Epiplatys clown", "fr"),
     ("Cyprinodontiformes", "order", "Killi", "fr"),
-    # German (DKG + aquarium hobby)
+    # German (aquarium hobby)
     ("Aphyosemion australe", "species", "Kap Lopez", "de"),
     ("Aphyosemion", "genus", "Prachtkärpfling", "de"),
     ("Epiplatys", "genus", "Hechtling", "de"),
