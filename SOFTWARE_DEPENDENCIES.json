@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "release": "1.2.0",
+  "release": "1.3.0",
   "audit_complete": true,
   "limitations": [
     "Precautionary Emscripten/musl runtime notices retained for openjpeg.wasm and jbig2.wasm.",
@@ -12,7 +12,8 @@
     "v1.0.5 adds a first-party, explicitly enabled visible-sidebar auto-scan mode using existing optional host permissions; no new manifest permissions, vendor, or taxonomy data. Native acceptance pending.",
     "v1.1.0 adds first-party UI enhancements (single-site side-panel toggle, synonym headline arrows, dismissible onboarding tip, occurrence jump pulse, checklist copy, local per-document review decisions, local species bookmarks), external provider hook, and FishBase 2026-11-01 English vernacular names (data/vernacular.json, CC BY 4.0); vendored libraries, core taxonomy data/fish.json, and manifest permissions unchanged.",
     "v1.1.1 contains first-party UI/UX and dark-mode refinements only (theme preference selector, PDF loading/download progress overlay, compact post-scan side panel, quick Underline toggle, Rescan label, hover popover dark mode and bookmarks, remembered web scope, Review card alignment); vendored libraries, taxonomy datasets, and manifest permissions unchanged.",
-    "v1.2.0 adds BasinMap biogeography integration (enabled by default from bundled offline snapshot data/basinmap-species.json, toggleable in Settings, plus optional daily sync using existing optional host permissions), multi-species BasinMap links & CSV columns, Quick Lookup biogeography, one-click CoL XR citations, provenance footer coverage summary, BasinMap Help section, and 5-step Quick tour; vendored libraries, data/fish.json, data/vernacular.json, and manifest permissions unchanged."
+    "v1.2.0 adds BasinMap biogeography integration (enabled by default from bundled offline snapshot data/basinmap-species.json, toggleable in Settings, plus optional daily sync using existing optional host permissions), multi-species BasinMap links & CSV columns, Quick Lookup biogeography, one-click CoL XR citations, provenance footer coverage summary, BasinMap Help section, and 5-step Quick tour; vendored libraries, data/fish.json, data/vernacular.json, and manifest permissions unchanged.",
+    "v1.3.0 introduces dual-profile store and basinmap-test builds (store omits data/basinmap-species.json and disables BasinMap features), bundled Wikipedia aquarium aliases (data/aquarium-aliases.json), Wikipedia and ORNL CONUS freshwater thermal tolerance ranges (data/water-ranges.json), opt-in unambiguous multi-word common-name highlighting, BHL/Wikipedia/ECoF literature links and BibTeX/RIS/APA/MLA/Darwin Core citation and export tools, structured PDF catalogue and alphabetical back-index matching with clickable page links and Index ↔ Body OCR cross-referencing, provisional CoL species promotion, Fundulus freshwater categorization, and historical PDF OCR improvements; vendored libraries (pdf-lib, pdfjs-dist) and manifest permissions remain unchanged."
   ],
   "components": [
     {

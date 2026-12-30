@@ -25,7 +25,7 @@ import {
 } from "./basinmap-bridge.mjs";
 const WELCOME_DISMISSED="fthWelcomeDismissed";
 const WHATS_NEW_DISMISSED="fthWhatsNewDismissedVersion";
-const appVersion=chrome.runtime.getManifest?.().version||"1.2.0";
+const appVersion=chrome.runtime.getManifest?.().version||"1.3.0";
 const isTestPanel=new URLSearchParams(location.search).has("testTabId");
 const $=id=>document.getElementById(id);
 let activeUrl="",view="matches",controlsKey="",activeWindow,readerMode=false;

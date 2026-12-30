@@ -644,7 +644,7 @@ def extract_sci_candidates(italics, raw_text):
 def fetch_wikipedia_html(title):
     req = urllib.request.Request(
         wiki_api_url(title),
-        headers={"User-Agent": "FishTaxonomyHighlighter/1.2.0 (https://github.com/kmur/fish-taxonomy-highlighter)"},
+        headers={"User-Agent": "FishTaxonomyHighlighter/1.3.0 (https://github.com/kmur/fish-taxonomy-highlighter)"},
     )
     payload = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
     return payload["parse"]["text"]["*"]

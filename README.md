@@ -1,6 +1,6 @@
-# Fish Taxonomy Highlighter — v1.2.0
+# Fish Taxonomy Highlighter — v1.3.0
 
-## Dual-Profile Builds & Upcoming Release Updates
+## v1.3.0 — Researcher tools, archival PDF indexes, common-name highlights & water ranges
 
 - **Two build profiles from one codebase (`tools/build_release.py`):**
   - `--profile store` (`...-chrome.zip`, unpacked `dist/store/`): sets `basinMapFeatureAvailable: false` in `build-config.js` and excludes `data/basinmap-species.json` so the Chrome Web Store build ships cleanly without unfinished BasinMap UI/links while retaining all standalone researcher features.
